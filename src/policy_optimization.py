@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict
 import json
-import math
 
 from .inventory import Config, bounded
 from .policy_eval import evaluate_policy, order_up_to
@@ -26,8 +25,9 @@ def optimize_targets(
             raise ValueError(f"{name} must be a nonnegative integer")
     if abs(tuning_seed - test_seed) < episodes:
         raise ValueError("tuning and test seed ranges must not overlap")
-    if (type(service_target) not in (int, float)
-            or not math.isfinite(service_target) or not 0 <= service_target <= 1):
+    # The interval comparison rejects NaN and infinities without converting
+    # arbitrary-sized Python integers to floating point.
+    if type(service_target) not in (int, float) or not 0 <= service_target <= 1:
         raise ValueError("service_target must be finite and in [0, 1]")
     if not 1 <= len(targets) <= MAX_CANDIDATES:
         raise ValueError(f"provide 1 to {MAX_CANDIDATES} candidates")
