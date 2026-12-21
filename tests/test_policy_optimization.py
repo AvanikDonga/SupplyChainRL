@@ -1,0 +1,64 @@
+import unittest
+from unittest.mock import patch
+
+from src.inventory import Config
+from src.policy_optimization import optimize_targets
+
+
+class PolicyOptimizationTests(unittest.TestCase):
+    def test_reproducible_minimum_cost_feasible_selection(self):
+        kwargs = dict(service_target=0.8, episodes=12)
+        config = Config()
+        report = optimize_targets(config, [30, 0, 15, 50], **kwargs)
+        self.assertEqual(report, optimize_targets(config, [50, 15, 30, 0], **kwargs))
+        feasible = [r for r in report["candidates"] if r["meets_aggregate_fill_target"]]
+        self.assertTrue(feasible)
+        expected = min(feasible, key=lambda r: (r["metrics"]["mean_cost_cents"], r["target_units"]))
+        self.assertEqual(report["selected_tuning"], expected)
+        self.assertEqual(report["held_out"]["target_units"], expected["target_units"])
+
+    def test_no_feasible_and_no_demand(self):
+        report = optimize_targets(Config(initial_stock=0), [0], episodes=5)
+        self.assertIsNone(report["selected_tuning"])
+        self.assertIsNone(report["held_out"])
+        report = optimize_targets(Config(max_demand=0), [0, 5], service_target=0, episodes=5)
+        self.assertIsNone(report["selected_tuning"])
+        self.assertIsNone(report["candidates"][0]["metrics"]["aggregate_fill_rate"])
+
+    @patch("src.policy_optimization.evaluate_policy")
+    def test_tie_break_and_held_out_not_used_for_selection(self, evaluate):
+        def fake(config, policy, seeds):
+            seeds = list(seeds)
+            cost = 10
+            served = 0 if seeds[0] == 20 else 1
+            return {"episodes": [dict(seed=s, cost_cents=cost, demand=1,
+                                       served=served, lost=1-served) for s in seeds]}
+        evaluate.side_effect = fake
+        report = optimize_targets(Config(), [10, 2, 5], episodes=2,
+                                  tuning_seed=10, test_seed=20)
+        self.assertEqual(report["selected_tuning"]["target_units"], 2)
+        self.assertFalse(report["held_out"]["meets_aggregate_fill_target"])
+        self.assertEqual([list(c.args[2]) for c in evaluate.call_args_list],
+                         [[10, 11], [10, 11], [10, 11], [20, 21]])
+
+    def test_validation(self):
+        for targets, kwargs in [
+            ([], {}), ([1, 1], {}), ([-1], {}), ([True], {}),
+            ([1], {"episodes": 1}), ([1], {"service_target": float("nan")}),
+            ([1], {"tuning_seed": 10, "test_seed": 11, "episodes": 2}),
+            ([1], {"tuning_seed": -1}), (list(range(501)), {}),
+        ]:
+            with self.subTest(targets=targets, kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    optimize_targets(Config(), targets, **kwargs)
+        with self.assertRaises(ValueError):
+            optimize_targets(Config(horizon=1000, lead_time=100), [1, 2], episodes=100)
+
+    def test_adjacent_seed_ranges_allowed(self):
+        report = optimize_targets(Config(), [10], service_target=0, episodes=3,
+                                  tuning_seed=0, test_seed=3)
+        self.assertIsNotNone(report["held_out"])
+
+
+if __name__ == "__main__":
+    unittest.main()
