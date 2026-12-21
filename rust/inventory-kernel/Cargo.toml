@@ -1,0 +1,13 @@
+[package]
+name = "inventory-kernel"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "inventory_kernel"
+path = "src/lib.rs"
+
+[[bin]]
+name = "inventory-kernel"
+path = "src/main.rs"

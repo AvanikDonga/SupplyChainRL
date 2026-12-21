@@ -1,0 +1,42 @@
+{
+  "source_commit": "13a9fb604de2692724381ea05133eb2004e6bb25",
+  "profile": "research",
+  "training_variant": "baseline",
+  "reward_divisor": 1,
+  "evaluation_set": "checkpoint_test",
+  "train_seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "requested_timesteps": 50000,
+  "training_eval": {
+    "seed_start": 600000,
+    "episodes": 100
+  },
+  "stress": {
+    "seed_start": 700000,
+    "episodes_per_scenario_policy": 200,
+    "bootstrap_samples": 1000
+  },
+  "validation": {
+    "seed_start": 800000,
+    "episodes": 20,
+    "diagnostic_interval": 5000,
+    "service_target": 0.95
+  },
+  "artifacts": [
+    {
+      "checkpoint_mode": "validation_best",
+      "zip_sha256": "a2b26b7e712c44d6ff28ae39096bedcc571f9f42fd80d13ca447154b398e4023"
+    },
+    {
+      "checkpoint_mode": "last",
+      "zip_sha256": "9cd5b44bfaf722a35aaa4833787e89f7edfd6587daf9df2cb47d4fabceb6d351"
+    }
+  ],
+  "scope": "Synthetic aggregate data only; archive hashes refer to original downloaded ZIPs.",
+  "provenance_note": "Historical experiment metadata; internal workflow and artifact identifiers omitted in this distribution. Source revision may not resolve in the public source snapshot."
+}

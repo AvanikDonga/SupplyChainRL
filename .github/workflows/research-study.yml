@@ -1,0 +1,82 @@
+name: Reproducible RL research study
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Training budget (CPU only)"
+        required: true
+        type: choice
+        options:
+          - preview
+          - research
+        default: preview
+      training_variant:
+        description: "Controlled training experiment"
+        required: true
+        type: choice
+        options:
+          - baseline
+          - scaled_reward
+          - normalized_observation
+        default: baseline
+      evaluation_set:
+        description: "Evaluation scenario seed ranges"
+        required: true
+        type: choice
+        options:
+          - original
+          - fresh
+          - checkpoint_test
+          - normalization_test
+        default: normalization_test
+      checkpoint_mode:
+        description: "Final checkpoint or validation-selected checkpoint"
+        required: true
+        type: choice
+        options:
+          - last
+          - validation_best
+        default: last
+
+permissions:
+  contents: read
+
+concurrency:
+  group: research-study-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU training dependencies
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-training.txt
+      - name: Run training and stress study
+        env:
+          STUDY_PROFILE: ${{ inputs.profile }}
+          STUDY_VARIANT: ${{ inputs.training_variant }}
+          EVALUATION_SET: ${{ inputs.evaluation_set }}
+          CHECKPOINT_MODE: ${{ inputs.checkpoint_mode }}
+        run: |
+          python -m src.research_study --profile "$STUDY_PROFILE" --training-variant "$STUDY_VARIANT" --evaluation-set "$EVALUATION_SET" --checkpoint-mode "$CHECKPOINT_MODE" --output-dir runs/study
+          python -m pip freeze > runs/study/dependencies.txt
+          printf '%s\n' "$GITHUB_SHA" > runs/study/source-commit.txt
+      - name: Upload synthetic metrics and provenance (no checkpoints)
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-study-${{ inputs.profile }}-${{ inputs.training_variant }}-${{ inputs.evaluation_set }}-${{ inputs.checkpoint_mode }}-${{ github.run_id }}
+          path: |
+            runs/study/**/*.json
+            runs/study/stress-summary.csv
+            runs/study/dependencies.txt
+            runs/study/source-commit.txt
+          if-no-files-found: error
+          retention-days: 14

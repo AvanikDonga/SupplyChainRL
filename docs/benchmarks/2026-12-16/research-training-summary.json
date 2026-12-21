@@ -1,0 +1,252 @@
+{
+  "schema_version": 1,
+  "train_seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "eval_seeds": [
+    100000,
+    100001,
+    100002,
+    100003,
+    100004,
+    100005,
+    100006,
+    100007,
+    100008,
+    100009,
+    100010,
+    100011,
+    100012,
+    100013,
+    100014,
+    100015,
+    100016,
+    100017,
+    100018,
+    100019,
+    100020,
+    100021,
+    100022,
+    100023,
+    100024,
+    100025,
+    100026,
+    100027,
+    100028,
+    100029,
+    100030,
+    100031,
+    100032,
+    100033,
+    100034,
+    100035,
+    100036,
+    100037,
+    100038,
+    100039,
+    100040,
+    100041,
+    100042,
+    100043,
+    100044,
+    100045,
+    100046,
+    100047,
+    100048,
+    100049,
+    100050,
+    100051,
+    100052,
+    100053,
+    100054,
+    100055,
+    100056,
+    100057,
+    100058,
+    100059,
+    100060,
+    100061,
+    100062,
+    100063,
+    100064,
+    100065,
+    100066,
+    100067,
+    100068,
+    100069,
+    100070,
+    100071,
+    100072,
+    100073,
+    100074,
+    100075,
+    100076,
+    100077,
+    100078,
+    100079,
+    100080,
+    100081,
+    100082,
+    100083,
+    100084,
+    100085,
+    100086,
+    100087,
+    100088,
+    100089,
+    100090,
+    100091,
+    100092,
+    100093,
+    100094,
+    100095,
+    100096,
+    100097,
+    100098,
+    100099
+  ],
+  "requested_timesteps": 50000,
+  "config": {
+    "horizon": 30,
+    "initial_stock": 12,
+    "max_order": 10,
+    "max_demand": 8,
+    "lead_time": 2,
+    "supplier_fill_prob": 0.8,
+    "holding": 5,
+    "shortage": 80,
+    "unit_order": 12,
+    "fixed_order": 20
+  },
+  "algorithms": {
+    "dqn": {
+      "runs": [
+        {
+          "train_seed": 11,
+          "report": "dqn/11/results.json",
+          "actual_timesteps": 50000,
+          "mean_cost_cents": 8035.59,
+          "unit_fill_rate": 0.26691542288557213,
+          "cost_delta_vs_order_up_to_cents": 4325.16,
+          "order_up_to_mean_cost_cents": 3710.43
+        },
+        {
+          "train_seed": 22,
+          "report": "dqn/22/results.json",
+          "actual_timesteps": 50000,
+          "mean_cost_cents": 8242.75,
+          "unit_fill_rate": 0.9950248756218906,
+          "cost_delta_vs_order_up_to_cents": 4532.32,
+          "order_up_to_mean_cost_cents": 3710.43
+        },
+        {
+          "train_seed": 33,
+          "report": "dqn/33/results.json",
+          "actual_timesteps": 50000,
+          "mean_cost_cents": 7948.1,
+          "unit_fill_rate": 0.28548922056384746,
+          "cost_delta_vs_order_up_to_cents": 4237.67,
+          "order_up_to_mean_cost_cents": 3710.43
+        },
+        {
+          "train_seed": 44,
+          "report": "dqn/44/results.json",
+          "actual_timesteps": 50000,
+          "mean_cost_cents": 5519.42,
+          "unit_fill_rate": 0.9723880597014926,
+          "cost_delta_vs_order_up_to_cents": 1808.9900000000002,
+          "order_up_to_mean_cost_cents": 3710.43
+        },
+        {
+          "train_seed": 55,
+          "report": "dqn/55/results.json",
+          "actual_timesteps": 50000,
+          "mean_cost_cents": 8762.25,
+          "unit_fill_rate": 0.09950248756218906,
+          "cost_delta_vs_order_up_to_cents": 5051.82,
+          "order_up_to_mean_cost_cents": 3710.43
+        }
+      ],
+      "mean_cost_cents": {
+        "mean": 7701.622,
+        "sample_std": 1260.1629721071795
+      },
+      "cost_delta_vs_order_up_to_cents": {
+        "mean": 3991.192,
+        "sample_std": 1260.1629721071793
+      },
+      "unit_fill_rate": {
+        "mean": 0.5238640132669984,
+        "sample_std": 0.42605580703669665,
+        "defined_runs": 5
+      }
+    },
+    "ppo": {
+      "runs": [
+        {
+          "train_seed": 11,
+          "report": "ppo/11/results.json",
+          "actual_timesteps": 50048,
+          "mean_cost_cents": 6219.9,
+          "unit_fill_rate": 0.5059701492537313,
+          "cost_delta_vs_order_up_to_cents": 2509.47,
+          "order_up_to_mean_cost_cents": 3710.43
+        },
+        {
+          "train_seed": 22,
+          "report": "ppo/22/results.json",
+          "actual_timesteps": 50048,
+          "mean_cost_cents": 5837.86,
+          "unit_fill_rate": 0.548424543946932,
+          "cost_delta_vs_order_up_to_cents": 2127.43,
+          "order_up_to_mean_cost_cents": 3710.43
+        },
+        {
+          "train_seed": 33,
+          "report": "ppo/33/results.json",
+          "actual_timesteps": 50048,
+          "mean_cost_cents": 4945.21,
+          "unit_fill_rate": 0.6681592039800995,
+          "cost_delta_vs_order_up_to_cents": 1234.7800000000002,
+          "order_up_to_mean_cost_cents": 3710.43
+        },
+        {
+          "train_seed": 44,
+          "report": "ppo/44/results.json",
+          "actual_timesteps": 50048,
+          "mean_cost_cents": 4696.82,
+          "unit_fill_rate": 0.7444444444444445,
+          "cost_delta_vs_order_up_to_cents": 986.3899999999999,
+          "order_up_to_mean_cost_cents": 3710.43
+        },
+        {
+          "train_seed": 55,
+          "report": "ppo/55/results.json",
+          "actual_timesteps": 50048,
+          "mean_cost_cents": 6056.86,
+          "unit_fill_rate": 0.4995854063018242,
+          "cost_delta_vs_order_up_to_cents": 2346.43,
+          "order_up_to_mean_cost_cents": 3710.43
+        }
+      ],
+      "mean_cost_cents": {
+        "mean": 5551.33,
+        "sample_std": 685.9691431106795
+      },
+      "cost_delta_vs_order_up_to_cents": {
+        "mean": 1840.8999999999999,
+        "sample_std": 685.9691431106795
+      },
+      "unit_fill_rate": {
+        "mean": 0.5933167495854063,
+        "sample_std": 0.10824887593361124,
+        "defined_runs": 5
+      }
+    }
+  },
+  "scope": "Synthetic simulator; standard deviations describe training-seed variability on a fixed evaluation set, not confidence intervals or evidence of real-world performance."
+}

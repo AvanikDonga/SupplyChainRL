@@ -1,0 +1,40 @@
+"""Smoke-check the installed wheel from outside the repository."""
+from importlib.metadata import version
+from pathlib import Path
+import json
+import subprocess
+import sys
+import sysconfig
+import tempfile
+
+from rl_supply_chain.inventory import Config
+from rl_supply_chain.policy_eval import baseline_policies, compare
+
+
+def main():
+    assert version("rl-supply-chain-optimization") == "0.1.0"
+    config = Config()
+    assert set(compare(config, baseline_policies(config), [1, 2])) == {
+        "no_order", "order_up_to"}
+    scripts = Path(sysconfig.get_path("scripts"))
+
+    def cli(name, *args, cwd):
+        executable = scripts / (name + (".exe" if sys.platform == "win32" else ""))
+        return subprocess.check_output([str(executable), *args], cwd=cwd, text=True)
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        # Every entry point must be importable without the optional extras.
+        for name in ("sc-fillrate", "sc-orders", "sc-policy", "sc-risk",
+                     "sc-registry", "sc-train", "sc-study"):
+            cli(name, "--help", cwd=root)
+        report = json.loads(cli("sc-risk", "--episodes", "3", "--bootstrap-samples", "5", cwd=root))
+        (root / "risk.json").write_text(json.dumps(report), encoding="utf-8")
+        cli("sc-registry", "--db", "experiments.sqlite3", "import", "risk.json", cwd=root)
+        from rl_supply_chain.experiment_registry import list_runs
+        assert len(list_runs(root / "experiments.sqlite3")) == 1
+        cli("sc-registry", "--db", "experiments.sqlite3", "list", cwd=root)
+
+
+if __name__ == "__main__":
+    main()

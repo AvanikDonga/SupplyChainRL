@@ -1,0 +1,63 @@
+export type RiskRequest = {
+  episodes: number;
+  seed: number;
+  bootstrap_samples: number;
+  service_target: number;
+  backend: "python" | "rust";
+  workers: number;
+};
+export type Health = { status: "ok"; storage: "sqlite"; native_backend: boolean };
+export type RunSummary = {
+  run_id: string; kind: "risk" | "training"; backend: string;
+  algorithm: string | null; episode_count: number; imported_at: string;
+};
+export type Metric = {
+  scenario: string; policy: string; mean_cost_cents: number;
+  p95_cost_cents: number | null; worst_tail_cost_cents: number | null;
+  unit_fill_rate: number | null; service_failure_probability: number | null;
+  service_eligible_episodes: number | null; total_lost_units: number;
+};
+export type PairedCost = {
+    mean_candidate_minus_reference_cents: number;
+    bootstrap_95pct_interval_cents: [number, number];
+    candidate_cheaper_fraction: number;
+    matched_episodes: number;
+};
+export type Scenario = {
+  config: { supplier_fill_prob: number; max_demand: number; lead_time: number; initial_stock?: number };
+  buffered_vs_nominal: PairedCost;
+  learned_vs_nominal?: Record<string, PairedCost>;
+};
+export type Report = {
+  scope?: string; scenarios?: Record<string, Scenario>; service_target?: number;
+  episodes_per_scenario_policy?: number; seed_start?: number; bootstrap_samples?: number;
+  backend?: string; workers?: number; algorithm?: string; train_seed?: number;
+  actual_timesteps?: number; eval_seeds?: number[];
+  [key: string]: unknown;
+};
+export type Run = { run_id: string; report: Report };
+export type Selected = Run & { metrics: Metric[] };
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch("/api/v1" + path, options);
+  if (!response.ok) {
+    let message = "Request failed (" + response.status + ").";
+    try {
+      const body: { detail?: unknown } = await response.json();
+      if (typeof body.detail === "string") message = body.detail;
+      else if (response.status === 422) message = "Check the simulation settings and try again.";
+    } catch { /* A proxy error may not contain JSON. */ }
+    throw new Error(message);
+  }
+  return response.json() as Promise<T>;
+}
+export const api = {
+  health: () => request<Health>("/health"),
+  runs: () => request<RunSummary[]>("/runs?limit=100"),
+  run: (id: string) => request<Run>("/runs/" + encodeURIComponent(id)),
+  metrics: (id: string) => request<Metric[]>("/runs/" + encodeURIComponent(id) + "/metrics"),
+  create: (parameters: RiskRequest) => request<Run>("/risk-runs", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(parameters),
+  }),
+};

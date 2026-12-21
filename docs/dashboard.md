@@ -1,0 +1,64 @@
+# Interactive simulation dashboard
+
+The TypeScript/React dashboard uses the local FastAPI service. It launches
+synthetic Monte Carlo runs, compares policies across stress scenarios, and
+retrieves saved risk and training reports from the SQLite registry. There
+are no embedded demo measurements or third-party analytics services.
+
+For a containerized setup, see the [Docker deployment guide](deployment.md).
+
+## Quickstart
+
+Install Python 3.10+ and Node.js 22.12+ (Node 24 recommended). From the
+repository root, start the API in one terminal:
+
+```bash
+python -m pip install -r requirements-api.txt
+python -m uvicorn src.api:app_from_env --factory --host 127.0.0.1 --port 8000
+```
+
+In another terminal:
+
+```bash
+cd dashboard
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173. The Vite proxy forwards same-origin /api requests
+to the local API on port 8000. Start a simulation, select a scenario, then
+compare unit fill rate, mean and P95 cost, service failure and lost units.
+The chart's dashed line shows the selected report's service target. JSON
+exports contain the stored report, not a screenshot or invented data.
+The history includes CLI-imported training runs; risk-only fields are
+displayed as unavailable for those runs.
+Imported [learned-policy stress reports](risk-analysis.md#learned-policy-robustness)
+also display paired DQN/PPO cost differences against the nominal heuristic.
+
+The optional Rust backend becomes selectable if the API has an executable
+configured with RL_INVENTORY_KERNEL. See [API setup](api.md) and
+[native replay](native-replay.md).
+
+## Build and verification
+
+```bash
+cd dashboard
+npm ci
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+The Playwright suite starts a separate local backend with a temporary SQLite
+database and a built frontend, creates a real risk report, compares visible
+metrics with stored data, checks download and persistence, and verifies
+mobile width and API-error recovery. Port 8000 and 4173 must be free.
+On a machine with an installed Chromium executable, set
+PLAYWRIGHT_CHROMIUM_EXECUTABLE to its path.
+
+For local preview of the built bundle run npm run preview with the API
+running, then visit http://127.0.0.1:4173.
+
+The service remains a single-user local research tool without authentication.
+Do not bind the API or development server to a public interface. A production
+reverse proxy, authorization and deployment are separate concerns.

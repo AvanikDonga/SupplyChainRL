@@ -1,0 +1,37 @@
+{
+  "source_commit": "0c456ae26286ae915dce8c760fedf29d5a90ee69",
+  "profiles": {
+    "preview": {
+      "artifact_sha256": "7efe6bab7391b98b0aee73b3a2c1b0036b3345d4d0f07bcd2b088e6972cad2b0",
+      "train_seeds": [
+        11,
+        22
+      ],
+      "requested_timesteps_per_model": 2048,
+      "training_eval_seed_start": 100000,
+      "training_eval_episodes": 20,
+      "stress_seed_start": 200000,
+      "stress_episodes": 30,
+      "bootstrap_samples": 100,
+      "model_count": 4
+    },
+    "research": {
+      "artifact_sha256": "3fc7dc6277824d5d1d2bf375e8d917e9ab3dee24d8a8bec89253c57d4666b7ff",
+      "train_seeds": [
+        11,
+        22,
+        33,
+        44,
+        55
+      ],
+      "requested_timesteps_per_model": 50000,
+      "training_eval_seed_start": 100000,
+      "training_eval_episodes": 100,
+      "stress_seed_start": 200000,
+      "stress_episodes": 200,
+      "bootstrap_samples": 1000,
+      "model_count": 10
+    }
+  },
+  "provenance_note": "Historical experiment metadata; internal workflow and artifact identifiers omitted in this distribution. Source revision may not resolve in the public source snapshot."
+}

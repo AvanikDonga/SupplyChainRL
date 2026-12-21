@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+version: 2
+language: en-US
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  poem: false
+  in_progress_fortune: false
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+  path_filters:
+    - "!**/*.ipynb"
+    - "!**/target/**"
+    - "!**/data/**"
+    - "!**/data_processed/**"
+    - "!**/reports/**"
+    - "!**/.env*"
+  path_instructions:
+    - path: "src/**"
+      instructions: |
+        Prioritize point-in-time correctness, deterministic seeding, inventory conservation,
+        realistic reward semantics, input validation and resource lifecycle. Flag data leakage,
+        wrong Gymnasium termination/truncation semantics and misleading performance claims.
+    - path: "rust/**"
+      instructions: |
+        Check numeric bounds and overflow, error propagation, deterministic settlement semantics,
+        and parity with the Python reference. Do not claim speedup without measured benchmarks.
+    - path: "tests/**"
+      instructions: |
+        Check behavioral assertions, boundary cases, data leakage regressions and real execution
+        of optional integration tests. Do not recommend tests solely to increase test counts.
+    - path: ".github/workflows/**"
+      instructions: |
+        Review least-privilege permissions, reproducibility, dependency risks and test failures.
+chat:
+  auto_reply: true

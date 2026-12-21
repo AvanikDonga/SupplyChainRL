@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "training_variant": "baseline",
+  "reward_divisor": 1,
+  "observation_encoding": "raw_v1",
+  "checkpoint_mode": "validation_best",
+  "train_seeds": [
+    11,
+    22
+  ],
+  "eval_seeds": [
+    900000,
+    900001,
+    900002,
+    900003,
+    900004,
+    900005,
+    900006,
+    900007,
+    900008,
+    900009,
+    900010,
+    900011,
+    900012,
+    900013,
+    900014,
+    900015,
+    900016,
+    900017,
+    900018,
+    900019
+  ],
+  "requested_timesteps": 2048,
+  "config": {
+    "horizon": 30,
+    "initial_stock": 12,
+    "max_order": 10,
+    "max_demand": 8,
+    "lead_time": 2,
+    "supplier_fill_prob": 0.8,
+    "holding": 5,
+    "shortage": 80,
+    "unit_order": 12,
+    "fixed_order": 20
+  },
+  "algorithms": {
+    "dqn": {
+      "runs": [
+        {
+          "train_seed": 11,
+          "report": "dqn/11/results.json",
+          "actual_timesteps": 2048,
+          "checkpoint_timesteps": 2048,
+          "mean_cost_cents": 7024.3,
+          "unit_fill_rate": 0.9748533109807209,
+          "cost_delta_vs_order_up_to_cents": 3414.1000000000004,
+          "order_up_to_mean_cost_cents": 3610.2
+        },
+        {
+          "train_seed": 22,
+          "report": "dqn/22/results.json",
+          "actual_timesteps": 2048,
+          "checkpoint_timesteps": 2048,
+          "mean_cost_cents": 6242.25,
+          "unit_fill_rate": 0.9870075440067058,
+          "cost_delta_vs_order_up_to_cents": 2632.05,
+          "order_up_to_mean_cost_cents": 3610.2
+        }
+      ],
+      "mean_cost_cents": {
+        "mean": 6633.275,
+        "sample_std": 552.9928582269396
+      },
+      "cost_delta_vs_order_up_to_cents": {
+        "mean": 3023.0750000000003,
+        "sample_std": 552.9928582269396
+      },
+      "unit_fill_rate": {
+        "mean": 0.9809304274937134,
+        "sample_std": 0.00859434059279537,
+        "defined_runs": 2
+      }
+    },
+    "ppo": {
+      "runs": [
+        {
+          "train_seed": 11,
+          "report": "ppo/11/results.json",
+          "actual_timesteps": 2048,
+          "checkpoint_timesteps": 512,
+          "mean_cost_cents": 3798.95,
+          "unit_fill_rate": 0.9283319362950545,
+          "cost_delta_vs_order_up_to_cents": 188.75,
+          "order_up_to_mean_cost_cents": 3610.2
+        },
+        {
+          "train_seed": 22,
+          "report": "ppo/22/results.json",
+          "actual_timesteps": 2048,
+          "checkpoint_timesteps": 512,
+          "mean_cost_cents": 6671.65,
+          "unit_fill_rate": 0.9128248113998324,
+          "cost_delta_vs_order_up_to_cents": 3061.45,
+          "order_up_to_mean_cost_cents": 3610.2
+        }
+      ],
+      "mean_cost_cents": {
+        "mean": 5235.299999999999,
+        "sample_std": 2031.305650314595
+      },
+      "cost_delta_vs_order_up_to_cents": {
+        "mean": 1625.1,
+        "sample_std": 2031.305650314595
+      },
+      "unit_fill_rate": {
+        "mean": 0.9205783738474435,
+        "sample_std": 0.010965193170118279,
+        "defined_runs": 2
+      }
+    }
+  },
+  "scope": "Synthetic simulator; standard deviations describe training-seed variability on a fixed evaluation set, not confidence intervals or evidence of real-world performance.",
+  "validation_seeds": [
+    1100000,
+    1100001,
+    1100002,
+    1100003,
+    1100004,
+    1100005,
+    1100006,
+    1100007,
+    1100008,
+    1100009,
+    1100010,
+    1100011,
+    1100012,
+    1100013,
+    1100014,
+    1100015,
+    1100016,
+    1100017,
+    1100018,
+    1100019
+  ],
+  "diagnostic_interval": 512
+}

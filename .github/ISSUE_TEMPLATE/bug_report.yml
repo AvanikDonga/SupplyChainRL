@@ -1,0 +1,23 @@
+name: Bug report
+description: Report reproducible software behavior
+title: "[Bug]: "
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Use synthetic inputs only. Do not include secrets or private logs.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS, Python and project version
+    validations:
+      required: true

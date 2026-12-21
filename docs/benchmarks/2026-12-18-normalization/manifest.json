@@ -1,0 +1,39 @@
+{
+  "source_commit": "49b24bb3f05e9129e21cc8ea3684b5e0b7d035ac",
+  "profile": "preview",
+  "evaluation_set": "normalization_test",
+  "checkpoint_mode": "validation_best",
+  "reward_divisor": 1,
+  "train_seeds": [
+    11,
+    22
+  ],
+  "requested_timesteps": 2048,
+  "training_eval": {
+    "seed_start": 900000,
+    "episodes": 20
+  },
+  "stress": {
+    "seed_start": 1000000,
+    "episodes_per_scenario_policy": 30,
+    "bootstrap_samples": 100
+  },
+  "validation": {
+    "seed_start": 1100000,
+    "episodes": 20,
+    "diagnostic_interval": 512,
+    "service_target": 0.95
+  },
+  "artifacts": [
+    {
+      "variant": "normalized_observation",
+      "zip_sha256": "feb8cd386e184ce349d732004e097073b052fa41e8a331a2ced917e03a2f45a5"
+    },
+    {
+      "variant": "baseline",
+      "zip_sha256": "9562641a644033dddee6d6d760285fe0e8a7408ea69e70a98705fc432d0876b0"
+    }
+  ],
+  "scope": "Synthetic metrics; ZIP hashes refer to original private workflow artifacts.",
+  "provenance_note": "Historical experiment metadata; internal workflow and artifact identifiers omitted in this distribution. Source revision may not resolve in the public source snapshot."
+}

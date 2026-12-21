@@ -1,0 +1,21 @@
+name: Research feedback
+description: Share a reproducibility result or methodological suggestion
+title: "[Research]: "
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Finding or question
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: Configuration, seeds, versions and evaluation procedure
+      description: Synthetic experiments only; distinguish measured results from hypotheses.
+    validations:
+      required: true
+  - type: textarea
+    id: limitations
+    attributes:
+      label: Limitations or proposed next experiment

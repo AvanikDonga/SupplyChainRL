@@ -1,0 +1,229 @@
+# SupplyChainRL
+
+**Smarter inventory decisions under uncertainty.**
+
+SupplyChainRL is a research toolkit for exploring supplier fulfillment risk, inventory replenishment policies and service-cost trade-offs using synthetic scenarios.
+
+## What can you do with it?
+
+- Compare inventory strategies under supplier disruptions, demand surges and low initial stock.
+- Stress-test policies before considering operational deployment.
+- Measure fill rate, stockouts, service failure probability and synthetic inventory costs.
+- Train and evaluate DQN/PPO against transparent heuristic baselines.
+- Inspect experiments through a local dashboard and export results for downstream analytics.
+
+The first preview is designed for operations researchers, supply-chain engineers and students. It does not promise cost savings or real-world forecast accuracy.
+
+**Status:** early reproducible research toolkit for synthetic inventory experiments. It is not a production forecasting or purchasing system.
+
+## Run locally with Docker
+
+```bash
+docker compose up --build -d --wait
+```
+
+Open http://127.0.0.1:8080 to use the dashboard with the FastAPI, Python
+and native Rust simulation backends. Experiments persist in a named SQLite
+volume. See the [deployment guide](docs/deployment.md) for setup,
+verification and local-only security boundaries.
+
+## Install the Python toolkit locally
+
+From an authorized checkout, create a virtual environment and install the
+development package:
+
+```bash
+python -m pip install .
+sc-risk --episodes 20 > risk.json
+sc-registry --db experiments.sqlite3 import risk.json
+sc-registry --db experiments.sqlite3 list
+```
+
+The core package has no third-party runtime dependencies. Optional
+`.[gym]`, `.[training]` and `.[api]` extras install the corresponding Python
+integrations. See [installation](docs/installation.md) for isolated builds,
+CLI commands and optional native/web components. Version 0.1.0 is a source-installable preview; no package-registry publication is claimed.
+
+## Start here
+
+The standalone historical-mean benchmark runs with Python 3.10+ and no third-party dependencies. It generates synthetic binary order fill sequences, uses only the historical prefix for prediction, and evaluates an untouched suffix.
+
+```bash
+python -m src.fillrate_baseline --seed 42 --pairs 100 --orders 80 --horizon 10
+python -m unittest discover -s tests -v
+```
+
+Metrics: macro-averaged absolute error of held-out fill rates and Brier score of binary order outcomes. Both are lower-is-better. Synthetic results are engineering checks, not evidence of real-world accuracy or improvement over inventory policies.
+
+## Point-in-time CSV benchmark
+
+```bash
+python -m src.order_demo --generate /tmp/fillrate-orders.csv --seed 42
+python -m src.order_demo --input /tmp/fillrate-orders.csv
+```
+
+The point-in-time pipeline validates timestamps and quantities, excludes outcomes not available at the forecast cutoff, freezes historical pair features and records scoring coverage. Pending and cold-start outcomes are counted separately. See [data contract](docs/data-contract.md) for schema and limitations.
+
+## Inventory simulation (Python + Rust)
+
+See [inventory simulator](docs/inventory-simulator.md) for the synthetic inventory model, optional Gymnasium adapter, Rust batch settlement kernel, cross-language validation and limitations. The Python core is executable without extra packages; the native and Gymnasium checks require their toolchains.
+
+## Benchmark the native kernel
+
+Use the [native benchmark](docs/native-benchmark.md) to compare Python
+and the Rust batch interface on identical inputs with exact numerical parity.
+Results include measured latency and throughput; no speedup is assumed.
+
+## Train and evaluate DQN / PPO
+
+See [training documentation](docs/training.md) for seeded SB3 training, matched-scenario baseline comparisons, checkpoint export and evaluation metrics. Run `python -m src.policy_eval` for the dependency-free baseline comparison.
+
+## Monte Carlo supplier risk
+
+Run `python -m src.risk_analysis` to compare fixed inventory policies under
+nominal, supplier-disruption, demand-surge and combined stress scenarios.
+See [risk analysis](docs/risk-analysis.md) for tail cost, service-risk metrics,
+paired bootstrap intervals and reproducible synthetic results.
+The [parallel Rust replay backend](docs/native-replay.md) is optional and
+uses identical seeded scenario traces, with selectable worker count and
+full-report parity checks against Python.
+
+## Store and compare experiments (SQL / SQLite)
+
+Use the [experiment registry](docs/experiment-registry.md) to save Monte Carlo
+or training reports, list reproducible run records and compare policy metrics.
+
+```bash
+python -m src.risk_analysis > risk.json
+python -m src.experiment_registry --db experiments.sqlite3 import risk.json
+python -m src.experiment_registry --db experiments.sqlite3 list
+```
+
+## Multi-seed RL experiments
+
+Compare DQN and PPO trained independently with multiple seeds on identical
+held-out synthetic scenarios. See [training instructions](docs/training.md)
+for dependencies and interpretation.
+
+```bash
+python -m src.multi_seed --output-dir runs/multi-seed --train-seeds 11 22 33 44 55 --timesteps 10000 --episodes 20
+```
+
+The runner saves each checkpoint and evaluation report, plus an aggregate
+`summary.json`. Negative cost differences versus the order-up-to baseline
+represent lower costs. Reported standard deviations measure training-run
+variability, not statistical confidence or real-world effectiveness.
+
+## Reproduce the research study
+
+Run a bounded CPU study locally or manually dispatch **Reproducible RL research
+study** under GitHub Actions. The preview uses four model trainings; the
+research profile uses ten at a larger fixed budget. See the
+[study instructions](docs/research-study.md) for commands, outputs and limitations.
+
+The [verified December 2026 benchmarks](docs/benchmark-results.md) compare
+14 independently trained models across two budgets and five stress scenarios.
+The buffered heuristic outperformed both learned policies on fill rate and
+mean cost across the five research-profile scenarios; these are synthetic
+results, not evidence of real-world superiority.
+
+The [checkpoint selection study](docs/checkpoint-selection-study.md) compares
+last and validation-selected DQN/PPO checkpoints across five matched training
+seeds. Selection improved DQN in this synthetic experiment, but the buffered
+heuristic remains the stronger reference policy.
+The [observation normalization preview](docs/normalization-preview.md) reports
+mixed DQN results and promising PPO results at a small training budget;
+larger runs remain pending.
+
+## Local REST API
+
+Start the [FastAPI service](docs/api.md) to run synthetic simulations and
+query saved experiments through HTTP and interactive OpenAPI documentation.
+
+```bash
+python -m pip install -r requirements-api.txt
+python -m uvicorn src.api:app_from_env --factory --host 127.0.0.1 --port 8000
+```
+
+The API is intended for trusted local development; it has no authentication
+and must not be exposed directly to the internet.
+
+## Interactive web dashboard (TypeScript / React)
+
+Use the [dashboard quickstart](docs/dashboard.md) to configure and launch
+synthetic simulations, compare policy performance across scenarios, inspect
+saved experiments and export results. It uses the existing local FastAPI
+service and SQLite registry rather than embedded mock data.
+
+## Export risk analysis to CSV (.NET / C#)
+
+The [C# risk report consumer](docs/dotnet-report.md) converts Monte Carlo JSON
+to CSV and can enforce a service-risk threshold in .NET-based workflows.
+
+```bash
+python -m src.risk_analysis > risk.json
+dotnet run --project dotnet/RiskReport/RiskReport.csproj -- risk.json
+```
+
+## Repository layout
+
+- `src/fillrate_baseline.py` — reproducible synthetic benchmark.
+- `src/order_data.py` — strict CSV ingestion and point-in-time pair features.
+- `src/order_demo.py` — deterministic synthetic data generation and evaluation CLI.
+- `src/inventory.py` — delayed inventory dynamics, costs and reference settlement.
+- `src/gym_inventory.py` — optional Gymnasium adapter.
+- `src/rust_bridge.py` and `rust/inventory-kernel/` — batch native settlement interface.
+- `src/benchmark_kernel.py` — reproducible end-to-end native benchmark.
+- `src/native_replay.py` and `src/benchmark_replay.py` — parallel episode replay and report-level performance comparisons.
+- `src/policy_eval.py` — matched-seed baseline and learned-policy evaluation.
+- `src/train_rl.py` — SB3 DQN/PPO model training and checkpoint/metric export.
+- `src/multi_seed.py` — multi-seed training benchmark and matched baseline summaries.
+- `src/research_study.py` — end-to-end training and stress study with JSON/CSV artifacts.
+- `src/risk_analysis.py` — Monte Carlo stress testing and paired risk metrics.
+- `src/learned_stress.py` — fixed-checkpoint DQN/PPO stress evaluation and dashboard-compatible risk reports.
+- `src/experiment_registry.py` and `src/schema.sql` — transactional experiment persistence and policy queries.
+- `src/api.py` — local FastAPI simulation and experiment interface.
+- `dashboard/` — TypeScript/React analytics UI and browser integration tests.
+- `compose.yaml` and `docker/` — local container deployment and reverse proxy.
+- `dotnet/RiskReport/` — C# report exporter and service-risk gate.
+- `tests/` — correctness, leakage, inventory and integration tests.
+- `docs/research-audit.md` — methodological limitations and reproducibility.
+
+## Roadmap
+
+- [x] Establish an executable synthetic forecasting baseline
+- [x] Implement initial timestamp-safe data preparation and pair feature generation for final-outcome CSVs
+- [x] Define initial synthetic inventory dynamics, discrete action space and cost model
+- [x] Validate optional Gymnasium and native Rust integration in CI
+- [ ] Calibrate inventory dynamics and cost assumptions against authorized data
+- [x] Implement DQN and PPO training and matched-scenario evaluation harness
+- [x] Validate training smoke tests in CI
+- [x] Implement multi-seed learned-policy benchmark runner
+- [x] Implement on-demand reproducible training and stress study workflow
+- [x] Run and analyze a five-seed-per-algorithm research profile
+- [x] Compare heuristic policies under matched stress scenarios with paired uncertainty estimates
+- [x] Implement trained-policy stress evaluation and report visualization
+- [x] Run research-profile trained-policy robustness experiments
+- [x] Diagnose learned-policy instability with matched validation checkpoints
+- [ ] Measure observation normalization and evaluate further improvements on fresh held-out scenarios
+- [x] Establish automated CI
+- [x] Validate the .NET report consumer in CI
+- [x] Validate native settlement benchmark in CI and measure release-build performance
+- [x] Validate parallel native Monte Carlo replay in CI
+- [x] Validate SQLite registry with real risk and training reports in CI
+- [x] Validate HTTP endpoints and native API integration in CI
+- [x] Validate the React dashboard build and browser workflow in CI
+- [x] Validate Docker Compose deployment, native execution and data persistence in CI
+- [ ] Gather reproducibility reports and practical feedback on the first preview
+
+See the [public release plan](docs/public-release-plan.md) for the target use case, contributor experience and publication boundary.
+
+## Data and confidentiality
+
+All example experiments use generated synthetic inputs. Do not commit credentials, proprietary datasets, checkpoints, or experiment outputs containing sensitive information. Use only data that you are authorized to process. See the [project roadmap](docs/public-release-plan.md).
+
+See [contribution guidance](CONTRIBUTING.md), [security boundaries](SECURITY.md), and the [release review checklist](docs/release-review.md).
+
+## License
+
+The project source is provided under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses. See the [release notes](CHANGELOG.md) for version details and limitations.

@@ -1,0 +1,3 @@
+# Optional adapter dependency; install together in a clean virtual environment.
+gymnasium>=1.0,<2
+numpy>=1.24,<3
