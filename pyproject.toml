@@ -26,6 +26,7 @@ api = ["fastapi>=0.115,<1", "pydantic>=2.9,<3", "uvicorn>=0.30,<1", "httpx>=0.27
 sc-fillrate = "rl_supply_chain.fillrate_baseline:main"
 sc-orders = "rl_supply_chain.order_demo:main"
 sc-policy = "rl_supply_chain.policy_eval:main"
+sc-optimize = "rl_supply_chain.policy_optimization:main"
 sc-risk = "rl_supply_chain.risk_analysis:main"
 sc-registry = "rl_supply_chain.experiment_registry:main"
 sc-train = "rl_supply_chain.train_rl:main"
