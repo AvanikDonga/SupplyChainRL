@@ -45,6 +45,10 @@ class PolicyOptimizationTests(unittest.TestCase):
         for targets, kwargs in [
             ([], {}), ([1, 1], {}), ([-1], {}), ([True], {}),
             ([1], {"episodes": 1}), ([1], {"service_target": float("nan")}),
+            ([1], {"service_target": float("inf")}),
+            ([1], {"service_target": float("-inf")}),
+            ([1], {"service_target": 10**1000}),
+            ([1], {"service_target": True}),
             ([1], {"tuning_seed": 10, "test_seed": 11, "episodes": 2}),
             ([1], {"tuning_seed": -1}), (list(range(501)), {}),
         ]:
