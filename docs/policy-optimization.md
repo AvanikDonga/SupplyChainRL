@@ -34,3 +34,21 @@ service failure probability is null. The optimizer searches only the supplied di
 grid, has bounded workloads and does not guarantee optimality outside that grid,
 future service performance, or savings in a real business. Do not reuse held-out
 seeds for tuning after seeing their results. These are synthetic experiments.
+
+
+## Cost–service Pareto frontier
+
+The `pareto_frontier_tuning` array contains candidates for which no other
+tuning candidate is at least as good on both objectives (lower mean cost,
+higher aggregate fill) and strictly better on at least one. It is sorted by
+ascending mean cost, descending fill and ascending target for exact ties.
+Distinct targets with equal objective pairs are retained. Undefined fill
+rates are excluded; a no-demand search has an empty frontier.
+
+The frontier uses all tuning candidates, not only those meeting the requested
+service target. It helps visualize the empirical trade-off on the supplied
+grid; it does not change the existing minimum-cost selection rule. A selected
+target can be dominated by another target with equal cost and higher fill
+when the selection tie-break favors a smaller target. Only the selected target
+is assessed on held-out episodes. The empirical frontier is not an
+out-of-sample guarantee, and it does not optimize per-episode service risk.
