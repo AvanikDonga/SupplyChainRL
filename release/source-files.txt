@@ -46,6 +46,8 @@ docs/benchmarks/2026-12-18-normalization/dependencies.txt
 docs/benchmarks/2026-12-18-normalization/manifest.json
 docs/benchmarks/2026-12-18-normalization/normalized-stress-summary.csv
 docs/benchmarks/2026-12-18-normalization/normalized-training-summary.json
+docs/benchmarks/2026-12-22-optimization/results.json
+docs/benchmarks/2026-12-22-optimization/scaling.svg
 docs/checkpoint-selection-study.md
 docs/dashboard.md
 docs/data-contract.md
@@ -77,6 +79,7 @@ rust/inventory-kernel/src/lib.rs
 rust/inventory-kernel/src/main.rs
 rust/inventory-kernel/src/replay.rs
 scripts/release_snapshot.py
+scripts/render_optimization_benchmark.py
 scripts/test_compose.py
 scripts/test_dotnet_report.py
 scripts/test_installed_package.py
