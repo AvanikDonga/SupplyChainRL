@@ -1,8 +1,8 @@
 # Local REST API
 
 The FastAPI service connects the synthetic simulator and SQLite experiment
-registry. It supports creating risk runs and reading stored risk or training
-reports. Training and external report imports remain CLI operations; the API
+registry. It supports creating risk runs, running inventory optimization, and
+reading stored risk or training reports. Training and external report imports remain CLI operations; the API
 does not execute arbitrary commands, accept file paths, or train models.
 
 ## Quickstart
@@ -24,6 +24,7 @@ can import training reports into this database so they appear in the API.
 | --- | --- | --- |
 | GET | /api/v1/health | Verify SQLite access and native availability |
 | POST | /api/v1/risk-runs | Generate and save a synthetic risk report |
+| POST | /api/v1/optimize | Compare inventory targets, return a non-persisted optimization report |
 | GET | /api/v1/runs | List run metadata, optionally filtered by kind |
 | GET | /api/v1/runs/{run_id} | Retrieve full stored JSON |
 | GET | /api/v1/runs/{run_id}/metrics | Retrieve normalized policy metrics, optionally filtered by scenario |
@@ -44,6 +45,29 @@ metrics with the returned ID:
 curl 'http://127.0.0.1:8000/api/v1/runs/RUN_ID/metrics?scenario=combined_stress'
 ```
 
+## Inventory target optimization
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/optimize \
+  -H 'Content-Type: application/json' \
+  -d '{"targets":[0,10,20,30],"episodes":100,"service_target":0.95,"config":{"max_demand":8,"lead_time":2}}'
+```
+
+The response is `{"report": ...}` with candidate metrics, the tuning-only
+Pareto frontier, selected target and separate held-out evaluation. See
+[policy optimization](policy-optimization.md) for interpretation. This report
+is **not stored** in the risk/training registry; there is no run ID. A valid
+but infeasible grid returns HTTP 200 with a null selection and held-out result.
+
+Provide 1–100 distinct integer targets (0–1,000,000), 2–500 episodes,
+a service target in [0, 1], and optional nonoverlapping tuning/test seed
+ranges (seed starts 0–2³²−1). Defaults match the CLI. The optional nested
+`config` object accepts simulator parameters; omitted values use the default
+configuration. Invalid configuration, overlapping seeds or excessive total
+simulation/pipeline work return HTTP 422. Execution is Python-only and
+shares the same single-process simulation lock as risk runs. No file paths
+or arbitrary commands are accepted.
+
 ## Optional native execution
 
 Build the Rust executable using the instructions in
@@ -58,7 +82,10 @@ The health endpoint indicates whether the native executable is available.
 - Workers greater than one require the Rust backend.
 - A single server process admits one synchronous simulation at a time.
   Additional concurrent simulations return HTTP 429.
-- Malformed requests return 422, missing records return 404, and unavailable
+- Malformed requests return 422 (including invalid/non-finite JSON numeric
+  values). Request-schema validation errors include field locations and error
+  types without echoing raw input or validation context. Missing records return
+  404, and unavailable
   execution or storage returns 503 without exposing internal paths.
 - Run lists are bounded to 100 records. Report content is not paginated.
 
