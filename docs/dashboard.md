@@ -39,6 +39,18 @@ The optional Rust backend becomes selectable if the API has an executable
 configured with RL_INVENTORY_KERNEL. See [API setup](api.md) and
 [native replay](native-replay.md).
 
+## Inventory optimization workspace
+
+Select **Inventory optimization** to configure a target grid, service target,
+tuning and held-out seed ranges, and optional scenario/cost parameters. It
+calls `POST /api/v1/optimize` on the local API and displays the selected target,
+held-out metrics, tuning-only Pareto frontier and all tuning candidates.
+An infeasible search has no selected target or held-out metrics. Undefined
+fill rates are excluded from the chart. JSON export contains the exact
+returned report; optimization results are not persisted in experiment
+history and are cleared when leaving the workspace. Only the selected
+policy is evaluated on held-out seeds. See [policy optimization](policy-optimization.md).
+
 ## Build and verification
 
 ```bash
