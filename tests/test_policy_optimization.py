@@ -1,3 +1,4 @@
+from copy import deepcopy
 import random
 import unittest
 from unittest.mock import patch
@@ -55,7 +56,7 @@ class PolicyOptimizationTests(unittest.TestCase):
                 self.candidate(2, 10, 0.5), self.candidate(4, 10, 0.4),
                 self.candidate(5, 20, 0.5), self.candidate(6, 20, 0.7),
                 self.candidate(7, 25, 0.6), self.candidate(1, 0, None)]
-        original = list(rows)
+        original = deepcopy(rows)
         self.assertEqual([r["target_units"] for r in pareto_frontier(rows)],
                          [2, 3, 6, 8])
         self.assertEqual(rows, original)
