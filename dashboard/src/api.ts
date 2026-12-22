@@ -1,3 +1,28 @@
+export type InventoryConfig = {
+  horizon: number; initial_stock: number; max_order: number; max_demand: number;
+  lead_time: number; supplier_fill_prob: number; holding: number; shortage: number;
+  unit_order: number; fixed_order: number;
+};
+export type OptimizationRequest = {
+  targets: number[]; config: InventoryConfig; episodes: number;
+  tuning_seed: number; test_seed: number; service_target: number;
+};
+export type OptimizationCandidate = {
+  target_units: number; meets_aggregate_fill_target: boolean;
+  metrics: {
+    mean_cost_cents: number; p95_cost_cents: number; worst_5pct_mean_cost_cents: number;
+    aggregate_fill_rate: number | null; service_failure_probability: number | null;
+    total_lost_units: number; service_eligible_episodes: number;
+  };
+};
+export type OptimizationReport = {
+  scope: string; config: InventoryConfig; service_target: number;
+  episodes_per_evaluation: number; tuning_seed_start: number; test_seed_start: number;
+  selection_rule: string; candidates: OptimizationCandidate[];
+  pareto_frontier_tuning: OptimizationCandidate[];
+  selected_tuning: OptimizationCandidate | null; held_out: OptimizationCandidate | null;
+};
+
 export type RiskRequest = {
   episodes: number;
   seed: number;
@@ -56,6 +81,10 @@ export const api = {
   runs: () => request<RunSummary[]>("/runs?limit=100"),
   run: (id: string) => request<Run>("/runs/" + encodeURIComponent(id)),
   metrics: (id: string) => request<Metric[]>("/runs/" + encodeURIComponent(id) + "/metrics"),
+  optimize: (parameters: OptimizationRequest) => request<{ report: OptimizationReport }>("/optimize", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(parameters),
+  }),
   create: (parameters: RiskRequest) => request<Run>("/risk-runs", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parameters),
