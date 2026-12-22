@@ -1,9 +1,14 @@
 from copy import deepcopy
+import os
+from pathlib import Path
 import random
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
 from src.inventory import Config
+from src.policy_eval import evaluate_policy, order_up_to
 from src.policy_optimization import optimize_targets, pareto_frontier
 
 
@@ -92,6 +97,53 @@ class PolicyOptimizationTests(unittest.TestCase):
                     optimize_targets(Config(), targets, **kwargs)
         with self.assertRaises(ValueError):
             optimize_targets(Config(horizon=1000, lead_time=100), [1, 2], episodes=100)
+
+    def test_native_backend_batches_without_changing_reports(self):
+        config = Config(horizon=4)
+        kwargs = dict(episodes=5, tuning_seed=10, test_seed=20, service_target=0)
+        reference = optimize_targets(config, [0, 16], **kwargs)
+        def replay(kernel, config, target, seeds, *, workers):
+            return evaluate_policy(config, order_up_to(config, target), seeds)["episodes"]
+        with patch("src.policy_optimization.MAX_PERIODS", 8), patch(
+            "src.policy_optimization.replay_batch", side_effect=replay
+        ) as native:
+            actual = optimize_targets(config, [0, 16], kernel="kernel", workers=4, **kwargs)
+        self.assertEqual(actual, dict(reference, backend="rust_replay", workers=4))
+        self.assertEqual([list(c.args[3]) for c in native.call_args_list],
+                         [[10, 11], [12, 13], [14]] * 2 + [[20, 21], [22, 23], [24]])
+        self.assertTrue(all(c.kwargs["workers"] == 4 for c in native.call_args_list))
+
+    def test_native_report_parity(self):
+        path = os.environ.get("INVENTORY_KERNEL")
+        if not path:
+            if os.environ.get("REQUIRE_INTEGRATIONS") == "1":
+                self.fail("INVENTORY_KERNEL missing in required integration run")
+            self.skipTest("Rust executable unavailable")
+        for config in (Config(), Config(supplier_fill_prob=0.4, lead_time=3),
+                       Config(max_demand=0), Config(initial_stock=0)):
+            kwargs = dict(episodes=12, service_target=0.5)
+            targets = [0] if config.initial_stock == 0 else [0, 16, 32]
+            reference = optimize_targets(config, targets, **kwargs)
+            for workers in (1, 4, 64):
+                native = optimize_targets(config, targets, kernel=Path(path),
+                                          workers=workers, **kwargs)
+                self.assertEqual(native, dict(reference, backend="rust_replay", workers=workers))
+
+    def test_invalid_workers_and_missing_kernel(self):
+        for args in ({"workers": 2}, {"workers": 0}, {"workers": True},
+                     {"kernel": "unused", "workers": 65}):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                optimize_targets(Config(), [1], **args)
+        with patch("src.policy_optimization.replay_batch", side_effect=OSError("missing")):
+            with self.assertRaises(OSError):
+                optimize_targets(Config(), [1], kernel="missing", episodes=2)
+        result = subprocess.run([sys.executable, "-m", "src.policy_optimization",
+                                 "--kernel", "missing-native-optimizer-executable",
+                                 "--target-max", "0", "--episodes", "2"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_adjacent_seed_ranges_allowed(self):
         report = optimize_targets(Config(), [10], service_target=0, episodes=3,

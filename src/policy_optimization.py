@@ -4,8 +4,11 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict
 import json
+from pathlib import Path
+import subprocess
 
 from .inventory import Config, bounded
+from .native_replay import MAX_PERIODS, replay_batch
 from .policy_eval import evaluate_policy, order_up_to
 from .risk_analysis import summarize_risk
 
@@ -44,10 +47,13 @@ def pareto_frontier(candidates: list[dict]) -> list[dict]:
 def optimize_targets(
     config: Config, targets: list[int], *, service_target: float = 0.95,
     tuning_seed: int = 300_000, test_seed: int = 400_000,
-    episodes: int = 100,
+    episodes: int = 100, kernel: str | Path | None = None, workers: int = 1,
 ) -> dict:
     """Select on tuning seeds only; report held-out performance without reselection."""
     bounded(episodes, "episodes", 2, 10_000)
+    bounded(workers, "workers", 1, 64)
+    if kernel is None and workers != 1:
+        raise ValueError("workers requires native kernel")
     for name, value in (("tuning_seed", tuning_seed), ("test_seed", test_seed)):
         if type(value) is not int or value < 0:
             raise ValueError(f"{name} must be a nonnegative integer")
@@ -70,9 +76,19 @@ def optimize_targets(
         raise ValueError("search exceeds the pipeline-work budget; reduce candidates or episodes")
 
     def assess(target: int, start: int) -> dict:
-        result = evaluate_policy(config, order_up_to(config, target),
-                                 range(start, start + episodes))
-        metrics = summarize_risk(result["episodes"], service_target)
+        if kernel is None:
+            rows = evaluate_policy(config, order_up_to(config, target),
+                                   range(start, start + episodes))["episodes"]
+        else:
+            # Keep each native invocation within its protocol period limit;
+            # summarize the combined individual episodes, not batch averages.
+            batch_size = MAX_PERIODS // config.horizon
+            rows = []
+            for offset in range(start, start + episodes, batch_size):
+                rows.extend(replay_batch(kernel, config, target,
+                            range(offset, min(offset + batch_size, start + episodes)),
+                            workers=workers))
+        metrics = summarize_risk(rows, service_target)
         fill = metrics["aggregate_fill_rate"]
         return {"target_units": target, "metrics": metrics,
                 "meets_aggregate_fill_target": fill is not None and fill >= service_target}
@@ -84,6 +100,8 @@ def optimize_targets(
     return {
         "scope": "synthetic order-up-to grid search; not calibrated or a production recommendation",
         "config": asdict(config),
+        "backend": "python" if kernel is None else "rust_replay",
+        "workers": workers,
         "service_target": service_target,
         "episodes_per_evaluation": episodes,
         "tuning_seed_start": tuning_seed,
@@ -105,6 +123,8 @@ def main() -> None:
     parser.add_argument("--tuning-seed", type=int, default=300_000)
     parser.add_argument("--test-seed", type=int, default=400_000)
     parser.add_argument("--service-target", type=float, default=0.95)
+    parser.add_argument("--kernel", type=Path, help="optional native replay executable")
+    parser.add_argument("--workers", type=int, default=1)
     defaults = Config()
     for name, value in asdict(defaults).items():
         parser.add_argument("--" + name.replace("_", "-"), type=type(value), default=value)
@@ -121,8 +141,8 @@ def main() -> None:
         config = Config(**{name: getattr(args, name) for name in asdict(defaults)})
         report = optimize_targets(config, list(grid), service_target=args.service_target,
                                   tuning_seed=args.tuning_seed, test_seed=args.test_seed,
-                                  episodes=args.episodes)
-    except ValueError as exc:
+                                  episodes=args.episodes, kernel=args.kernel, workers=args.workers)
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps(report, indent=2, allow_nan=False))
 
