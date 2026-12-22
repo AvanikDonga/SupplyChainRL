@@ -10,7 +10,9 @@ import subprocess
 from threading import Lock
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Path as PathParam, Query
+from fastapi import FastAPI, HTTPException, Path as PathParam, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .experiment_registry import (
@@ -84,6 +86,15 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
         description="Local synthetic inventory experiments; not production forecasting.",
         lifespan=lifespan,
     )
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # The default handler includes raw input and context; non-finite inputs
+        # cannot be encoded as JSON and can otherwise convert a 422 into a 500.
+        # Preserve documented error locations/types without echoing raw values.
+        detail = [{"loc": list(error["loc"]), "msg": "Invalid request value.",
+                   "type": error["type"]} for error in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": detail})
 
     def native_available() -> bool:
         return kernel is not None and kernel.is_file() and os.access(kernel, os.X_OK)
