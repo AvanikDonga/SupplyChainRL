@@ -28,8 +28,9 @@ observed demand also does not establish feasibility. A held-out service failure
 is reported directly, not used to choose another candidate.
 
 Aggregate fill rate is the fraction of all demanded units served. It is different
-from the fraction of episodes that meet the target (reported separately as
-service failure probability). The optimizer searches only the supplied discrete
+from service failure probability, the fraction of demand-positive episodes
+whose fill rate falls below the service target. If no episodes have demand,
+service failure probability is null. The optimizer searches only the supplied discrete
 grid, has bounded workloads and does not guarantee optimality outside that grid,
 future service performance, or savings in a real business. Do not reuse held-out
 seeds for tuning after seeing their results. These are synthetic experiments.
