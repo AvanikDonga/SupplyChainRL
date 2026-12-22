@@ -86,3 +86,48 @@ test("saved learned-policy report shows paired comparisons", async ({ page }) =>
   await expect(table.getByRole("row").filter({ hasText: "DQN" })).toContainText("-15¢");
   await expect(table.getByRole("row").filter({ hasText: "PPO" })).toContainText("75.0%");
 });
+
+test("optimization uses real API results without saving risk history", async ({ page, request }) => {
+  const before = await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
+  await page.goto("/");
+  await expect(page.getByText("Local API online")).toBeVisible();
+  await page.getByRole("button", {name: "Inventory optimization", exact: true}).click();
+  await page.getByLabel("Episodes per evaluation").fill("5");
+  await page.getByLabel("Target step").fill("10");
+  await page.getByLabel("Service target (0–1)").fill("0");
+  const responsePromise = page.waitForResponse(r => r.url().endsWith("/api/v1/optimize") && r.request().method() === "POST");
+  await page.getByRole("button", {name: "Optimize inventory"}).click();
+  const response = await responsePromise;
+  expect(response.ok()).toBeTruthy();
+  const { report } = await response.json();
+  await expect(page.getByTestId("selected-target")).toHaveText(report.selected_tuning.target_units + " units");
+  await expect(page.getByTestId("held-out-fill")).toHaveText((report.held_out.metrics.aggregate_fill_rate * 100).toFixed(1) + "%");
+  await expect(page.getByRole("row")).toHaveCount(report.candidates.length + 1);
+  await expect(page.getByRole("heading", {name: "Cost–service frontier (tuning)"})).toBeVisible();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", {name: "Export optimization JSON"}).click();
+  expect((await downloadPromise).suggestedFilename()).toBe("inventory-optimization.json");
+  expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
+
+  // The previous report remains visible after invalid parameters or a busy API.
+  await page.getByLabel("Held-out seed").fill("300001");
+  await page.getByRole("button", {name: "Optimize inventory"}).click();
+  await expect(page.getByRole("alert")).toContainText("nonoverlapping");
+  await expect(page.getByTestId("selected-target")).toHaveText(report.selected_tuning.target_units + " units");
+  await page.getByLabel("Held-out seed").fill("400000");
+  await page.route("**/api/v1/optimize", route => route.fulfill({
+    status: 429, json: {detail: "Another simulation is running."},
+  }));
+  await page.getByRole("button", {name: "Optimize inventory"}).click();
+  await expect(page.getByRole("alert")).toContainText("Another simulation is running.");
+  await page.unroute("**/api/v1/optimize");
+  await page.getByText("Scenario and cost parameters").click();
+  await page.getByLabel("Maximum demand (units)").fill("0");
+  await page.getByRole("button", {name: "Optimize inventory"}).click();
+  await expect(page.getByTestId("selected-target")).toHaveText("None");
+  await expect(page.getByText("No defined fill rates to plot.")).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", {name:"Risk simulations",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Inventory performance"})).toBeVisible();
+});
