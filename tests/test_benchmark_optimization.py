@@ -1,9 +1,11 @@
+import json
 import os
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 from src.benchmark_optimization import measure
+from scripts.render_optimization_benchmark import render
 
 
 def identical_backend(config, targets, *, episodes, kernel=None, workers=1, **settings):
@@ -58,6 +60,14 @@ class OptimizationBenchmarkTests(unittest.TestCase):
         with patch("src.benchmark_optimization.optimize_targets", side_effect=inconsistent):
             with self.assertRaisesRegex(RuntimeError, "report mismatch"):
                 measure(Path("fake"), profiles=["small"], repeats=1, workers=[2])
+
+    def test_published_plot_is_reproducible(self):
+        root = Path(__file__).resolve().parents[1] / "docs/benchmarks/2026-12-22-optimization"
+        report = json.loads((root / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(render(report), (root / "scaling.svg").read_text(encoding="utf-8"))
+        report["profiles"]["large"]["metrics"]["rust_2"]["python_to_backend_ratio"] *= 2
+        with self.assertRaisesRegex(ValueError, "inconsistent reported ratio"):
+            render(report)
 
     def test_real_kernel(self):
         path = os.environ.get("INVENTORY_KERNEL")
