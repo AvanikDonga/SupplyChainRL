@@ -138,6 +138,27 @@ class ApiTests(unittest.TestCase):
                 self.assertNotIn("private path", response.text)
             self.assertEqual(client.post("/api/v1/optimize", json=base).status_code, 200)
 
+    def test_nonfinite_and_malformed_inputs_return_serializable_422(self):
+        with TestClient(create_app(self.path), raise_server_exceptions=False) as client:
+            cases = (
+                ("/api/v1/optimize", '{"targets":[10],"episodes":2,"service_target":NaN}'),
+                ("/api/v1/optimize", '{"targets":[10],"episodes":2,"service_target":Infinity}'),
+                ("/api/v1/optimize", '{"targets":[10],"episodes":2,"config":{"supplier_fill_prob":1e309}}'),
+                ("/api/v1/risk-runs", '{"episodes":2,"service_target":-Infinity}'),
+                ("/api/v1/optimize", '{"targets":['),
+                ("/api/v1/optimize", '{"targets":["private-input"]}'),
+            )
+            for endpoint, body in cases:
+                with self.subTest(endpoint=endpoint, body=body):
+                    response = client.post(endpoint, content=body,
+                                           headers={"Content-Type": "application/json"})
+                    self.assertEqual(response.status_code, 422, response.text)
+                    for error in response.json()["detail"]:
+                        self.assertEqual(set(error), {"loc", "msg", "type"})
+                    self.assertNotIn("private-input", response.text)
+            self.assertEqual(client.post("/api/v1/optimize",
+                                         json={"targets": [10], "episodes": 2}).status_code, 200)
+
     def test_optimization_shares_simulation_lock(self):
         entered, release = Event(), Event()
         responses = []
