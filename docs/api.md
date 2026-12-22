@@ -82,7 +82,10 @@ The health endpoint indicates whether the native executable is available.
 - Workers greater than one require the Rust backend.
 - A single server process admits one synchronous simulation at a time.
   Additional concurrent simulations return HTTP 429.
-- Malformed requests return 422, missing records return 404, and unavailable
+- Malformed requests return 422 (including invalid/non-finite JSON numeric
+  values). Request-schema validation errors include field locations and error
+  types without echoing raw input or validation context. Missing records return
+  404, and unavailable
   execution or storage returns 503 without exposing internal paths.
 - Run lists are bounded to 100 records. Report content is not paginated.
 
