@@ -52,3 +52,27 @@ target can be dominated by another target with equal cost and higher fill
 when the selection tie-break favors a smaller target. Only the selected target
 is assessed on held-out episodes. The empirical frontier is not an
 out-of-sample guarantee, and it does not optimize per-episode service risk.
+
+## Optional parallel Rust replay
+
+The default optimizer uses Python. To use the existing native inventory engine:
+
+```bash
+cargo build --release --manifest-path rust/inventory-kernel/Cargo.toml
+python -m src.policy_optimization --target-min 0 --target-max 50 --target-step 2 \
+  --episodes 100 --kernel rust/inventory-kernel/target/release/inventory-kernel --workers 4
+```
+
+On Windows, append `.exe` to the executable path. The kernel must be a trusted
+local executable. The workers setting supports 1–64 and requires a kernel
+when greater than one. The report records `backend` and `workers`; all policy
+metrics, tuning and held-out selection rules remain unchanged. Python produces
+the same seeded traces for the native engine, which evaluates independent episodes
+in parallel within a candidate. Large episode sets are split to satisfy the
+native protocol limit and aggregated across all episodes. Native errors fail the
+search instead of silently falling back to Python.
+
+Process startup and trace generation have overhead; actual speed depends on
+scenario size and machine. The native backend is not claimed to be faster
+without a measured benchmark. This switch is available in the CLI and Python
+function, not the HTTP API or dashboard.
