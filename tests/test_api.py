@@ -14,6 +14,8 @@ if HAS_API:
     from src.api import create_app
 
 from src.risk_analysis import run_stress_test
+from src.inventory import Config
+from src.policy_optimization import optimize_targets
 
 SETTINGS = {"episodes": 5, "bootstrap_samples": 10, "seed": 123}
 
@@ -92,6 +94,75 @@ class ApiTests(unittest.TestCase):
                 thread.join(6)
             self.assertFalse(thread.is_alive())
             self.assertEqual(responses[0].status_code, 200)
+
+    def test_optimization_matches_core_and_does_not_persist(self):
+        payload = {"targets": [20, 0, 10, 30], "episodes": 5,
+                   "tuning_seed": 123, "test_seed": 456, "service_target": .8,
+                   "config": {"max_demand": 6, "supplier_fill_prob": .7}}
+        config = Config(**payload["config"])
+        expected = optimize_targets(config, **{k: v for k, v in payload.items() if k != "config"})
+        with TestClient(create_app(self.path)) as client:
+            response = client.post("/api/v1/optimize", json=payload)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json(), {"report": expected})
+            self.assertEqual(client.get("/api/v1/runs").json(), [])
+            default_payload = {"targets": [10], "episodes": 2}
+            response = client.post("/api/v1/optimize", json=default_payload)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["report"],
+                             optimize_targets(Config(), **default_payload))
+            no_demand = client.post("/api/v1/optimize", json={
+                "targets": [0, 10], "episodes": 2, "config": {"max_demand": 0}}).json()["report"]
+            self.assertIsNone(no_demand["selected_tuning"])
+            self.assertEqual(no_demand["pareto_frontier_tuning"], [])
+
+    def test_optimization_rejects_bad_requests_and_redacts_errors(self):
+        base = {"targets": [0, 10], "episodes": 2}
+        with TestClient(create_app(self.path)) as client:
+            invalid = [
+                {"targets": []}, {"targets": [1, 1]}, {"targets": [True]},
+                {"targets": ["10"]}, {"targets": list(range(101))}, {"targets": [-1]},
+                {"episodes": 501}, {"episodes": True}, {"service_target": 1.1},
+                {"tuning_seed": 10, "test_seed": 11}, {"test_seed": -1},
+                {"config": {"lead_time": 31}}, {"config": {"max_demand": "8"}},
+                {"config": {"supplier_fill_prob": True}}, {"config": {"path": "private"}},
+                {"config": {"horizon": 1000, "lead_time": 1000}},
+                {"backend": "rust"}, {"kernel": "/tmp/no"},
+            ]
+            for update in invalid:
+                with self.subTest(update=update):
+                    self.assertEqual(client.post("/api/v1/optimize", json={**base, **update}).status_code, 422)
+            with patch("src.api.optimize_targets", side_effect=OSError("private path")):
+                response = client.post("/api/v1/optimize", json=base)
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private path", response.text)
+            self.assertEqual(client.post("/api/v1/optimize", json=base).status_code, 200)
+
+    def test_optimization_shares_simulation_lock(self):
+        entered, release = Event(), Event()
+        responses = []
+
+        def delayed(**kwargs):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test synchronization failed")
+            return run_stress_test(**kwargs)
+
+        with TestClient(create_app(self.path)) as client, patch("src.api.run_stress_test", delayed):
+            thread = Thread(target=lambda: responses.append(
+                client.post("/api/v1/risk-runs", json=SETTINGS)))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                response = client.post("/api/v1/optimize", json={"targets": [10], "episodes": 2})
+                self.assertEqual(response.status_code, 429)
+            finally:
+                release.set()
+                thread.join(6)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(responses[0].status_code, 200)
+            self.assertEqual(client.post("/api/v1/optimize",
+                                         json={"targets": [10], "episodes": 2}).status_code, 200)
 
     def test_native_api_parity(self):
         path = os.getenv("INVENTORY_KERNEL")
