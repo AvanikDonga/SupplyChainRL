@@ -58,6 +58,7 @@ docs/native-benchmark.md
 docs/native-replay.md
 docs/normalization-preview.md
 docs/policy-optimization.md
+docs/portfolio-optimization.md
 docs/public-release-plan.md
 docs/release-review.md
 docs/research-audit.md
@@ -95,6 +96,7 @@ src/order_data.py
 src/order_demo.py
 src/policy_eval.py
 src/policy_optimization.py
+src/portfolio_optimization.py
 src/research_study.py
 src/risk_analysis.py
 src/rust_bridge.py
@@ -115,6 +117,7 @@ tests/test_optional_integrations.py
 tests/test_order_data.py
 tests/test_policy_eval.py
 tests/test_policy_optimization.py
+tests/test_portfolio_optimization.py
 tests/test_release_snapshot.py
 tests/test_research_study.py
 tests/test_risk_analysis.py
