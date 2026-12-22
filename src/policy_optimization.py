@@ -13,6 +13,34 @@ MAX_CANDIDATES = 500
 MAX_EPISODE_STEPS = 5_000_000
 
 
+def pareto_frontier(candidates: list[dict]) -> list[dict]:
+    """Return nondominated tuning candidates, minimizing cost and maximizing fill.
+
+    Equal objective pairs remain distinct targets. Undefined fill cannot be
+    compared. The input is the optimizer's bounded, validated candidate list.
+    """
+    eligible = [row for row in candidates
+                if row["metrics"]["aggregate_fill_rate"] is not None]
+    # Within a cost group, higher fill comes first; lower target breaks exact
+    # objective ties for reproducible ordering without discarding target IDs.
+    def sort_key(row: dict) -> tuple:
+        return (row["metrics"]["mean_cost_cents"],
+                -row["metrics"]["aggregate_fill_rate"], row["target_units"])
+
+    frontier = []
+    best_fill = -1.0
+    best_cost = None
+    for row in sorted(eligible, key=sort_key):
+        metrics = row["metrics"]
+        fill, cost = metrics["aggregate_fill_rate"], metrics["mean_cost_cents"]
+        if fill > best_fill:
+            frontier.append(row)
+            best_fill, best_cost = fill, cost
+        elif fill == best_fill and cost == best_cost:
+            frontier.append(row)
+    return frontier
+
+
 def optimize_targets(
     config: Config, targets: list[int], *, service_target: float = 0.95,
     tuning_seed: int = 300_000, test_seed: int = 400_000,
@@ -62,6 +90,7 @@ def optimize_targets(
         "test_seed_start": test_seed,
         "selection_rule": "minimum tuning mean cost subject to aggregate fill target; ties use lower target",
         "candidates": candidates,
+        "pareto_frontier_tuning": pareto_frontier(candidates),
         "selected_tuning": selected,
         "held_out": assess(selected["target_units"], test_seed) if selected is not None else None,
     }

@@ -1,8 +1,10 @@
+from copy import deepcopy
+import random
 import unittest
 from unittest.mock import patch
 
 from src.inventory import Config
-from src.policy_optimization import optimize_targets
+from src.policy_optimization import optimize_targets, pareto_frontier
 
 
 class PolicyOptimizationTests(unittest.TestCase):
@@ -24,6 +26,7 @@ class PolicyOptimizationTests(unittest.TestCase):
         report = optimize_targets(Config(max_demand=0), [0, 5], service_target=0, episodes=5)
         self.assertIsNone(report["selected_tuning"])
         self.assertIsNone(report["candidates"][0]["metrics"]["aggregate_fill_rate"])
+        self.assertEqual(report["pareto_frontier_tuning"], [])
 
     @patch("src.policy_optimization.evaluate_policy")
     def test_tie_break_and_held_out_not_used_for_selection(self, evaluate):
@@ -38,8 +41,40 @@ class PolicyOptimizationTests(unittest.TestCase):
                                   tuning_seed=10, test_seed=20)
         self.assertEqual(report["selected_tuning"]["target_units"], 2)
         self.assertFalse(report["held_out"]["meets_aggregate_fill_target"])
+        self.assertEqual([r["target_units"] for r in report["pareto_frontier_tuning"]],
+                         [2, 5, 10])
         self.assertEqual([list(c.args[2]) for c in evaluate.call_args_list],
                          [[10, 11], [10, 11], [10, 11], [20, 21]])
+
+    @staticmethod
+    def candidate(target, cost, fill):
+        return {"target_units": target, "metrics": {
+            "mean_cost_cents": cost, "aggregate_fill_rate": fill}}
+
+    def test_frontier_discards_dominated_rows_and_retains_exact_ties(self):
+        rows = [self.candidate(8, 30, 0.9), self.candidate(3, 10, 0.5),
+                self.candidate(2, 10, 0.5), self.candidate(4, 10, 0.4),
+                self.candidate(5, 20, 0.5), self.candidate(6, 20, 0.7),
+                self.candidate(7, 25, 0.6), self.candidate(1, 0, None)]
+        original = deepcopy(rows)
+        self.assertEqual([r["target_units"] for r in pareto_frontier(rows)],
+                         [2, 3, 6, 8])
+        self.assertEqual(rows, original)
+        self.assertEqual(pareto_frontier([]), [])
+
+    def test_frontier_matches_brute_force_dominance(self):
+        rng = random.Random(17)
+        for _ in range(40):
+            rows = [self.candidate(i, rng.randrange(5), rng.choice([None, 0, .5, 1]))
+                    for i in range(25)]
+            valid = [r for r in rows if r["metrics"]["aggregate_fill_rate"] is not None]
+            def dominates(a, b):
+                ac, af = a["metrics"]["mean_cost_cents"], a["metrics"]["aggregate_fill_rate"]
+                bc, bf = b["metrics"]["mean_cost_cents"], b["metrics"]["aggregate_fill_rate"]
+                return ac <= bc and af >= bf and (ac < bc or af > bf)
+            expected = {b["target_units"] for b in valid
+                        if not any(dominates(a, b) for a in valid)}
+            self.assertEqual({r["target_units"] for r in pareto_frontier(rows)}, expected)
 
     def test_validation(self):
         for targets, kwargs in [
