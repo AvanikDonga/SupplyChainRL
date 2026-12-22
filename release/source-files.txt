@@ -57,6 +57,7 @@ docs/inventory-simulator.md
 docs/native-benchmark.md
 docs/native-replay.md
 docs/normalization-preview.md
+docs/optimization-benchmark.md
 docs/policy-optimization.md
 docs/public-release-plan.md
 docs/release-review.md
@@ -82,6 +83,7 @@ scripts/test_installed_package.py
 src/__init__.py
 src/api.py
 src/benchmark_kernel.py
+src/benchmark_optimization.py
 src/benchmark_replay.py
 src/checkpoint_selection.py
 src/experiment_registry.py
@@ -104,6 +106,7 @@ src/training_diagnostics.py
 src/training_variants.py
 tests/test_api.py
 tests/test_benchmark_kernel.py
+tests/test_benchmark_optimization.py
 tests/test_checkpoint_selection.py
 tests/test_experiment_registry.py
 tests/test_fillrate_baseline.py
