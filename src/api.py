@@ -16,6 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .experiment_registry import (
     RegistryNotFound, initialize_registry, list_runs, load_report, policy_metrics, save_report,
 )
+from .inventory import Config, LIMIT
+from .policy_optimization import optimize_targets
 from .risk_analysis import run_stress_test
 
 LOG = logging.getLogger(__name__)
@@ -36,6 +38,33 @@ class RiskRequest(BaseModel):
         if self.backend == "python" and self.workers != 1:
             raise ValueError("multiple workers require the Rust backend")
         return self
+
+
+_INVENTORY_DEFAULTS = Config()
+
+
+class InventoryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    horizon: int = Field(default=_INVENTORY_DEFAULTS.horizon, ge=1, le=LIMIT)
+    initial_stock: int = Field(default=_INVENTORY_DEFAULTS.initial_stock, ge=0, le=LIMIT)
+    max_order: int = Field(default=_INVENTORY_DEFAULTS.max_order, ge=1, le=LIMIT)
+    max_demand: int = Field(default=_INVENTORY_DEFAULTS.max_demand, ge=0, le=LIMIT)
+    lead_time: int = Field(default=_INVENTORY_DEFAULTS.lead_time, ge=1, le=LIMIT)
+    supplier_fill_prob: float = Field(default=_INVENTORY_DEFAULTS.supplier_fill_prob, ge=0, le=1, allow_inf_nan=False)
+    holding: int = Field(default=_INVENTORY_DEFAULTS.holding, ge=0, le=LIMIT)
+    shortage: int = Field(default=_INVENTORY_DEFAULTS.shortage, ge=0, le=LIMIT)
+    unit_order: int = Field(default=_INVENTORY_DEFAULTS.unit_order, ge=0, le=LIMIT)
+    fixed_order: int = Field(default=_INVENTORY_DEFAULTS.fixed_order, ge=0, le=LIMIT)
+
+
+class OptimizationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    targets: list[Annotated[int, Field(ge=0, le=LIMIT)]] = Field(min_length=1, max_length=100)
+    config: InventoryRequest = Field(default_factory=InventoryRequest)
+    episodes: int = Field(default=100, ge=2, le=500)
+    tuning_seed: int = Field(default=300_000, ge=0, le=2**32 - 1)
+    test_seed: int = Field(default=400_000, ge=0, le=2**32 - 1)
+    service_target: float = Field(default=0.95, ge=0, le=1, allow_inf_nan=False)
 
 
 def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
@@ -95,6 +124,34 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
             except (sqlite3.Error, OSError, ValueError) as exc:
                 raise database_error(exc) from exc
             return {"run_id": run_id, "report": report}
+        finally:
+            simulation_lock.release()
+
+    @app.post("/api/v1/optimize")
+    def optimize(request: OptimizationRequest):
+        """Run a bounded, non-persisted synthetic inventory target search."""
+        if not simulation_lock.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another simulation is running.")
+        try:
+            try:
+                config = Config(**request.config.model_dump())
+                report = optimize_targets(
+                    config, request.targets, episodes=request.episodes,
+                    tuning_seed=request.tuning_seed, test_seed=request.test_seed,
+                    service_target=request.service_target,
+                )
+            except ValueError as exc:
+                # Core validation covers cross-field, seed and workload constraints.
+                # Do not expose exception text from the implementation to clients.
+                raise HTTPException(
+                    status_code=422, detail="Invalid optimization configuration or search limits."
+                ) from exc
+            except (RuntimeError, OSError) as exc:
+                LOG.error("Optimization failed", exc_info=exc)
+                raise HTTPException(status_code=503, detail="Optimization failed.") from exc
+            # Optimization reports have a distinct schema. Do not mix them with
+            # the risk/training registry until it explicitly supports that kind.
+            return {"report": report}
         finally:
             simulation_lock.release()
 
