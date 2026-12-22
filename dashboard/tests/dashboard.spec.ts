@@ -121,6 +121,19 @@ test("optimization uses real API results without saving risk history", async ({ 
   await page.getByRole("button", {name: "Optimize inventory"}).click();
   await expect(page.getByRole("alert")).toContainText("Another simulation is running.");
   await page.unroute("**/api/v1/optimize");
+
+  // Exercise the real API's redacted 422 response, including a non-finite
+  // number sent on the wire rather than a browser-side input error.
+  await page.route("**/api/v1/optimize", route => route.continue({
+    postData: '{"targets":[10],"episodes":2,"service_target":1e309}',
+  }));
+  const invalidPromise = page.waitForResponse(r => r.url().endsWith("/api/v1/optimize") && r.request().method() === "POST");
+  await page.getByRole("button", {name: "Optimize inventory"}).click();
+  const invalid = await invalidPromise;
+  expect(invalid.status()).toBe(422);
+  await expect(page.getByRole("alert")).toContainText("Check the simulation settings and try again.");
+  await expect(page.getByTestId("selected-target")).toHaveText(report.selected_tuning.target_units + " units");
+  await page.unroute("**/api/v1/optimize");
   await page.getByText("Scenario and cost parameters").click();
   await page.getByLabel("Maximum demand (units)").fill("0");
   await page.getByRole("button", {name: "Optimize inventory"}).click();
