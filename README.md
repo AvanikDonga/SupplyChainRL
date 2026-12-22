@@ -78,6 +78,12 @@ Results include measured latency and throughput; no speedup is assumed.
 
 See [training documentation](docs/training.md) for seeded SB3 training, matched-scenario baseline comparisons, checkpoint export and evaluation metrics. Run `python -m src.policy_eval` for the dependency-free baseline comparison.
 
+## Service-constrained inventory target search
+
+Use the [policy optimization guide](docs/policy-optimization.md) to search a grid
+of order-up-to targets on matched tuning episodes, then evaluate the selected
+target on separate held-out seeds. Run `python -m src.policy_optimization --help`.
+
 ## Monte Carlo supplier risk
 
 Run `python -m src.risk_analysis` to compare fixed inventory policies under
