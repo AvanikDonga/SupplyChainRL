@@ -1,7 +1,7 @@
 # Local REST API
 
 The FastAPI service connects the synthetic simulator and SQLite experiment
-registry. It supports creating risk runs, running single- and multi-SKU inventory optimization, and
+registry. It supports creating risk runs, running single- and multi-SKU inventory optimization and two-echelon replenishment, and
 reading stored risk or training reports. Training and external report imports remain CLI operations; the API
 does not execute arbitrary commands, accept file paths, or train models.
 
@@ -26,6 +26,7 @@ can import training reports into this database so they appear in the API.
 | POST | /api/v1/risk-runs | Generate and save a synthetic risk report |
 | POST | /api/v1/optimize | Compare inventory targets, return a non-persisted optimization report |
 | POST | /api/v1/portfolio-optimize | Allocate SKU targets under a shared planning budget |
+| POST | /api/v1/echelon-optimize | Search central depot targets against retailer service floors |
 | GET | /api/v1/runs | List run metadata, optionally filtered by kind |
 | GET | /api/v1/runs/{run_id} | Retrieve full stored JSON |
 | GET | /api/v1/runs/{run_id}/metrics | Retrieve normalized policy metrics, optionally filtered by scenario |
@@ -94,6 +95,19 @@ Core simulation and allocation work limits apply. Invalid requests return
 This is a weighted target-position budget for independent synthetic SKUs,
 not a physical storage capacity or production service guarantee. See
 [portfolio optimization](portfolio-optimization.md) for details.
+
+## Two-echelon replenishment
+
+POST the JSON configuration defined in the [two-echelon guide](echelon-planning.md)
+to `/api/v1/echelon-optimize`. The dashboard's **Load example** button provides
+a complete editable request. The response is `{"report": ...}` and includes
+all tuning candidates, the selected central depot target, and held-out retailer
+metrics only if a feasible tuning target exists. No report is persisted.
+The API limits episodes to 2–500 and seed starts to 0–2³²−1; the core also
+enforces unique retailer IDs and targets, disjoint seed blocks and its combined
+simulation-work budget. Invalid configuration returns 422; execution shares the
+simulation lock and returns 429 if busy. Only fixed downstream targets are
+supported; this is not an inventory dispatch service.
 
 ## Optional native execution
 

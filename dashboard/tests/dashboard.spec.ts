@@ -233,3 +233,52 @@ test("multi-SKU planning displays actual allocations and handles infeasibility",
   await page.getByRole("button", {name:"Multi-SKU planning",exact:true}).click();
   await expect(page.getByRole("heading", {name:"No portfolio report"})).toBeVisible();
 });
+
+test("two-echelon planning shows verified service and exports exact reports", async ({page, request}) => {
+  const before = await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
+  await page.goto("/");
+  await expect(page.getByText("Local API online")).toBeVisible();
+  await page.getByRole("button", {name:"Two-echelon planning", exact:true}).click();
+  const input = page.getByLabel("Echelon configuration (JSON)");
+  const optimize = page.getByRole("button", {name:"Optimize echelon", exact:true});
+  await input.fill("{");
+  await optimize.click();
+  await expect(page.getByRole("alert")).toContainText("valid JSON");
+  await page.getByRole("button", {name:"Load example"}).click();
+  const responsePromise = page.waitForResponse(r => r.url().endsWith("/api/v1/echelon-optimize") && r.request().method() === "POST");
+  await optimize.click();
+  const response = await responsePromise;
+  expect(response.ok()).toBeTruthy();
+  const {report} = await response.json();
+  expect(report.selected_tuning.depot_target).toBe(15);
+  await expect(page.getByTestId("echelon-status")).toHaveText("Feasible");
+  await expect(page.getByTestId("echelon-target")).toHaveText("15");
+  const service = page.locator("section").filter({has:page.getByRole("heading", {name:"Held-out retailer service"})});
+  await expect(service.getByRole("row")).toHaveCount(3);
+  for (const retailer of report.held_out.retailers) {
+    await expect(service.getByRole("row").filter({hasText:retailer.retailer_id}))
+      .toContainText((retailer.aggregate_fill_rate * 100).toFixed(1) + "%");
+  }
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", {name:"Export echelon JSON"}).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("echelon-optimization.json");
+  const {readFile} = await import("node:fs/promises");
+  expect(JSON.parse(await readFile((await download.path())!, "utf-8"))).toEqual(report);
+  await page.route("**/api/v1/echelon-optimize", route => route.fulfill({
+    status:429, json:{detail:"Another simulation is running."},
+  }));
+  await optimize.click();
+  await expect(page.getByRole("alert")).toContainText("Another simulation is running.");
+  await expect(page.getByTestId("echelon-status")).toHaveText("Feasible");
+  await page.unroute("**/api/v1/echelon-optimize");
+  const config = JSON.parse(await input.inputValue());
+  for (const retailer of config.retailers) retailer.max_demand = 0;
+  await input.fill(JSON.stringify(config));
+  await optimize.click();
+  await expect(page.getByTestId("echelon-status")).toHaveText("Infeasible");
+  await expect(service).toHaveCount(0);
+  expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
