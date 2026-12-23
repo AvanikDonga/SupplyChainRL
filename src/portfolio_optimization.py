@@ -42,8 +42,8 @@ class SKU:
         bounded(self.space_per_unit, "space_per_unit", 1, MAX_CAPACITY)
 
 
-def _choose(groups: list[list[dict]], capacity: int) -> tuple[int, ...] | None:
-    """Exact multiple-choice knapsack; states map occupied capacity to cost and choices."""
+def _frontier(groups: list[list[dict]], capacity: int) -> dict[int, tuple[int, tuple[int, ...]]]:
+    """Least cost and lexicographic choices for each feasible occupied capacity."""
     states: dict[int, tuple[int, tuple[int, ...]]] = {0: (0, ())}
     for candidates in groups:
         next_states: dict[int, tuple[int, tuple[int, ...]]] = {}
@@ -58,10 +58,31 @@ def _choose(groups: list[list[dict]], capacity: int) -> tuple[int, ...] | None:
                 if new_used not in next_states or option < next_states[new_used]:
                     next_states[new_used] = option
         if not next_states:
-            return None
+            return {}
         states = next_states
+    return states
+
+
+def _choose(groups: list[list[dict]], capacity: int) -> tuple[int, ...] | None:
+    """Exact multiple-choice knapsack, with deterministic tie-breaking."""
+    states = _frontier(groups, capacity)
+    if not states:
+        return None
     _, (_, targets) = min(states.items(), key=lambda item: (item[1][0], item[0], item[1][1]))
     return targets
+
+
+def _assess_target(sku: SKU, target: int, start: int, episodes: int) -> dict:
+    """Evaluate a fixed target on an explicit seed block."""
+    rows = evaluate_policy(sku.config, order_up_to(sku.config, target),
+                           range(start, start + episodes))["episodes"]
+    metrics = summarize_risk(rows, sku.service_target)
+    fill = metrics["aggregate_fill_rate"]
+    return {
+        "target_units": target, "planning_capacity": target * sku.space_per_unit,
+        "total_cost_cents": sum(row["cost_cents"] for row in rows),
+        "metrics": metrics, "meets_service_target": fill is not None and fill >= sku.service_target,
+    }
 
 
 def optimize_portfolio(
@@ -94,22 +115,11 @@ def optimize_portfolio(
     if work > MAX_WORK:
         raise ValueError("portfolio exceeds the simulation-work budget")
 
-    def assess(sku: SKU, target: int, start: int) -> dict:
-        rows = evaluate_policy(sku.config, order_up_to(sku.config, target),
-                               range(start, start + episodes))["episodes"]
-        metrics = summarize_risk(rows, sku.service_target)
-        fill = metrics["aggregate_fill_rate"]
-        return {
-            "target_units": target, "planning_capacity": target * sku.space_per_unit,
-            "total_cost_cents": sum(row["cost_cents"] for row in rows),
-            "metrics": metrics, "meets_service_target": fill is not None and fill >= sku.service_target,
-        }
-
     descriptions = []
     for index, sku in enumerate(skus):
         tuning_start = tuning_seed + index * episodes
         test_start = test_seed + index * episodes
-        candidates = [assess(sku, target, tuning_start) for target in sku.targets]
+        candidates = [_assess_target(sku, target, tuning_start, episodes) for target in sku.targets]
         descriptions.append({"sku_id": sku.sku_id, "config": asdict(sku.config),
                              "service_target": sku.service_target, "space_per_unit": sku.space_per_unit,
                              "tuning_seed_start": tuning_start, "test_seed_start": test_start,
@@ -122,7 +132,7 @@ def optimize_portfolio(
         items = []
         for sku, desc, target in zip(skus, descriptions, selected):
             tuning = next(row for row in desc["candidates"] if row["target_units"] == target)
-            held_out = assess(sku, target, desc["test_seed_start"])
+            held_out = _assess_target(sku, target, desc["test_seed_start"], episodes)
             items.append({"sku_id": sku.sku_id, "selected_tuning": tuning, "held_out": held_out})
         used = sum(item["selected_tuning"]["planning_capacity"] for item in items)
         allocation = {

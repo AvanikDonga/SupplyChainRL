@@ -31,7 +31,7 @@ def main():
         # Every entry point must be importable without the optional extras.
         for name in ("sc-fillrate", "sc-orders", "sc-policy", "sc-risk",
                      "sc-registry", "sc-train", "sc-study", "sc-optimize",
-                     "sc-portfolio", "sc-portfolio-csv"):
+                     "sc-portfolio", "sc-portfolio-csv", "sc-network"):
             cli(name, "--help", cwd=root)
         optimization = json.loads(cli("sc-optimize", "--target-max", "10",
                                       "--target-step", "5", "--episodes", "3",
@@ -50,6 +50,9 @@ def main():
         transfers = json.loads(cli("sc-transfers", "--demo", cwd=root))
         assert transfers["total_units_transferred"] == 50
         assert transfers["optimized_cost_cents"] == 1950
+        network = json.loads(cli("sc-network", "--demo", cwd=root))
+        assert network["status"] == "feasible"
+        assert network["allocation"]["planning_capacity_used"] == 70
         report = json.loads(cli("sc-risk", "--episodes", "3", "--bootstrap-samples", "5", cwd=root))
         (root / "risk.json").write_text(json.dumps(report), encoding="utf-8")
         cli("sc-registry", "--db", "experiments.sqlite3", "import", "risk.json", cwd=root)
