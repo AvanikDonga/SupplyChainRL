@@ -51,6 +51,9 @@ def main():
         assert network["status"] == "feasible"
         assert network["allocation"]["planning_capacity_used"] == 70
         report = json.loads(cli("sc-risk", "--episodes", "3", "--bootstrap-samples", "5", cwd=root))
+        echelon = json.loads(cli("sc-echelon", "--demo", cwd=root))
+        assert echelon["selected_tuning"]["depot_target"] == 15
+        assert echelon["held_out"]["all_service_targets_met"]
         (root / "risk.json").write_text(json.dumps(report), encoding="utf-8")
         cli("sc-registry", "--db", "experiments.sqlite3", "import", "risk.json", cwd=root)
         from rl_supply_chain.experiment_registry import list_runs
