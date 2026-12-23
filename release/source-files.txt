@@ -18,6 +18,7 @@ dashboard/package.json
 dashboard/playwright.config.ts
 dashboard/src/api.ts
 dashboard/src/main.tsx
+dashboard/src/network.tsx
 dashboard/src/optimization.tsx
 dashboard/src/portfolio.tsx
 dashboard/src/styles.css

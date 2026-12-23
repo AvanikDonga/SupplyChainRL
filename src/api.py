@@ -22,6 +22,7 @@ from .inventory import Config, LIMIT
 from .policy_optimization import optimize_targets
 from .portfolio_optimization import MAX_CAPACITY, MAX_CANDIDATES, MAX_SKUS, from_json
 from .risk_analysis import run_stress_test
+from .network_optimization import from_json as network_from_json
 
 LOG = logging.getLogger(__name__)
 RunId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")]
@@ -87,6 +88,22 @@ class PortfolioRequest(BaseModel):
     episodes: int = Field(default=100, ge=2, le=500)
     tuning_seed: int = Field(default=500_000, ge=0, le=2**32 - 1)
     test_seed: int = Field(default=600_000, ge=0, le=2**32 - 1)
+
+
+class WarehouseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    warehouse_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    capacity: int = Field(ge=0, le=MAX_CAPACITY)
+    skus: list[SKURequest] = Field(min_length=1, max_length=MAX_SKUS)
+
+
+class NetworkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    warehouses: list[WarehouseRequest] = Field(min_length=2, max_length=10)
+    capacity: int = Field(ge=0, le=MAX_CAPACITY)
+    episodes: int = Field(default=100, ge=2, le=500)
+    tuning_seed: int = Field(default=1_200_000, ge=0, le=2**32 - 1)
+    test_seed: int = Field(default=1_300_000, ge=0, le=2**32 - 1)
 
 
 def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
@@ -200,6 +217,25 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
                 ) from exc
             except (RuntimeError, OSError) as exc:
                 LOG.error("Portfolio optimization failed", exc_info=exc)
+                raise HTTPException(status_code=503, detail="Optimization failed.") from exc
+            return {"report": report}
+        finally:
+            simulation_lock.release()
+
+    @app.post("/api/v1/network-optimize")
+    def network_optimize(request: NetworkRequest):
+        """Select location-SKU targets under local and shared planning budgets."""
+        if not simulation_lock.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another simulation is running.")
+        try:
+            try:
+                report = network_from_json(request.model_dump())
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422, detail="Invalid network configuration or search limits."
+                ) from exc
+            except (RuntimeError, OSError) as exc:
+                LOG.error("Network optimization failed", exc_info=exc)
                 raise HTTPException(status_code=503, detail="Optimization failed.") from exc
             return {"report": report}
         finally:

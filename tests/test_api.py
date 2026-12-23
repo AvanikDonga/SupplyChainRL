@@ -17,12 +17,19 @@ from src.risk_analysis import run_stress_test
 from src.inventory import Config
 from src.policy_optimization import optimize_targets
 from src.portfolio_optimization import from_json
+from src.network_optimization import from_json as network_from_json
 
 PORTFOLIO = {
     "skus": [{"sku_id": "A", "targets": [10, 20, 30], "service_target": 0.1},
              {"sku_id": "B", "targets": [10, 20, 30], "service_target": 0.1,
               "space_per_unit": 2}],
     "capacity": 90, "episodes": 3,
+}
+
+NETWORK = {
+    "warehouses": [{"warehouse_id": "North", "capacity": 30, "skus": [PORTFOLIO["skus"][0]]},
+                   {"warehouse_id": "South", "capacity": 30, "skus": [PORTFOLIO["skus"][0]]}],
+    "capacity": 50, "episodes": 3,
 }
 
 SETTINGS = {"episodes": 5, "bootstrap_samples": 10, "seed": 123}
@@ -268,6 +275,69 @@ class ApiTests(unittest.TestCase):
                                              json={"targets": [10], "episodes": 2}).status_code, 429)
                 self.assertEqual(client.post("/api/v1/portfolio-optimize",
                                              json=PORTFOLIO).status_code, 429)
+            finally:
+                release.set()
+                thread.join(6)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(responses[0].status_code, 200)
+
+    def test_network_matches_core_and_does_not_persist(self):
+        with TestClient(create_app(self.path)) as client:
+            response = client.post("/api/v1/network-optimize", json=NETWORK)
+            self.assertEqual(response.status_code, 200, response.text)
+            expected = network_from_json(NETWORK)
+            self.assertEqual(expected["status"], "feasible")
+            self.assertEqual(response.json(), {"report": expected})
+            infeasible = client.post("/api/v1/network-optimize", json={**NETWORK, "capacity": 0})
+            self.assertEqual(infeasible.status_code, 200)
+            self.assertIsNone(infeasible.json()["report"]["allocation"])
+            self.assertEqual(client.get("/api/v1/runs").json(), [])
+
+    def test_network_validation_and_safe_errors(self):
+        warehouse = NETWORK["warehouses"][0]
+        sku = warehouse["skus"][0]
+        invalid = [
+            {"warehouses": [warehouse]}, {"warehouses": [warehouse, warehouse]},
+            {"capacity": True}, {"episodes": 501}, {"tuning_seed": 100, "test_seed": 105},
+            {"warehouses": [{**warehouse, "skus": [sku, sku]}, NETWORK["warehouses"][1]]},
+            {"warehouses": [{**warehouse, "warehouse_id": "../private"}, NETWORK["warehouses"][1]]},
+            {"warehouses": [{**warehouse, "skus": [{**sku, "targets": [True]}]}, NETWORK["warehouses"][1]]},
+            {"warehouses": [{**warehouse, "skus": [{**sku, "config": {"horizon": 1000, "lead_time": 1000}}]},
+                            NETWORK["warehouses"][1]]},
+            {"capacity": 10000, "warehouses": [{**w, "capacity": 10000} for w in NETWORK["warehouses"]]},
+            {"kernel": "/tmp/private"},
+        ]
+        with TestClient(create_app(self.path), raise_server_exceptions=False) as client:
+            for update in invalid:
+                with self.subTest(update=update):
+                    result = client.post("/api/v1/network-optimize", json={**NETWORK, **update})
+                    self.assertEqual(result.status_code, 422, result.text)
+                    self.assertNotIn("private", result.text)
+            with patch("src.api.network_from_json", side_effect=OSError("private path")):
+                result = client.post("/api/v1/network-optimize", json=NETWORK)
+                self.assertEqual(result.status_code, 503)
+                self.assertNotIn("private path", result.text)
+            self.assertEqual(client.post("/api/v1/network-optimize", json=NETWORK).status_code, 200)
+
+    def test_network_shares_simulation_lock(self):
+        entered, release = Event(), Event()
+        responses = []
+
+        def delayed(data):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test synchronization failed")
+            return network_from_json(data)
+
+        with TestClient(create_app(self.path)) as client, patch("src.api.network_from_json", delayed):
+            thread = Thread(target=lambda: responses.append(
+                client.post("/api/v1/network-optimize", json=NETWORK)))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
+                self.assertEqual(client.post("/api/v1/portfolio-optimize", json=PORTFOLIO).status_code, 429)
+                self.assertEqual(client.post("/api/v1/network-optimize", json=NETWORK).status_code, 429)
             finally:
                 release.set()
                 thread.join(6)

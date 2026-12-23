@@ -130,6 +130,9 @@ python -m src.network_optimization --demo
 # Installed wheel: sc-network --demo
 ```
 
+Use the **Warehouse network** dashboard workspace or `POST /api/v1/network-optimize`
+for interactive configuration and allocation reports.
+
 See the [multi-warehouse guide](docs/multi-warehouse-optimization.md) for the JSON
 interface, reproducible example and limitations. Transfers and network-correlated
 supply or demand are not modeled by this allocator.
