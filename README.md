@@ -134,6 +134,19 @@ See the [multi-warehouse guide](docs/multi-warehouse-optimization.md) for the JS
 interface, reproducible example and limitations. Transfers and network-correlated
 supply or demand are not modeled by this allocator.
 
+## Two-echelon replenishment planning
+
+Model one upstream supplier, a shared central depot and multiple retailers
+with fixed transit times, competing replenishment requests and service floors.
+
+```bash
+python -m src.echelon_planning --demo
+# Installed wheel: sc-echelon --demo
+```
+
+See the [two-echelon guide](docs/echelon-planning.md) for assumptions, input
+schema and tuning/held-out evaluation.
+
 ## Architecture
 
 ```mermaid
