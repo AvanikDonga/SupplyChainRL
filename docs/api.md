@@ -1,7 +1,7 @@
 # Local REST API
 
 The FastAPI service connects the synthetic simulator and SQLite experiment
-registry. It supports creating risk runs, running inventory optimization, and
+registry. It supports creating risk runs, running single- and multi-SKU inventory optimization, and
 reading stored risk or training reports. Training and external report imports remain CLI operations; the API
 does not execute arbitrary commands, accept file paths, or train models.
 
@@ -25,6 +25,7 @@ can import training reports into this database so they appear in the API.
 | GET | /api/v1/health | Verify SQLite access and native availability |
 | POST | /api/v1/risk-runs | Generate and save a synthetic risk report |
 | POST | /api/v1/optimize | Compare inventory targets, return a non-persisted optimization report |
+| POST | /api/v1/portfolio-optimize | Allocate SKU targets under a shared planning budget |
 | GET | /api/v1/runs | List run metadata, optionally filtered by kind |
 | GET | /api/v1/runs/{run_id} | Retrieve full stored JSON |
 | GET | /api/v1/runs/{run_id}/metrics | Retrieve normalized policy metrics, optionally filtered by scenario |
@@ -67,6 +68,32 @@ configuration. Invalid configuration, overlapping seeds or excessive total
 simulation/pipeline work return HTTP 422. Execution is Python-only and
 shares the same single-process simulation lock as risk runs. No file paths
 or arbitrary commands are accepted.
+
+## Multi-SKU portfolio optimization
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/portfolio-optimize \
+  -H 'Content-Type: application/json' \
+  -d '{"capacity":90,"episodes":40,"skus":[{"sku_id":"A","targets":[10,20,30],"service_target":0.85},{"sku_id":"B","targets":[10,20,30],"space_per_unit":2,"service_target":0.85}]}'
+```
+
+The response is `{"report": ...}`, with candidate metrics, feasibility status,
+selected targets, weighted capacity used and held-out evaluation per SKU.
+A valid infeasible search returns HTTP 200 with `status: "infeasible"` and
+`allocation: null`. The report is not persisted and no run ID is assigned.
+
+Provide 1–20 unique SKU identifiers (1–64 ASCII letters, digits, underscores
+or hyphens), 1–500 distinct integer targets per SKU (at most 500 total),
+weighted planning capacity 0–10,000, and positive integer `space_per_unit`
+up to 10,000. Each SKU may override its inventory configuration and service
+floor; all must have the same horizon. The API accepts 2–500 episodes and
+seed starts in 0–2³²−1; complete tuning and test blocks must be disjoint.
+Core simulation and allocation work limits apply. Invalid requests return
+422; execution shares the simulation lock with other endpoints.
+
+This is a weighted target-position budget for independent synthetic SKUs,
+not a physical storage capacity or production service guarantee. See
+[portfolio optimization](portfolio-optimization.md) for details.
 
 ## Optional native execution
 

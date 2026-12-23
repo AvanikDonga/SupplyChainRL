@@ -20,6 +20,7 @@ from .experiment_registry import (
 )
 from .inventory import Config, LIMIT
 from .policy_optimization import optimize_targets
+from .portfolio_optimization import MAX_CAPACITY, MAX_CANDIDATES, MAX_SKUS, from_json
 from .risk_analysis import run_stress_test
 
 LOG = logging.getLogger(__name__)
@@ -67,6 +68,25 @@ class OptimizationRequest(BaseModel):
     tuning_seed: int = Field(default=300_000, ge=0, le=2**32 - 1)
     test_seed: int = Field(default=400_000, ge=0, le=2**32 - 1)
     service_target: float = Field(default=0.95, ge=0, le=1, allow_inf_nan=False)
+
+
+class SKURequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    sku_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    targets: list[Annotated[int, Field(ge=0, le=LIMIT)]] = Field(
+        min_length=1, max_length=MAX_CANDIDATES)
+    config: InventoryRequest = Field(default_factory=InventoryRequest)
+    service_target: float = Field(default=0.9, ge=0, le=1, allow_inf_nan=False)
+    space_per_unit: int = Field(default=1, ge=1, le=MAX_CAPACITY)
+
+
+class PortfolioRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    skus: list[SKURequest] = Field(min_length=1, max_length=MAX_SKUS)
+    capacity: int = Field(ge=0, le=MAX_CAPACITY)
+    episodes: int = Field(default=100, ge=2, le=500)
+    tuning_seed: int = Field(default=500_000, ge=0, le=2**32 - 1)
+    test_seed: int = Field(default=600_000, ge=0, le=2**32 - 1)
 
 
 def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
@@ -162,6 +182,25 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
                 raise HTTPException(status_code=503, detail="Optimization failed.") from exc
             # Optimization reports have a distinct schema. Do not mix them with
             # the risk/training registry until it explicitly supports that kind.
+            return {"report": report}
+        finally:
+            simulation_lock.release()
+
+    @app.post("/api/v1/portfolio-optimize")
+    def portfolio_optimize(request: PortfolioRequest):
+        """Select SKU targets under a shared weighted planning budget."""
+        if not simulation_lock.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another simulation is running.")
+        try:
+            try:
+                report = from_json(request.model_dump())
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422, detail="Invalid portfolio configuration or search limits."
+                ) from exc
+            except (RuntimeError, OSError) as exc:
+                LOG.error("Portfolio optimization failed", exc_info=exc)
+                raise HTTPException(status_code=503, detail="Optimization failed.") from exc
             return {"report": report}
         finally:
             simulation_lock.release()
