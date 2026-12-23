@@ -21,6 +21,8 @@ have no third-party runtime dependencies.
 ```bash
 sc-fillrate --seed 42 --pairs 100 --orders 80 --horizon 10
 sc-policy --episodes 20
+sc-portfolio --demo
+sc-portfolio-csv --help
 sc-risk --episodes 20 > risk.json
 sc-registry --db experiments.sqlite3 import risk.json
 sc-registry --db experiments.sqlite3 list
@@ -69,5 +71,5 @@ python -m build
 
 Build output is in dist/. CI installs the resulting wheel into a clean
 environment and exercises the CLI and SQLite schema from an unrelated
-working directory. Version 0.1.0 is an early source preview. It does not promise stable APIs;
+working directory. Version 0.2.0 is an early source preview. It does not promise stable APIs;
 package registry publication is not included.

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0 — inventory planning preview
+
+### Features
+
+- Service-constrained single-SKU inventory target optimization with separate tuning and held-out evaluation.
+- Optional native Rust target-search replay with exact Python parity and reproducible performance measurements.
+- Interactive inventory and multi-SKU planning workspaces in the local dashboard.
+- Multi-SKU allocation under a weighted target-position budget with individual service floors.
+- Bounded JSON/CSV scenario inputs, local REST endpoints and portfolio allocation exports.
+- Source-installable portfolio CLI commands and expanded integration tests.
+
+### Limitations
+
+- Synthetic independent SKU scenarios only; shared weighted target positions are not physical warehouse capacity.
+- Multi-SKU search uses Python. Held-out evaluation does not guarantee future service.
+- Research preview, local unauthenticated API; no production deployment or package-registry publication.
+
+
 ## 0.1.0 — initial preview
 
 ### Features

@@ -72,6 +72,7 @@ docs/risk-analysis.md
 docs/training.md
 dotnet/RiskReport/Program.cs
 dotnet/RiskReport/RiskReport.csproj
+examples/portfolio.csv
 pyproject.toml
 release/source-files.txt
 requirements-api.txt

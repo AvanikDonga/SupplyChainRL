@@ -8,13 +8,18 @@ import tempfile
 import unittest
 
 from src.portfolio_csv import MAX_CSV_BYTES, optimize_csv, parse_csv, summary_csv
-from src.portfolio_optimization import from_json
+from src.portfolio_optimization import demo, from_json
 
 HEADER = "sku_id,targets,service_target,space_per_unit,max_demand,supplier_fill_prob"
 SAMPLE = HEADER + '\r\n"B","10;20;30",0.1,2,10,0.7\r\n-A,10;20;30,0.1,1,,\r\n'
 
 
 class PortfolioCSVTests(unittest.TestCase):
+    def test_bundled_sample_matches_builtin_demo(self):
+        sample = Path(__file__).resolve().parents[1] / "examples" / "portfolio.csv"
+        self.assertEqual(optimize_csv(sample.read_text(encoding="utf-8"),
+                                      capacity=75, episodes=40), demo())
+
     def test_csv_json_parity_and_order(self):
         expected = from_json({"capacity": 90, "episodes": 5, "skus": [
             {"sku_id": "-A", "targets": [10, 20, 30], "service_target": 0.1, "space_per_unit": 1},

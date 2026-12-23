@@ -10,9 +10,10 @@ SupplyChainRL is a research toolkit for exploring supplier fulfillment risk, inv
 - Stress-test policies before considering operational deployment.
 - Measure fill rate, stockouts, service failure probability and synthetic inventory costs.
 - Train and evaluate DQN/PPO against transparent heuristic baselines.
-- Inspect experiments through a local dashboard and export results for downstream analytics.
+- Optimize multiple SKU replenishment targets under a shared weighted planning budget.
+- Use a local dashboard, REST API or CSV scenario input and export allocation reports.
 
-The first preview is designed for operations researchers, supply-chain engineers and students. It does not promise cost savings or real-world forecast accuracy.
+The research preview is designed for operations researchers, supply-chain engineers and students. It does not promise cost savings or real-world forecast accuracy.
 
 **Status:** early reproducible research toolkit for synthetic inventory experiments. It is not a production forecasting or purchasing system.
 
@@ -42,7 +43,7 @@ sc-registry --db experiments.sqlite3 list
 The core package has no third-party runtime dependencies. Optional
 `.[gym]`, `.[training]` and `.[api]` extras install the corresponding Python
 integrations. See [installation](docs/installation.md) for isolated builds,
-CLI commands and optional native/web components. Version 0.1.0 is a source-installable preview; no package-registry publication is claimed.
+CLI commands and optional native/web components. Version 0.2.0 is a source-installable preview; no package-registry publication is claimed.
 
 ## Start here
 
@@ -95,6 +96,48 @@ inventory accuracy or guaranteed speedup.
 ![Measured optimization benchmark](docs/benchmarks/2026-12-22-optimization/scaling.svg)
 
 See the [benchmark methodology, latency table and raw samples](docs/optimization-benchmark.md).
+
+## Multi-SKU inventory planning
+
+Run a reproducible three-SKU allocation example without external dependencies:
+
+```bash
+python -m src.portfolio_optimization --demo
+```
+
+The solver jointly selects order-up-to targets subject to SKU-specific service
+floors and a shared weighted target-position budget. It separately evaluates
+the selected allocation on held-out seeds. This is not a hard physical stock
+limit or a production purchasing recommendation.
+
+Use the **Multi-SKU planning** dashboard workspace, the
+`POST /api/v1/portfolio-optimize` endpoint, or the CSV CLI:
+
+```bash
+python -m src.portfolio_csv --input examples/portfolio.csv --capacity 75 --episodes 40 --format csv > allocation.csv
+```
+
+The bundled [synthetic CSV](examples/portfolio.csv) reproduces the three-SKU demo. See the [portfolio guide](docs/portfolio-optimization.md) for the input schema and interpretation.
+Portfolio results are not stored in experiment history.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React / TypeScript dashboard"] --> API["FastAPI (local)"]
+    CLI["Python CLI / CSV inputs"] --> Core["Python synthetic simulator"]
+    API --> Core
+    Core --> Optim["Single-SKU and multi-SKU target search"]
+    Core --> Risk["Risk analysis / RL evaluation"]
+    Risk --> Rust["Optional Rust replay"]
+    Risk --> DB["SQLite experiment registry"]
+    Risk --> Report["C# CSV risk report"]
+    Optim --> Export["JSON / portfolio CSV"]
+```
+
+The Rust backend supports measured native replay and single-SKU target
+search; multi-SKU allocation is Python-only. The diagram shows the local
+application's data flow, not a distributed production service.
 
 ## Monte Carlo supplier risk
 
@@ -200,6 +243,8 @@ dotnet run --project dotnet/RiskReport/RiskReport.csproj -- risk.json
 - `src/risk_analysis.py` — Monte Carlo stress testing and paired risk metrics.
 - `src/learned_stress.py` — fixed-checkpoint DQN/PPO stress evaluation and dashboard-compatible risk reports.
 - `src/experiment_registry.py` and `src/schema.sql` — transactional experiment persistence and policy queries.
+- `src/policy_optimization.py` — service-constrained target search.
+- `src/portfolio_optimization.py` and `src/portfolio_csv.py` — multi-SKU planning and CSV interchange.
 - `src/api.py` — local FastAPI simulation and experiment interface.
 - `dashboard/` — TypeScript/React analytics UI and browser integration tests.
 - `compose.yaml` and `docker/` — local container deployment and reverse proxy.
@@ -232,7 +277,10 @@ dotnet run --project dotnet/RiskReport/RiskReport.csproj -- risk.json
 - [x] Validate HTTP endpoints and native API integration in CI
 - [x] Validate the React dashboard build and browser workflow in CI
 - [x] Validate Docker Compose deployment, native execution and data persistence in CI
-- [ ] Gather reproducibility reports and practical feedback on the first preview
+- [x] Implement service-constrained target optimization and measure native performance
+- [x] Implement multi-SKU target allocation, local API, dashboard and CSV workflow
+- [ ] Calibrate multi-SKU scenarios and evaluate correlated supplier disruptions
+- [ ] Gather reproducibility reports and practical feedback
 
 See the [public release plan](docs/public-release-plan.md) for the target use case, contributor experience and publication boundary.
 

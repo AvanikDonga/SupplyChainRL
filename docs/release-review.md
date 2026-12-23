@@ -17,7 +17,7 @@ of secrets; it cannot establish copyright ownership or contractual rights.
 It does not sanitize earlier commits, branches, tags, PRs, Actions artifacts
 or external copies.
 
-## Manual release gate
+## Manual release gate for the initial private-to-public snapshot
 
 - [ ] Inspect every candidate file, including fixtures, docs, dependency files and benchmark metadata.
 - [ ] Verify no client identifiers, internal paths, private datasets, credentials or confidential results are present.
@@ -30,3 +30,13 @@ or external copies.
 Publish only reviewed source from a clean distribution repository. Do not transfer
 unreviewed development history, upload a package or publish an artifact as a substitute for this review. CI checks the candidate
 tree but does not publish an export or mark these manual steps complete.
+
+## Subsequent releases from the public distribution repository
+
+For each new source tag, verify the exact intended commit, review all changes
+since the previous tag for confidentiality and distribution rights, run the
+full CI suite from that commit, test the installed package and supported
+quickstarts, and confirm the version and changelog agree. Do not transfer
+private history or unpublished client assets to the distribution repository.
+Tag only after release authorization; source release does not imply PyPI or
+other package-registry publication.
