@@ -207,6 +207,16 @@ class ApiTests(unittest.TestCase):
             self.assertIsNone(infeasible.json()["report"]["allocation"])
             self.assertEqual(client.get("/api/v1/runs").json(), [])
 
+    def test_portfolio_rejects_different_valid_horizons(self):
+        sku_a = PORTFOLIO["skus"][0]
+        sku_b = {**sku_a, "sku_id": "B", "config": {"horizon": 1, "lead_time": 1}}
+        with TestClient(create_app(self.path)) as client:
+            for sku in (sku_a, sku_b):
+                response = client.post("/api/v1/portfolio-optimize", json={**PORTFOLIO, "skus": [sku]})
+                self.assertEqual(response.status_code, 200, response.text)
+            response = client.post("/api/v1/portfolio-optimize", json={**PORTFOLIO, "skus": [sku_a, sku_b]})
+            self.assertEqual(response.status_code, 422, response.text)
+
     def test_portfolio_validation_and_error_redaction(self):
         sku = PORTFOLIO["skus"][0]
         invalid = [
@@ -217,7 +227,6 @@ class ApiTests(unittest.TestCase):
             {"skus": [{**sku, "targets": [1, 1]}]},
             {"skus": [{**sku, "space_per_unit": 0}]},
             {"skus": [{**sku, "config": {"path": "private"}}]},
-            {"skus": [sku, {**sku, "sku_id": "B", "config": {"horizon": 1}}]},
             {"skus": [{**sku, "targets": list(range(500))}, PORTFOLIO["skus"][1]]},
             {"skus": [{**sku, "config": {"horizon": 1000, "lead_time": 1000}}]},
             {"tuning_seed": 100, "test_seed": 105}, {"kernel": "/tmp/private"},
