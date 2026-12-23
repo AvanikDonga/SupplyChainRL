@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "scope": "end-to-end synthetic target search including trace generation, process startup, transport, simulation and report aggregation",
+  "environment": {
+    "python_version": "3.12.16",
+    "os": "Linux",
+    "architecture": "x86_64",
+    "logical_cpu_count": 4
+  },
+  "repeats": 3,
+  "warmups_per_backend": 1,
+  "parallel_workers": [
+    2,
+    4,
+    8
+  ],
+  "profiles": {
+    "small": {
+      "config": {
+        "horizon": 30,
+        "initial_stock": 12,
+        "max_order": 10,
+        "max_demand": 8,
+        "lead_time": 2,
+        "supplier_fill_prob": 0.8,
+        "holding": 5,
+        "shortage": 80,
+        "unit_order": 12,
+        "fixed_order": 20
+      },
+      "targets": [
+        0,
+        10,
+        20,
+        30,
+        40,
+        50
+      ],
+      "episodes_per_evaluation": 20,
+      "service_target": 0.9,
+      "tuning_seed": 300000,
+      "test_seed": 400000,
+      "selected_target_units": 20,
+      "simulated_episode_steps": 4200,
+      "exact_report_parity": true,
+      "metrics": {
+        "python": {
+          "samples_ns": [
+            12748565,
+            12897913,
+            12871952
+          ],
+          "median_ns": 12871952,
+          "python_to_backend_ratio": 1
+        },
+        "rust_1": {
+          "samples_ns": [
+            9628445,
+            9819192,
+            9751824
+          ],
+          "median_ns": 9751824,
+          "python_to_backend_ratio": 1.319953272331412
+        },
+        "rust_2": {
+          "samples_ns": [
+            9649932,
+            9755738,
+            9883660
+          ],
+          "median_ns": 9755738,
+          "python_to_backend_ratio": 1.3194237073607349
+        },
+        "rust_4": {
+          "samples_ns": [
+            10354136,
+            10623366,
+            10612337
+          ],
+          "median_ns": 10612337,
+          "python_to_backend_ratio": 1.212923411685852
+        },
+        "rust_8": {
+          "samples_ns": [
+            10984953,
+            10901683,
+            11063542
+          ],
+          "median_ns": 10984953,
+          "python_to_backend_ratio": 1.1717803435299177
+        }
+      }
+    },
+    "medium": {
+      "config": {
+        "horizon": 60,
+        "initial_stock": 12,
+        "max_order": 10,
+        "max_demand": 12,
+        "lead_time": 3,
+        "supplier_fill_prob": 0.6,
+        "holding": 5,
+        "shortage": 80,
+        "unit_order": 12,
+        "fixed_order": 20
+      },
+      "targets": [
+        0,
+        5,
+        10,
+        15,
+        20,
+        25,
+        30,
+        35,
+        40,
+        45,
+        50,
+        55,
+        60,
+        65,
+        70,
+        75
+      ],
+      "episodes_per_evaluation": 100,
+      "service_target": 0.9,
+      "tuning_seed": 300000,
+      "test_seed": 400000,
+      "selected_target_units": 40,
+      "simulated_episode_steps": 102000,
+      "exact_report_parity": true,
+      "metrics": {
+        "python": {
+          "samples_ns": [
+            292468566,
+            292428820,
+            292556220
+          ],
+          "median_ns": 292468566,
+          "python_to_backend_ratio": 1
+        },
+        "rust_1": {
+          "samples_ns": [
+            100320930,
+            99958199,
+            100178353
+          ],
+          "median_ns": 100178353,
+          "python_to_backend_ratio": 2.919478682185961
+        },
+        "rust_2": {
+          "samples_ns": [
+            99599944,
+            99236390,
+            99885604
+          ],
+          "median_ns": 99599944,
+          "python_to_backend_ratio": 2.9364330365486953
+        },
+        "rust_4": {
+          "samples_ns": [
+            101226764,
+            101260170,
+            100833278
+          ],
+          "median_ns": 101226764,
+          "python_to_backend_ratio": 2.889241485581817
+        },
+        "rust_8": {
+          "samples_ns": [
+            103029845,
+            107051871,
+            103024863
+          ],
+          "median_ns": 103029845,
+          "python_to_backend_ratio": 2.8386781131234353
+        }
+      }
+    },
+    "large": {
+      "config": {
+        "horizon": 90,
+        "initial_stock": 12,
+        "max_order": 10,
+        "max_demand": 12,
+        "lead_time": 3,
+        "supplier_fill_prob": 0.6,
+        "holding": 5,
+        "shortage": 80,
+        "unit_order": 12,
+        "fixed_order": 20
+      },
+      "targets": [
+        0,
+        4,
+        8,
+        12,
+        16,
+        20,
+        24,
+        28,
+        32,
+        36,
+        40,
+        44,
+        48,
+        52,
+        56,
+        60,
+        64,
+        68,
+        72,
+        76,
+        80,
+        84,
+        88,
+        92,
+        96,
+        100
+      ],
+      "episodes_per_evaluation": 200,
+      "service_target": 0.9,
+      "tuning_seed": 300000,
+      "test_seed": 400000,
+      "selected_target_units": 40,
+      "simulated_episode_steps": 486000,
+      "exact_report_parity": true,
+      "metrics": {
+        "python": {
+          "samples_ns": [
+            1391564611,
+            1402084461,
+            1390230463
+          ],
+          "median_ns": 1391564611,
+          "python_to_backend_ratio": 1
+        },
+        "rust_1": {
+          "samples_ns": [
+            409269269,
+            409567362,
+            408962568
+          ],
+          "median_ns": 409269269,
+          "python_to_backend_ratio": 3.4001199611202666
+        },
+        "rust_2": {
+          "samples_ns": [
+            403779296,
+            403193808,
+            403344175
+          ],
+          "median_ns": 403344175,
+          "python_to_backend_ratio": 3.450067454178556
+        },
+        "rust_4": {
+          "samples_ns": [
+            405332530,
+            404380178,
+            405781766
+          ],
+          "median_ns": 405332530,
+          "python_to_backend_ratio": 3.4331431799959407
+        },
+        "rust_8": {
+          "samples_ns": [
+            408114119,
+            406288795,
+            407304497
+          ],
+          "median_ns": 407304497,
+          "python_to_backend_ratio": 3.416521598090777
+        }
+      }
+    }
+  }
+}

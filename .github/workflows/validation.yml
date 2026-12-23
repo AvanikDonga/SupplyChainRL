@@ -42,6 +42,8 @@ jobs:
           cat native-benchmark.json
           python -m src.benchmark_replay --kernel rust/inventory-kernel/target/release/inventory-kernel --episodes 200 --repeats 3 --workers 4 > replay-benchmark.json
           cat replay-benchmark.json
+          python -m src.benchmark_optimization --kernel rust/inventory-kernel/target/release/inventory-kernel --repeats 3 --workers 2 4 8 > optimization-benchmark.json
+          cat optimization-benchmark.json
       - name: Upload native benchmark measurements
         if: matrix.python-version == '3.12'
         uses: actions/upload-artifact@v4
@@ -50,6 +52,7 @@ jobs:
           path: |
             native-benchmark.json
             replay-benchmark.json
+            optimization-benchmark.json
           if-no-files-found: error
 
   release-candidate:

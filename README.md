@@ -84,6 +84,18 @@ Use the [policy optimization guide](docs/policy-optimization.md) to search a gri
 of order-up-to targets on matched tuning episodes, then evaluate the selected
 target on separate held-out seeds. Run `python -m src.policy_optimization --help`.
 
+### Measured Python vs. Rust optimization performance
+
+On a four-logical-CPU Linux CI runner, the large synthetic target search took
+**1.39 s in Python versus 0.40 s in Rust (two workers)**, a 3.45× median latency
+ratio, with exact full-report parity. Adding more threads did not consistently
+improve performance. Results are workload- and machine-specific, not real-world
+inventory accuracy or guaranteed speedup.
+
+![Measured optimization benchmark](docs/benchmarks/2026-12-22-optimization/scaling.svg)
+
+See the [benchmark methodology, latency table and raw samples](docs/optimization-benchmark.md).
+
 ## Monte Carlo supplier risk
 
 Run `python -m src.risk_analysis` to compare fixed inventory policies under
