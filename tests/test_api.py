@@ -16,6 +16,14 @@ if HAS_API:
 from src.risk_analysis import run_stress_test
 from src.inventory import Config
 from src.policy_optimization import optimize_targets
+from src.portfolio_optimization import from_json
+
+PORTFOLIO = {
+    "skus": [{"sku_id": "A", "targets": [10, 20, 30], "service_target": 0.1},
+             {"sku_id": "B", "targets": [10, 20, 30], "service_target": 0.1,
+              "space_per_unit": 2}],
+    "capacity": 90, "episodes": 3,
+}
 
 SETTINGS = {"episodes": 5, "bootstrap_samples": 10, "seed": 123}
 
@@ -184,6 +192,87 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(responses[0].status_code, 200)
             self.assertEqual(client.post("/api/v1/optimize",
                                          json={"targets": [10], "episodes": 2}).status_code, 200)
+
+    def test_portfolio_matches_core_and_does_not_persist(self):
+        with TestClient(create_app(self.path)) as client:
+            response = client.post("/api/v1/portfolio-optimize", json=PORTFOLIO)
+            self.assertEqual(response.status_code, 200, response.text)
+            expected = from_json(PORTFOLIO)
+            self.assertEqual(expected["status"], "feasible")
+            self.assertEqual(response.json(), {"report": expected})
+            infeasible = client.post("/api/v1/portfolio-optimize",
+                                     json={**PORTFOLIO, "capacity": 0})
+            self.assertEqual(infeasible.status_code, 200, infeasible.text)
+            self.assertEqual(infeasible.json()["report"]["status"], "infeasible")
+            self.assertIsNone(infeasible.json()["report"]["allocation"])
+            self.assertEqual(client.get("/api/v1/runs").json(), [])
+
+    def test_portfolio_rejects_different_valid_horizons(self):
+        sku_a = PORTFOLIO["skus"][0]
+        sku_b = {**sku_a, "sku_id": "B", "config": {"horizon": 1, "lead_time": 1}}
+        with TestClient(create_app(self.path)) as client:
+            for sku in (sku_a, sku_b):
+                response = client.post("/api/v1/portfolio-optimize", json={**PORTFOLIO, "skus": [sku]})
+                self.assertEqual(response.status_code, 200, response.text)
+            response = client.post("/api/v1/portfolio-optimize", json={**PORTFOLIO, "skus": [sku_a, sku_b]})
+            self.assertEqual(response.status_code, 422, response.text)
+
+    def test_portfolio_validation_and_error_redaction(self):
+        sku = PORTFOLIO["skus"][0]
+        invalid = [
+            {"skus": []}, {"skus": [sku, sku]}, {"capacity": -1},
+            {"capacity": True}, {"episodes": 501}, {"episodes": "3"},
+            {"skus": [{**sku, "sku_id": "../private"}]},
+            {"skus": [{**sku, "targets": [True]}]},
+            {"skus": [{**sku, "targets": [1, 1]}]},
+            {"skus": [{**sku, "space_per_unit": 0}]},
+            {"skus": [{**sku, "config": {"path": "private"}}]},
+            {"skus": [{**sku, "targets": list(range(500))}, PORTFOLIO["skus"][1]]},
+            {"skus": [{**sku, "config": {"horizon": 1000, "lead_time": 1000}}]},
+            {"tuning_seed": 100, "test_seed": 105}, {"kernel": "/tmp/private"},
+        ]
+        with TestClient(create_app(self.path), raise_server_exceptions=False) as client:
+            for update in invalid:
+                with self.subTest(update=update):
+                    response = client.post("/api/v1/portfolio-optimize", json={**PORTFOLIO, **update})
+                    self.assertEqual(response.status_code, 422, response.text)
+                    self.assertNotIn("private", response.text)
+            response = client.post("/api/v1/portfolio-optimize",
+                                   content='{"capacity":1,"skus":[{"sku_id":"A","targets":[1],"service_target":NaN}]}',
+                                   headers={"Content-Type": "application/json"})
+            self.assertEqual(response.status_code, 422, response.text)
+            with patch("src.api.from_json", side_effect=OSError("private path")):
+                response = client.post("/api/v1/portfolio-optimize", json=PORTFOLIO)
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private path", response.text)
+            self.assertEqual(client.post("/api/v1/portfolio-optimize", json=PORTFOLIO).status_code, 200)
+
+    def test_portfolio_shares_simulation_lock(self):
+        entered, release = Event(), Event()
+        responses = []
+
+        def delayed(data):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test synchronization failed")
+            return from_json(data)
+
+        with TestClient(create_app(self.path)) as client, patch("src.api.from_json", delayed):
+            thread = Thread(target=lambda: responses.append(
+                client.post("/api/v1/portfolio-optimize", json=PORTFOLIO)))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
+                self.assertEqual(client.post("/api/v1/optimize",
+                                             json={"targets": [10], "episodes": 2}).status_code, 429)
+                self.assertEqual(client.post("/api/v1/portfolio-optimize",
+                                             json=PORTFOLIO).status_code, 429)
+            finally:
+                release.set()
+                thread.join(6)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(responses[0].status_code, 200)
 
     def test_native_api_parity(self):
         path = os.getenv("INVENTORY_KERNEL")
