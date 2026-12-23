@@ -51,6 +51,25 @@ returned report; optimization results are not persisted in experiment
 history and are cleared when leaving the workspace. Only the selected
 policy is evaluated on held-out seeds. See [policy optimization](policy-optimization.md).
 
+## Multi-SKU planning workspace
+
+Select **Multi-SKU planning** to add or remove up to 20 SKUs, edit their
+candidate targets, service floors, capacity weights, demand and supplier
+parameters, and set the shared weighted budget, horizon and seed ranges.
+Other simulator parameters use the API defaults. The workspace calls
+`POST /api/v1/portfolio-optimize` and displays the chosen allocation, held-out
+service per SKU, total mean cost and tuning candidates. If no allocation
+satisfies the tuning constraints, the dashboard reports infeasibility
+without evaluating held-out seeds. JSON export contains the
+exact returned report. Results are not persisted and are cleared when
+leaving the workspace. The form checks the API’s combined allocation and
+simulation work limits before submitting; reduce the settings identified in
+the error message when either limit is exceeded.
+
+The budget constrains weighted target positions, not physical inventory
+capacity. Results are synthetic, not guarantees of real-world service.
+See [portfolio optimization](portfolio-optimization.md).
+
 ## Build and verification
 
 ```bash
