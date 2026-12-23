@@ -51,6 +51,7 @@ docs/benchmarks/2026-12-18-normalization/normalized-training-summary.json
 docs/benchmarks/2026-12-22-optimization/results.json
 docs/benchmarks/2026-12-22-optimization/scaling.svg
 docs/checkpoint-selection-study.md
+docs/correlated-supplier-risk.md
 docs/dashboard.md
 docs/data-contract.md
 docs/deployment.md
@@ -93,6 +94,7 @@ src/benchmark_kernel.py
 src/benchmark_optimization.py
 src/benchmark_replay.py
 src/checkpoint_selection.py
+src/correlated_risk.py
 src/experiment_registry.py
 src/fillrate_baseline.py
 src/gym_inventory.py
@@ -117,6 +119,7 @@ tests/test_api.py
 tests/test_benchmark_kernel.py
 tests/test_benchmark_optimization.py
 tests/test_checkpoint_selection.py
+tests/test_correlated_risk.py
 tests/test_experiment_registry.py
 tests/test_fillrate_baseline.py
 tests/test_inventory.py

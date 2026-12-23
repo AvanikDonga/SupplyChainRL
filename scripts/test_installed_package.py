@@ -13,6 +13,10 @@ from rl_supply_chain.policy_eval import baseline_policies, compare
 
 def main():
     assert version("rl-supply-chain-optimization") == "0.2.0"
+    comparison = json.loads(subprocess.check_output(
+        [sys.executable, "-m", "rl_supply_chain.correlated_risk", "--demo"], text=True))
+    assert comparison["paired_cost"]["matched_episodes"] == 200
+    assert set(comparison["scenarios"]) == {"independent", "coupled"}
     config = Config()
     assert set(compare(config, baseline_policies(config), [1, 2])) == {
         "no_order", "order_up_to"}
