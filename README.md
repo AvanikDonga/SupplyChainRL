@@ -147,6 +147,20 @@ python -m src.echelon_planning --demo
 See the [two-echelon guide](docs/echelon-planning.md) for assumptions, input
 schema and tuning/held-out evaluation.
 
+### Supplier disruption stress test
+
+Evaluate a fixed central target against a temporary supplier order-capacity
+reduction with matched synthetic demand, per-period service and recovery-phase
+metrics, and paired changes in cost and lost sales.
+
+```bash
+python -m src.echelon_disruption --demo
+# Installed wheel: sc-echelon-disruption --demo
+```
+
+See [supplier disruption scenarios](docs/echelon-disruption.md) for the
+input schema, reproducible comparison and limitations.
+
 ## Architecture
 
 ```mermaid
