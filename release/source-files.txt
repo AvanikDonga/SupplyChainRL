@@ -47,6 +47,8 @@ docs/benchmarks/2026-12-18-normalization/dependencies.txt
 docs/benchmarks/2026-12-18-normalization/manifest.json
 docs/benchmarks/2026-12-18-normalization/normalized-stress-summary.csv
 docs/benchmarks/2026-12-18-normalization/normalized-training-summary.json
+docs/benchmarks/2026-12-22-optimization/results.json
+docs/benchmarks/2026-12-22-optimization/scaling.svg
 docs/checkpoint-selection-study.md
 docs/dashboard.md
 docs/data-contract.md
@@ -58,6 +60,7 @@ docs/inventory-simulator.md
 docs/native-benchmark.md
 docs/native-replay.md
 docs/normalization-preview.md
+docs/optimization-benchmark.md
 docs/policy-optimization.md
 docs/portfolio-optimization.md
 docs/public-release-plan.md
@@ -78,12 +81,14 @@ rust/inventory-kernel/src/lib.rs
 rust/inventory-kernel/src/main.rs
 rust/inventory-kernel/src/replay.rs
 scripts/release_snapshot.py
+scripts/render_optimization_benchmark.py
 scripts/test_compose.py
 scripts/test_dotnet_report.py
 scripts/test_installed_package.py
 src/__init__.py
 src/api.py
 src/benchmark_kernel.py
+src/benchmark_optimization.py
 src/benchmark_replay.py
 src/checkpoint_selection.py
 src/experiment_registry.py
@@ -107,6 +112,7 @@ src/training_diagnostics.py
 src/training_variants.py
 tests/test_api.py
 tests/test_benchmark_kernel.py
+tests/test_benchmark_optimization.py
 tests/test_checkpoint_selection.py
 tests/test_experiment_registry.py
 tests/test_fillrate_baseline.py
