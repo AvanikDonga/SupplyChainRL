@@ -72,6 +72,7 @@ docs/release-review.md
 docs/research-audit.md
 docs/research-study.md
 docs/risk-analysis.md
+docs/stock-transfers.md
 docs/training.md
 dotnet/RiskReport/Program.cs
 dotnet/RiskReport/RiskReport.csproj
@@ -116,6 +117,7 @@ src/research_study.py
 src/risk_analysis.py
 src/rust_bridge.py
 src/schema.sql
+src/stock_transfers.py
 src/train_rl.py
 src/training_diagnostics.py
 src/training_variants.py
@@ -142,6 +144,7 @@ tests/test_release_snapshot.py
 tests/test_research_study.py
 tests/test_risk_analysis.py
 tests/test_rust_bridge_contract.py
+tests/test_stock_transfers.py
 tests/test_training_diagnostics.py
 tests/test_training_smoke.py
 tests/test_training_variants.py
