@@ -1,6 +1,10 @@
 import itertools
 import json
 import random
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -109,6 +113,17 @@ class PortfolioTests(unittest.TestCase):
             from_json({"skus": [], "capacity": 1, "ignored": True})
         with self.assertRaises(ValueError):
             from_json({"skus": [{"sku_id": "A", "targets": [0], "config": []}], "capacity": 1})
+
+    def test_cli_rejects_deeply_nested_json_without_traceback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "portfolio.json"
+            path.write_text("[" * 10000 + "0" + "]" * 10000, encoding="utf-8")
+            result = subprocess.run([sys.executable, "-m", "src.portfolio_optimization",
+                                     "--input", str(path)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("JSON nesting exceeds supported depth", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertEqual(result.stdout, "")
 
 
 if __name__ == "__main__":
