@@ -12,7 +12,11 @@ from xml.sax.saxutils import escape
 
 def render(report: dict) -> str:
     """Use raw samples to verify and plot the reported median ratios."""
-    names = ["python", "rust_1", *(f"rust_{w}" for w in report["parallel_workers"])]
+    workers = report["parallel_workers"]
+    if (not isinstance(workers, list) or not 1 <= len(workers) <= 4
+            or any(type(w) is not int or not 2 <= w <= 64 for w in workers)):
+        raise ValueError("invalid parallel worker counts")
+    names = ["python", "rust_1", *(f"rust_{w}" for w in workers)]
     if len(names) != len(set(names)):
         raise ValueError("duplicate backends")
     profiles = report["profiles"]
@@ -69,7 +73,7 @@ def render(report: dict) -> str:
             label = "Python" if name == "python" else f"Rust · {name.split('_')[1]} worker(s)"
             bar_width = value * scale
             svg.extend([
-                f'<text x="{left - 12}" y="{y + 15}" font-size="13" text-anchor="end">{label}</text>',
+                f'<text x="{left - 12}" y="{y + 15}" font-size="13" text-anchor="end">{escape(label)}</text>',
                 f'<rect x="{left}" y="{y}" width="{bar_width:.2f}" height="18" rx="3" fill="{palette[j % len(palette)]}"/>',
                 f'<text x="{left + bar_width + 7:.2f}" y="{y + 14}" font-size="13" font-weight="600">{value:.2f}×</text>',
             ])

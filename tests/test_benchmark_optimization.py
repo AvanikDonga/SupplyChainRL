@@ -46,20 +46,44 @@ class OptimizationBenchmarkTests(unittest.TestCase):
             with self.subTest(opts=opts), self.assertRaises(ValueError):
                 measure(Path("fake"), **opts)
 
-    def test_measured_mismatch_is_rejected(self):
-        calls = 0
+    def test_warmup_and_measured_mismatch_are_rejected(self):
+        for mismatch_call in (2, 3, 5):
+            with self.subTest(mismatch_call=mismatch_call):
+                calls = 0
 
-        def inconsistent(*args, **kwargs):
-            nonlocal calls
-            calls += 1
-            report = identical_backend(*args, **kwargs)
-            if calls == 5:  # serial Rust measured run, after all warmups
-                report["held_out"] = {"cost": 11}
-            return report
+                def inconsistent(*args, **kwargs):
+                    nonlocal calls
+                    calls += 1
+                    report = identical_backend(*args, **kwargs)
+                    if calls == mismatch_call:
+                        report["held_out"] = {"cost": 11}
+                    return report
 
-        with patch("src.benchmark_optimization.optimize_targets", side_effect=inconsistent):
-            with self.assertRaisesRegex(RuntimeError, "report mismatch"):
-                measure(Path("fake"), profiles=["small"], repeats=1, workers=[2])
+                with patch("src.benchmark_optimization.optimize_targets", side_effect=inconsistent):
+                    with self.assertRaisesRegex(RuntimeError, "report mismatch"):
+                        measure(Path("fake"), profiles=["small"], repeats=1, workers=[2])
+
+    @patch("src.benchmark_optimization.perf_counter_ns", side_effect=range(0, 1000, 10))
+    def test_no_feasible_target_counts_only_tuning_steps(self, clock):
+        def infeasible(*args, **kwargs):
+            return dict(identical_backend(*args, **kwargs), selected_tuning=None, held_out=None)
+
+        with patch("src.benchmark_optimization.optimize_targets", side_effect=infeasible):
+            result = measure(Path("fake"), profiles=["small"], repeats=1, workers=[2])
+        profile = result["profiles"]["small"]
+        self.assertIsNone(profile["selected_target_units"])
+        self.assertEqual(profile["simulated_episode_steps"], 6 * 20 * 30)
+        self.assertTrue(profile["exact_report_parity"])
+
+    def test_renderer_rejects_crafted_worker_label(self):
+        root = Path(__file__).resolve().parents[1] / "docs/benchmarks/2026-12-22-optimization"
+        report = json.loads((root / "results.json").read_text(encoding="utf-8"))
+        crafted = '</text><script>alert(1)</script><text>'
+        report["parallel_workers"][0] = crafted
+        for profile in report["profiles"].values():
+            profile["metrics"][f"rust_{crafted}"] = profile["metrics"].pop("rust_2")
+        with self.assertRaisesRegex(ValueError, "invalid parallel worker counts"):
+            render(report)
 
     def test_published_plot_is_reproducible(self):
         root = Path(__file__).resolve().parents[1] / "docs/benchmarks/2026-12-22-optimization"
