@@ -46,6 +46,22 @@ class EchelonTests(unittest.TestCase):
         three = _episode(depot, sites, 5, 3, 1)
         self.assertEqual(three["retailer_stock"], [5])
 
+    def test_distinct_longer_lead_times_arrive_in_exact_periods(self):
+        depot = Depot(0, 2, 10, 0, 1, 1)
+        sites = [Retailer("A", 0, 5, 0, 3, 0, 0),
+                 Retailer("B", 0, 5, 0, 4, 0, 0)]
+        # First order at period 1; depot receives at 3, dispatches immediately.
+        # A receives at 6, B at 7. No demand means no ambiguity about stock.
+        for horizon in range(1, 8):
+            with self.subTest(horizon=horizon):
+                row = _episode(depot, sites, 10, horizon, 1)
+                self.assertEqual(row["dispatched_units"], 0 if horizon < 3 else 10)
+                self.assertEqual(row["retailer_stock"],
+                                 [5 if horizon >= 6 else 0, 5 if horizon >= 7 else 0])
+                self.assertEqual(row["retailer_in_transit"],
+                                 [5 if 3 <= horizon < 6 else 0,
+                                  5 if 3 <= horizon < 7 else 0])
+
     def test_selection_and_held_out_failure_no_reselection(self):
         depot = Depot(0, 1, 10, 0, 1, 1)
         sites = [Retailer("A", 0, 5, 4, 1, 0, 5)]
