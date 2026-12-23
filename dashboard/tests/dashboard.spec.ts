@@ -144,3 +144,67 @@ test("optimization uses real API results without saving risk history", async ({ 
   await page.getByRole("button", {name:"Risk simulations",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Inventory performance"})).toBeVisible();
 });
+
+test("multi-SKU planning displays actual allocations and handles infeasibility", async ({page, request}) => {
+  const before = await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
+  await page.goto("/");
+  await expect(page.getByText("Local API online")).toBeVisible();
+  await page.getByRole("button", {name:"Multi-SKU planning", exact:true}).click();
+  await page.getByRole("button", {name:"Add SKU", exact:true}).click();
+  await expect(page.getByRole("group", {name:"SKU 3", exact:true})).toBeVisible();
+  await page.getByRole("button", {name:"Remove SKU 3", exact:true}).click();
+  await expect(page.getByRole("group", {name:"SKU 3", exact:true})).toHaveCount(0);
+  await page.getByLabel("Episodes per evaluation").fill("5");
+  for (const i of [1, 2]) {
+    const sku = page.getByRole("group", {name:"SKU " + i, exact:true});
+    await sku.getByLabel("Candidate targets").fill("10, 20, 30");
+    await sku.getByLabel("Service target (0–1)").fill("0");
+  }
+  const responsePromise = page.waitForResponse(r => r.url().endsWith("/api/v1/portfolio-optimize") && r.request().method() === "POST");
+  await page.getByRole("button", {name:"Optimize portfolio"}).click();
+  const response = await responsePromise;
+  expect(response.ok()).toBeTruthy();
+  const {report} = await response.json();
+  expect(report.status).toBe("feasible");
+  await expect(page.getByTestId("portfolio-status")).toHaveText("Feasible");
+  await expect(page.getByTestId("portfolio-capacity"))
+    .toHaveText(report.allocation.planning_capacity_used + " / " + report.planning_capacity);
+  const table = page.locator("section").filter({has: page.getByRole("heading", {name:"Selected SKU allocation"})});
+  for (const item of report.allocation.items) {
+    const row = table.getByRole("row").filter({hasText:item.sku_id});
+    await expect(row.getByRole("cell").nth(0)).toHaveText(String(item.selected_tuning.target_units));
+    await expect(row.getByRole("cell").nth(3)).toHaveText((item.held_out.metrics.aggregate_fill_rate * 100).toFixed(1) + "%");
+  }
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", {name:"Export portfolio JSON"}).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("portfolio-optimization.json");
+  const {readFile} = await import("node:fs/promises");
+  expect(JSON.parse(await readFile((await download.path())!, "utf-8"))).toEqual(report);
+  expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
+  await page.getByRole("group", {name:"SKU 2", exact:true}).getByLabel("SKU ID").fill("SKU-1");
+  await page.getByRole("button", {name:"Optimize portfolio"}).click();
+  await expect(page.getByRole("alert")).toContainText("unique SKU IDs");
+  await expect(page.getByTestId("portfolio-status")).toHaveText("Feasible");
+  await page.getByRole("group", {name:"SKU 2", exact:true}).getByLabel("SKU ID").fill("SKU-2");
+  await page.getByLabel("Held-out seed").fill("500009");
+  await page.getByRole("button", {name:"Optimize portfolio"}).click();
+  await expect(page.getByRole("alert")).toContainText("nonoverlapping");
+  await page.getByLabel("Held-out seed").fill("600000");
+  await page.route("**/api/v1/portfolio-optimize", route => route.fulfill({
+    status:429, json:{detail:"Another simulation is running."},
+  }));
+  await page.getByRole("button", {name:"Optimize portfolio"}).click();
+  await expect(page.getByRole("alert")).toContainText("Another simulation is running.");
+  await page.unroute("**/api/v1/portfolio-optimize");
+  await page.getByLabel("Weighted target budget").fill("0");
+  await page.getByRole("button", {name:"Optimize portfolio"}).click();
+  await expect(page.getByTestId("portfolio-status")).toHaveText("Infeasible");
+  await expect(page.getByRole("heading", {name:"Selected SKU allocation"})).toHaveCount(0);
+  await expect(page.getByText("Not evaluated", {exact:true})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", {name:"Risk simulations",exact:true}).click();
+  await page.getByRole("button", {name:"Multi-SKU planning",exact:true}).click();
+  await expect(page.getByRole("heading", {name:"No portfolio report"})).toBeVisible();
+});

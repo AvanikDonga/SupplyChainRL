@@ -23,6 +23,33 @@ export type OptimizationReport = {
   selected_tuning: OptimizationCandidate | null; held_out: OptimizationCandidate | null;
 };
 
+export type PortfolioSKU = {
+  sku_id: string; targets: number[]; service_target: number; space_per_unit: number;
+  config: Partial<InventoryConfig>;
+};
+export type PortfolioRequest = {
+  skus: PortfolioSKU[]; capacity: number; episodes: number;
+  tuning_seed: number; test_seed: number;
+};
+export type PortfolioCandidate = {
+  target_units: number; planning_capacity: number; total_cost_cents: number;
+  meets_service_target: boolean; metrics: OptimizationCandidate["metrics"];
+};
+export type PortfolioReport = {
+  scope: string; schema_version: number; status: "feasible" | "infeasible";
+  planning_capacity: number; episodes_per_evaluation: number; selection_rule: string;
+  skus: (Omit<PortfolioSKU, "targets"> & {
+    config: InventoryConfig; tuning_seed_start: number; test_seed_start: number;
+    candidates: PortfolioCandidate[];
+  })[];
+  allocation: {
+    planning_capacity_used: number; planning_capacity_remaining: number;
+    tuning_mean_total_cost_cents: number; held_out_mean_total_cost_cents: number;
+    all_held_out_service_targets_met: boolean;
+    items: {sku_id: string; selected_tuning: PortfolioCandidate; held_out: PortfolioCandidate}[];
+  } | null;
+};
+
 export type RiskRequest = {
   episodes: number;
   seed: number;
@@ -82,6 +109,10 @@ export const api = {
   run: (id: string) => request<Run>("/runs/" + encodeURIComponent(id)),
   metrics: (id: string) => request<Metric[]>("/runs/" + encodeURIComponent(id) + "/metrics"),
   optimize: (parameters: OptimizationRequest) => request<{ report: OptimizationReport }>("/optimize", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(parameters),
+  }),
+  optimizePortfolio: (parameters: PortfolioRequest) => request<{ report: PortfolioReport }>("/portfolio-optimize", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parameters),
   }),
