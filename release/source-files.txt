@@ -58,6 +58,7 @@ docs/dotnet-report.md
 docs/experiment-registry.md
 docs/installation.md
 docs/inventory-simulator.md
+docs/multi-warehouse-optimization.md
 docs/native-benchmark.md
 docs/native-replay.md
 docs/normalization-preview.md
@@ -100,6 +101,7 @@ src/inventory.py
 src/learned_stress.py
 src/multi_seed.py
 src/native_replay.py
+src/network_optimization.py
 src/order_data.py
 src/order_demo.py
 src/policy_eval.py
@@ -123,6 +125,7 @@ tests/test_inventory.py
 tests/test_learned_stress.py
 tests/test_multi_seed.py
 tests/test_native_replay.py
+tests/test_network_optimization.py
 tests/test_optional_integrations.py
 tests/test_order_data.py
 tests/test_policy_eval.py

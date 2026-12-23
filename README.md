@@ -120,6 +120,20 @@ python -m src.portfolio_csv --input examples/portfolio.csv --capacity 75 --episo
 The bundled [synthetic CSV](examples/portfolio.csv) reproduces the three-SKU demo. See the [portfolio guide](docs/portfolio-optimization.md) for the input schema and interpretation.
 Portfolio results are not stored in experiment history.
 
+## Multi-warehouse inventory planning
+
+Allocate item-level replenishment targets across multiple warehouses, enforcing
+both local planning budgets and a shared network budget.
+
+```bash
+python -m src.network_optimization --demo
+# Installed wheel: sc-network --demo
+```
+
+See the [multi-warehouse guide](docs/multi-warehouse-optimization.md) for the JSON
+interface, reproducible example and limitations. Transfers and network-correlated
+supply or demand are not modeled by this allocator.
+
 ## Architecture
 
 ```mermaid
