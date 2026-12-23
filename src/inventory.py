@@ -81,17 +81,38 @@ class Inventory:
         return (self.day, self.stock, self.last_demand, *self.pipeline)
 
     def step(self, action: int) -> tuple[tuple[int, ...], int, bool, dict]:
+        self._validate_action(action)
         c = self.config
-        if self.day >= c.horizon:
+        # Preserve the original draw order, including periods without due receipts.
+        full = self.rng.random() < c.supplier_fill_prob
+        demand = self.rng.randint(0, c.max_demand)
+        return self._transition(action, full, demand)
+
+    def step_with_outcome(self, action: int, *, full: bool, demand: int
+                          ) -> tuple[tuple[int, ...], int, bool, dict]:
+        """Replay an externally sampled arrival flag and demand without drawing RNG.
+
+        The caller must select the action from the previous observation, before
+        supplying this period's outcome. Do not mix random and replay steps.
+        """
+        self._validate_action(action)
+        if type(full) is not bool:
+            raise ValueError("full must be a boolean")
+        bounded(demand, "demand", 0, self.config.max_demand)
+        return self._transition(action, full, demand)
+
+    def _validate_action(self, action: int) -> None:
+        if self.day >= self.config.horizon:
             raise RuntimeError("episode finished; reset before stepping again")
-        bounded(action, "action", 0, c.max_order)
+        bounded(action, "action", 0, self.config.max_order)
+
+    def _transition(self, action: int, full: bool, demand: int
+                    ) -> tuple[tuple[int, ...], int, bool, dict]:
+        c = self.config
         due = self.pipeline.pop(0)
-        # Sample outcome on arrival; requests in transit do not reveal future fills.
-        uniform = self.rng.random()  # draw on every period for comparable demand streams
-        received = due if uniform < c.supplier_fill_prob else due // 2
+        received = due if full else due // 2
         self.stock += received
         self.pipeline.append(action)
-        demand = self.rng.randint(0, c.max_demand)
         result = settle(self.stock, demand, c.holding, c.shortage)
         order_cost = action * c.unit_order + (c.fixed_order if action else 0)
         total = result.cost + order_cost

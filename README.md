@@ -153,6 +153,21 @@ The Rust backend supports measured native replay and single-SKU target
 search; multi-SKU allocation is Python-only. The diagram shows the local
 application's data flow, not a distributed production service.
 
+## Correlated supplier disruption stress test
+
+Compare fixed multi-SKU targets under independent versus shared supplier
+arrival signals while preserving marginal fill probabilities and matching
+demand streams. The report measures combined tail cost and simultaneous
+service-floor misses; this is a synthetic dependence sensitivity analysis,
+not a calibrated supplier forecast. Run:
+
+```bash
+python -m src.correlated_risk --demo
+```
+
+See [correlated supplier risk](docs/correlated-supplier-risk.md) for the model,
+paired statistics and reproducible example.
+
 ## Monte Carlo supplier risk
 
 Run `python -m src.risk_analysis` to compare fixed inventory policies under
