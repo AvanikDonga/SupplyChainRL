@@ -125,8 +125,9 @@ selected and held-out performance, planning capacity used and remaining,
 and summed mean cost. Tail-risk values remain per SKU; the implementation
 does not estimate correlated portfolio risk. It supports up to 20 SKUs,
 500 total candidate targets, 10,000 planning capacity units and bounded
-simulation and allocation work. It is available as a Python function, CLI and [local REST API](api.md),
-not yet integrated into the dashboard or Rust replay backend.
+simulation and allocation work. It is available as a Python function, CLI, [local REST API](api.md) and
+[dashboard workspace](dashboard.md). The portfolio search does not use the
+Rust replay backend.
 
 ## Reproducible example
 

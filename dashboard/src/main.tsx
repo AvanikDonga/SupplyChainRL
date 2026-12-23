@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { api } from "./api";
 import type { Health, Metric, RiskRequest, RunSummary, Selected } from "./api";
 import { OptimizationWorkspace } from "./optimization";
+import { PortfolioWorkspace } from "./portfolio";
 import "./styles.css";
 
 const defaults: RiskRequest = { episodes: 200, seed: 200000, bootstrap_samples: 200,
@@ -22,7 +23,7 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : "
 const policyColor = (name: string) => name === "no_order" ? "neutral" : name.startsWith("buffered") ? "accent" : "blue";
 
 function App() {
-  const [mode, setMode] = useState<"risk" | "optimize">("risk");
+  const [mode, setMode] = useState<"risk" | "optimize" | "portfolio">("risk");
   const [optimizing, setOptimizing] = useState(false);
   const [settings, setSettings] = useState(defaults);
   const [health, setHealth] = useState<Health | null>(null);
@@ -106,9 +107,12 @@ function App() {
         onClick={() => setMode("risk")}>Risk simulations</button>
       <button type="button" aria-pressed={mode === "optimize"} disabled={!!busy || optimizing}
         onClick={() => setMode("optimize")}>Inventory optimization</button>
+      <button type="button" aria-pressed={mode === "portfolio"} disabled={!!busy || optimizing}
+        onClick={() => setMode("portfolio")}>Multi-SKU planning</button>
     </nav>
     {mode === "optimize" ? <OptimizationWorkspace online={!!health} connecting={busy === "connect"}
-      reconnect={() => void connect()} onBusy={setOptimizing}/> : <div className="workspace">
+      reconnect={() => void connect()} onBusy={setOptimizing}/> : mode === "portfolio" ? <PortfolioWorkspace online={!!health}
+      connecting={busy === "connect"} reconnect={() => void connect()} onBusy={setOptimizing}/> : <div className="workspace">
       <aside className="sidebar">
         <section className="control-panel">
           <h2>New simulation</h2>
