@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rl-supply-chain-optimization"
-version = "0.1.0"
+version = "0.2.0"
 license = "MIT"
 license-files = ["LICENSE"]
 description = "Synthetic inventory simulation and reinforcement-learning research toolkit"
@@ -27,6 +27,8 @@ sc-fillrate = "rl_supply_chain.fillrate_baseline:main"
 sc-orders = "rl_supply_chain.order_demo:main"
 sc-policy = "rl_supply_chain.policy_eval:main"
 sc-optimize = "rl_supply_chain.policy_optimization:main"
+sc-portfolio = "rl_supply_chain.portfolio_optimization:main"
+sc-portfolio-csv = "rl_supply_chain.portfolio_csv:main"
 sc-risk = "rl_supply_chain.risk_analysis:main"
 sc-registry = "rl_supply_chain.experiment_registry:main"
 sc-train = "rl_supply_chain.train_rl:main"

@@ -22,6 +22,8 @@ From the repository root (Python 3.10+, no third-party runtime dependencies):
 python -m src.portfolio_optimization --demo
 ```
 
+After installing the Python package, the equivalent command is `sc-portfolio --demo`.
+
 Or provide a JSON file:
 
 ```json
@@ -128,6 +130,20 @@ does not estimate correlated portfolio risk. It supports up to 20 SKUs,
 simulation and allocation work. It is available as a Python function, CLI, [local REST API](api.md) and
 [dashboard workspace](dashboard.md). The portfolio search does not use the
 Rust replay backend.
+
+## Reproduce the bundled sample CSV
+
+The [bundled synthetic scenario](../examples/portfolio.csv) contains exactly
+the three SKUs in the built-in demo. From the repository root:
+
+```bash
+python -m src.portfolio_csv --input examples/portfolio.csv --capacity 75 --episodes 40 > portfolio-report.json
+python -m src.portfolio_csv --input examples/portfolio.csv --capacity 75 --episodes 40 --format csv > allocation.csv
+```
+
+With default seeds, the full JSON report is identical to the built-in
+`--demo` report. Use the summary CSV in a spreadsheet or downstream
+analysis tool. Do not interpret synthetic costs as real savings.
 
 ## Reproducible example
 

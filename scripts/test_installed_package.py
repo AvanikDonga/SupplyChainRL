@@ -12,7 +12,7 @@ from rl_supply_chain.policy_eval import baseline_policies, compare
 
 
 def main():
-    assert version("rl-supply-chain-optimization") == "0.1.0"
+    assert version("rl-supply-chain-optimization") == "0.2.0"
     config = Config()
     assert set(compare(config, baseline_policies(config), [1, 2])) == {
         "no_order", "order_up_to"}
@@ -26,13 +26,23 @@ def main():
         root = Path(directory)
         # Every entry point must be importable without the optional extras.
         for name in ("sc-fillrate", "sc-orders", "sc-policy", "sc-risk",
-                     "sc-registry", "sc-train", "sc-study", "sc-optimize"):
+                     "sc-registry", "sc-train", "sc-study", "sc-optimize",
+                     "sc-portfolio", "sc-portfolio-csv"):
             cli(name, "--help", cwd=root)
         optimization = json.loads(cli("sc-optimize", "--target-max", "10",
                                       "--target-step", "5", "--episodes", "3",
                                       "--service-target", "0", cwd=root))
         assert len(optimization["candidates"]) == 3
         assert optimization["held_out"] is not None
+        portfolio = json.loads(cli("sc-portfolio", "--demo", cwd=root))
+        assert portfolio["status"] == "feasible"
+        assert len(portfolio["allocation"]["items"]) == 3
+        (root / "portfolio.csv").write_text(
+            "sku_id,targets,service_target\nA,10;20;30,0\nB,10;20;30,0\n", encoding="utf-8")
+        csv_report = json.loads(cli("sc-portfolio-csv", "--input", "portfolio.csv",
+                                    "--capacity", "60", "--episodes", "3", cwd=root))
+        assert csv_report["status"] == "feasible"
+        assert len(csv_report["allocation"]["items"]) == 2
         report = json.loads(cli("sc-risk", "--episodes", "3", "--bootstrap-samples", "5", cwd=root))
         (root / "risk.json").write_text(json.dumps(report), encoding="utf-8")
         cli("sc-registry", "--db", "experiments.sqlite3", "import", "risk.json", cwd=root)
