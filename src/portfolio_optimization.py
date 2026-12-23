@@ -187,7 +187,11 @@ def main() -> None:
                 raw = file.read(1_000_001)
             if len(raw) > 1_000_000:
                 raise ValueError("input exceeds 1 MB")
-            report = from_json(json.loads(raw))
+            try:
+                data = json.loads(raw)
+            except RecursionError as exc:
+                raise ValueError("JSON nesting exceeds supported depth") from exc
+            report = from_json(data)
     except (ValueError, TypeError, OSError) as exc:
         parser.error(str(exc))
     print(json.dumps(report, indent=2, allow_nan=False))
