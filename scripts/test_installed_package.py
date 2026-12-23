@@ -47,6 +47,9 @@ def main():
                                     "--capacity", "60", "--episodes", "3", cwd=root))
         assert csv_report["status"] == "feasible"
         assert len(csv_report["allocation"]["items"]) == 2
+        transfers = json.loads(cli("sc-transfers", "--demo", cwd=root))
+        assert transfers["total_units_transferred"] == 50
+        assert transfers["optimized_cost_cents"] == 1950
         report = json.loads(cli("sc-risk", "--episodes", "3", "--bootstrap-samples", "5", cwd=root))
         (root / "risk.json").write_text(json.dumps(report), encoding="utf-8")
         cli("sc-registry", "--db", "experiments.sqlite3", "import", "risk.json", cwd=root)

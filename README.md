@@ -139,6 +139,19 @@ The Rust backend supports measured native replay and single-SKU target
 search; multi-SKU allocation is Python-only. The diagram shows the local
 application's data flow, not a distributed production service.
 
+## Inter-warehouse stock transfers
+
+Redistribute surplus stock directly to deficit locations while minimizing
+shipping costs and remaining target-shortage penalties.
+
+```bash
+python -m src.stock_transfers --demo
+# Installed wheel: sc-transfers --demo
+```
+
+See the [stock transfer guide](docs/stock-transfers.md) for the JSON schema,
+optimization method and one-period, single-SKU model limits.
+
 ## Correlated supplier disruption stress test
 
 Compare fixed multi-SKU targets under independent versus shared supplier
