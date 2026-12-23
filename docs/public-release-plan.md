@@ -35,6 +35,16 @@ or forecasting system.
 6. Iterate from real feedback. Track successful installations, reproducibility
    reports and substantive outside contributions rather than pursuing star counts.
 
+## v0.2.0 and later iterations
+
+The distribution repository is the location for reviewed public development.
+Continue to protect main, run the full CI suite, keep synthetic examples
+reproducible, and publish versioned source releases only from tested commits.
+The next preview adds service-constrained single- and multi-SKU planning,
+native performance benchmarking, API/dashboard integration and CSV exchange.
+Real-data calibration, correlated supplier risk and production deployment
+remain follow-up research or engineering rather than release claims.
+
 ## Publication boundary
 
 The active source tree excludes historical research artifacts. A deleted file
