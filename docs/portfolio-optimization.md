@@ -57,6 +57,49 @@ Omitted configuration fields use the reference simulator defaults. Use
 synthetic inputs or only data that you are authorized to process. The CLI
 does not persist results; redirect output if needed.
 
+## CSV scenario input and allocation export
+
+For spreadsheet-based planning, save a UTF-8 CSV with one SKU per row:
+
+```csv
+sku_id,targets,service_target,space_per_unit,max_demand,supplier_fill_prob
+A,10;15;20;25;30,0.85,1,8,0.8
+B,10;15;20;25;30,0.85,2,10,0.6
+```
+
+Run the same optimizer with CSV input, returning the full JSON report by
+default. No extra dependencies or external services are needed:
+
+```bash
+python -m src.portfolio_csv --input portfolio.csv --capacity 70 --episodes 40
+python -m src.portfolio_csv --input portfolio.csv --capacity 70 --episodes 40 --format csv > allocation.csv
+```
+
+Use `--tuning-seed` and `--test-seed` to reproduce alternate seed blocks.
+The CSV requires unique `sku_id` and `targets` columns. Targets are
+semicolon-separated integers; optional columns are `service_target`,
+`space_per_unit`, and all ten simulator configuration field names
+(`horizon`, `initial_stock`, `max_order`, `max_demand`, `lead_time`,
+`supplier_fill_prob`, `holding`, `shortage`, `unit_order`, `fixed_order`).
+Omitted or blank optional fields use the same defaults as JSON input.
+Surrounding cell whitespace is trimmed. UTF-8 BOM, quoted CSV cells and LF
+or CRLF records are supported. Duplicate or unexpected headers, invalid
+numbers, bad row lengths, files above 1 MB, and portfolios above core
+limits are rejected; see the optimizer constraints below. This is a
+scenario specification, not an importer for raw historical sales records.
+
+The compact output contains one row per SKU: overall feasibility and
+weighted planning budget, selected target, SKU capacity use, tuning and
+held-out fill/cost, seed starts and held-out service-floor outcome. Fill
+rates are fractions, and costs are synthetic integer-cent-based metrics.
+Infeasible allocations and undefined metrics have empty cells rather
+than zero. Portfolio-level capacity fields repeat on each row; do not sum
+them across SKUs. IDs beginning with a hyphen are prefixed with an
+apostrophe in the CSV summary to prevent spreadsheet formula evaluation;
+the exact identifier remains in the full JSON report. Use JSON when
+candidate details and original identifiers are required. The summary is
+not designed to be re-imported as a scenario specification.
+
 ## Selection and validation
 
 For each SKU, simulate every candidate target on the same SKU-specific

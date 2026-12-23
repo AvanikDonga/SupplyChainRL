@@ -103,6 +103,7 @@ src/order_data.py
 src/order_demo.py
 src/policy_eval.py
 src/policy_optimization.py
+src/portfolio_csv.py
 src/portfolio_optimization.py
 src/research_study.py
 src/risk_analysis.py
@@ -125,6 +126,7 @@ tests/test_optional_integrations.py
 tests/test_order_data.py
 tests/test_policy_eval.py
 tests/test_policy_optimization.py
+tests/test_portfolio_csv.py
 tests/test_portfolio_optimization.py
 tests/test_release_snapshot.py
 tests/test_research_study.py
