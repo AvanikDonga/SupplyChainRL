@@ -93,3 +93,18 @@ running, then visit http://127.0.0.1:4173.
 The service remains a single-user local research tool without authentication.
 Do not bind the API or development server to a public interface. A production
 reverse proxy, authorization and deployment are separate concerns.
+
+## Stock transfer recommendations
+
+Open **Stock transfers** to plan direct single-SKU shipments between surplus
+and shortage warehouses. The prefilled JSON example matches the stock transfer
+CLI demo. Edit site stock, targets, shortage penalties, permitted lane
+capacities and shipping costs. Submit to calculate recommendations; filter
+the route display by warehouse and compare before/after stock against targets.
+The cost panel shows no-transfer penalty, shipment costs, remaining shortage
+penalty and total optimized cost. Export the complete JSON report.
+
+The example recommends 50 units of transfers at 1,300 cents shipping cost
+and 650 cents remaining shortage penalty. These are synthetic modeled values.
+The endpoint does not execute shipments, modify records or persist experiments.
+See [stock transfer optimization](stock-transfers.md) for model limits.

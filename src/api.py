@@ -22,6 +22,7 @@ from .inventory import Config, LIMIT
 from .policy_optimization import optimize_targets
 from .portfolio_optimization import MAX_CAPACITY, MAX_CANDIDATES, MAX_SKUS, from_json
 from .risk_analysis import run_stress_test
+from .stock_transfers import from_json as transfers_from_json
 
 LOG = logging.getLogger(__name__)
 RunId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")]
@@ -87,6 +88,28 @@ class PortfolioRequest(BaseModel):
     episodes: int = Field(default=100, ge=2, le=500)
     tuning_seed: int = Field(default=500_000, ge=0, le=2**32 - 1)
     test_seed: int = Field(default=600_000, ge=0, le=2**32 - 1)
+
+
+class TransferSiteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    warehouse_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    stock: int = Field(ge=0, le=10000)
+    target: int = Field(ge=0, le=10000)
+    shortage_cost_cents: int = Field(ge=0, le=LIMIT)
+
+
+class TransferLaneRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    origin: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    destination: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    capacity: int = Field(ge=0, le=10000)
+    unit_cost_cents: int = Field(ge=0, le=LIMIT)
+
+
+class TransferRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    sites: list[TransferSiteRequest] = Field(min_length=2, max_length=12)
+    lanes: list[TransferLaneRequest] = Field(max_length=132)
 
 
 def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
@@ -200,6 +223,25 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
                 ) from exc
             except (RuntimeError, OSError) as exc:
                 LOG.error("Portfolio optimization failed", exc_info=exc)
+                raise HTTPException(status_code=503, detail="Optimization failed.") from exc
+            return {"report": report}
+        finally:
+            simulation_lock.release()
+
+    @app.post("/api/v1/stock-transfers")
+    def stock_transfers(request: TransferRequest):
+        """Compute a bounded recommendation without executing shipments."""
+        if not simulation_lock.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another simulation is running.")
+        try:
+            try:
+                report = transfers_from_json(request.model_dump())
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422, detail="Invalid stock transfer configuration or search limits."
+                ) from exc
+            except (RuntimeError, OSError) as exc:
+                LOG.error("Stock transfer optimization failed", exc_info=exc)
                 raise HTTPException(status_code=503, detail="Optimization failed.") from exc
             return {"report": report}
         finally:

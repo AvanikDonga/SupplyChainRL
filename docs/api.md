@@ -26,6 +26,7 @@ can import training reports into this database so they appear in the API.
 | POST | /api/v1/risk-runs | Generate and save a synthetic risk report |
 | POST | /api/v1/optimize | Compare inventory targets, return a non-persisted optimization report |
 | POST | /api/v1/portfolio-optimize | Allocate SKU targets under a shared planning budget |
+| POST | /api/v1/stock-transfers | Recommend direct single-SKU stock transfers |
 | GET | /api/v1/runs | List run metadata, optionally filtered by kind |
 | GET | /api/v1/runs/{run_id} | Retrieve full stored JSON |
 | GET | /api/v1/runs/{run_id}/metrics | Retrieve normalized policy metrics, optionally filtered by scenario |
@@ -125,3 +126,19 @@ or authorization for stored reports. Use only synthetic or authorized data.
 
 The API tests exercise actual Python simulation and SQLite storage; CI also
 runs the native Rust endpoint and compares results against the reference.
+
+## Stock transfer recommendations
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/stock-transfers \
+  -H 'Content-Type: application/json' \
+  -d '{"sites":[{"warehouse_id":"A","stock":10,"target":5,"shortage_cost_cents":1},{"warehouse_id":"B","stock":0,"target":5,"shortage_cost_cents":100}],"lanes":[{"origin":"A","destination":"B","capacity":5,"unit_cost_cents":10}]}'
+```
+
+Returns `{"report": ...}` with the [stock transfer CLI schema](stock-transfers.md).
+Strict nested schemas enforce site/route field types and numerical limits;
+core validation rejects duplicate or unknown endpoints and excessive work.
+An admissible configuration can yield an empty transfer list (HTTP 200).
+Invalid configuration returns 422, concurrent simulations 429, internal
+failure 503. The endpoint is read-only with respect to stored experiments
+and does not execute shipments or modify inventory.

@@ -50,6 +50,20 @@ export type PortfolioReport = {
   } | null;
 };
 
+export type TransferRequest = {
+  sites: {warehouse_id: string; stock: number; target: number; shortage_cost_cents: number}[];
+  lanes: {origin: string; destination: string; capacity: number; unit_cost_cents: number}[];
+};
+export type TransferReport = {
+  schema_version: number; scope: string;
+  sites: {warehouse_id: string; target: number; stock_before: number; stock_after: number;
+    unmet_target_before: number; unmet_target_after: number}[];
+  transfers: {origin: string; destination: string; units: number; cost_cents: number}[];
+  total_units_transferred: number; baseline_shortage_cost_cents: number;
+  remaining_shortage_cost_cents: number; shipping_cost_cents: number;
+  optimized_cost_cents: number; modeled_savings_cents: number;
+};
+
 export type RiskRequest = {
   episodes: number;
   seed: number;
@@ -113,6 +127,10 @@ export const api = {
     body: JSON.stringify(parameters),
   }),
   optimizePortfolio: (parameters: PortfolioRequest) => request<{ report: PortfolioReport }>("/portfolio-optimize", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(parameters),
+  }),
+  optimizeTransfers: (parameters: unknown) => request<{ report: TransferReport }>("/stock-transfers", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parameters),
   }),

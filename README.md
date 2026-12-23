@@ -163,6 +163,9 @@ python -m src.stock_transfers --demo
 # Installed wheel: sc-transfers --demo
 ```
 
+Use the **Stock transfers** dashboard workspace or `POST /api/v1/stock-transfers`
+to explore recommended shipment lanes and compare modeled costs.
+
 See the [stock transfer guide](docs/stock-transfers.md) for the JSON schema,
 optimization method and one-period, single-SKU model limits.
 

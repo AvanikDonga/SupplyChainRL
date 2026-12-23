@@ -233,3 +233,47 @@ test("multi-SKU planning displays actual allocations and handles infeasibility",
   await page.getByRole("button", {name:"Multi-SKU planning",exact:true}).click();
   await expect(page.getByRole("heading", {name:"No portfolio report"})).toBeVisible();
 });
+
+test("stock transfers displays real recommendation, filters lanes, exports and handles no shipments", async ({page, request}) => {
+  const before = await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
+  await page.goto("/");
+  await expect(page.getByText("Local API online")).toBeVisible();
+  await page.getByRole("button", {name:"Stock transfers", exact:true}).click();
+  const input = page.getByLabel("Transfer configuration (JSON)");
+  const example = await input.inputValue();
+  await input.fill("invalid");
+  await page.getByRole("button", {name:"Optimize transfers"}).click();
+  await expect(page.getByRole("alert")).toContainText("valid JSON");
+  await page.getByRole("button", {name:"Load example"}).click();
+  const responsePromise = page.waitForResponse(r => r.url().endsWith("/api/v1/stock-transfers") && r.request().method() === "POST");
+  await page.getByRole("button", {name:"Optimize transfers"}).click();
+  const response = await responsePromise;
+  expect(response.ok()).toBeTruthy();
+  const {report} = await response.json();
+  expect(report.total_units_transferred).toBe(50);
+  await expect(page.getByTestId("transfer-units")).toHaveText("50");
+  await expect(page.getByTestId("transfer-cost")).toHaveText("1,950¢");
+  const section = page.locator("section").filter({has:page.getByRole("heading", {name:"Recommended shipping lanes"})});
+  await expect(section.getByRole("row")).toHaveCount(1 + report.transfers.length);
+  await page.getByLabel("Filter routes by warehouse").selectOption("North");
+  await expect(section.getByRole("row")).toHaveCount(1 + report.transfers.filter((t: {origin:string; destination:string}) =>
+    t.origin === "North" || t.destination === "North").length);
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", {name:"Export transfer JSON"}).click();
+  const download = await downloadPromise;
+  const {readFile} = await import("node:fs/promises");
+  expect(download.suggestedFilename()).toBe("stock-transfers.json");
+  expect(JSON.parse(await readFile((await download.path())!, "utf-8"))).toEqual(report);
+  await page.route("**/api/v1/stock-transfers", route => route.fulfill({status:429,json:{detail:"Another simulation is running."}}));
+  await page.getByRole("button", {name:"Optimize transfers"}).click();
+  await expect(page.getByRole("alert")).toContainText("Another simulation is running.");
+  await expect(page.getByTestId("transfer-units")).toHaveText("50");
+  await page.unroute("**/api/v1/stock-transfers");
+  await input.fill(JSON.stringify({...JSON.parse(example), lanes:[]}));
+  await page.getByRole("button", {name:"Optimize transfers"}).click();
+  await expect(page.getByTestId("transfer-units")).toHaveText("0");
+  await expect(page.getByText("No beneficial transfers identified.")).toBeVisible();
+  expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
