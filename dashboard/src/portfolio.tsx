@@ -11,6 +11,8 @@ const initialSKU = (key: number): DraftSKU => ({
   key, id: "SKU-" + key, targets: "0, 10, 20, 30, 40", service: .85,
   space: 1, demand: 8, fill: .8, lead: 2,
 });
+// Match MAX_WORK and both work estimates in src/portfolio_optimization.py.
+const MAX_WORK = 5_000_000;
 const defaults = { capacity: 90, episodes: 40, horizon: 30, tuning: 500000, test: 600000 };
 const pct = (n: number | null) => n == null ? "—" : (n * 100).toFixed(1) + "%";
 const cost = (n: number) => n.toLocaleString("en-US", {maximumFractionDigits: 2}) + "¢";
@@ -44,6 +46,7 @@ export function PortfolioWorkspace({online, connecting, reconnect, onBusy}: {
     const ids = new Set<string>();
     const payload: PortfolioSKU[] = [];
     let count = 0;
+    let simulationWork = 0;
     for (const sku of skus) {
       const values = sku.targets.split(",").map(x => x.trim());
       const targets = values.map(Number);
@@ -55,11 +58,20 @@ export function PortfolioWorkspace({online, connecting, reconnect, onBusy}: {
       }
       ids.add(sku.id);
       count += targets.length;
+      simulationWork += (targets.length + 1) * settings.episodes * settings.horizon * sku.lead;
       payload.push({sku_id: sku.id, targets, service_target: sku.service, space_per_unit: sku.space,
         config: {horizon: settings.horizon, max_demand: sku.demand, supplier_fill_prob: sku.fill, lead_time: sku.lead}});
     }
     if (count > 500 || Math.abs(settings.test - settings.tuning) < settings.episodes * skus.length) {
       setError("Use at most 500 total targets and nonoverlapping tuning/test seed blocks for every SKU.");
+      return;
+    }
+    if ((settings.capacity + 1) * count > MAX_WORK) {
+      setError("Allocation search exceeds the work limit. Reduce the weighted target budget or total candidate targets.");
+      return;
+    }
+    if (simulationWork > MAX_WORK) {
+      setError("Simulation exceeds the work limit. Reduce episodes, horizon, lead times, SKUs or candidate targets.");
       return;
     }
     locked.current = true; setBusy(true); onBusy(true);

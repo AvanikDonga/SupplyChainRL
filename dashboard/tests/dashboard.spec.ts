@@ -191,11 +191,36 @@ test("multi-SKU planning displays actual allocations and handles infeasibility",
   await page.getByRole("button", {name:"Optimize portfolio"}).click();
   await expect(page.getByRole("alert")).toContainText("nonoverlapping");
   await page.getByLabel("Held-out seed").fill("600000");
-  await page.route("**/api/v1/portfolio-optimize", route => route.fulfill({
-    status:429, json:{detail:"Another simulation is running."},
-  }));
+  let portfolioRequests = 0;
+  await page.route("**/api/v1/portfolio-optimize", route => {
+    portfolioRequests++;
+    return route.fulfill({status:429, json:{detail:"Another simulation is running."}});
+  });
+  // Individually valid settings can exceed the combined simulation budget.
+  await page.getByLabel("Episodes per evaluation").fill("500");
+  await page.getByLabel("Shared horizon (periods)").fill("1000");
+  await page.getByRole("button", {name:"Optimize portfolio"}).click();
+  await expect(page.getByRole("alert")).toContainText("Simulation exceeds the work limit");
+  await expect(page.getByTestId("portfolio-status")).toHaveText("Feasible");
+  expect(portfolioRequests).toBe(0);
+  await page.getByLabel("Episodes per evaluation").fill("5");
+  await page.getByLabel("Shared horizon (periods)").fill("30");
+  // 500 targets and capacity 10,000 exceed the allocation search budget.
+  await page.getByLabel("Weighted target budget").fill("10000");
+  for (const i of [1, 2]) {
+    await page.getByRole("group", {name:"SKU " + i, exact:true}).getByLabel("Candidate targets")
+      .fill(Array.from({length:250}, (_, n) => n).join(","));
+  }
+  await page.getByRole("button", {name:"Optimize portfolio"}).click();
+  await expect(page.getByRole("alert")).toContainText("Allocation search exceeds the work limit");
+  expect(portfolioRequests).toBe(0);
+  await page.getByLabel("Weighted target budget").fill("90");
+  for (const i of [1, 2]) {
+    await page.getByRole("group", {name:"SKU " + i, exact:true}).getByLabel("Candidate targets").fill("10, 20, 30");
+  }
   await page.getByRole("button", {name:"Optimize portfolio"}).click();
   await expect(page.getByRole("alert")).toContainText("Another simulation is running.");
+  expect(portfolioRequests).toBe(1);
   await page.unroute("**/api/v1/portfolio-optimize");
   await page.getByLabel("Weighted target budget").fill("0");
   await page.getByRole("button", {name:"Optimize portfolio"}).click();
