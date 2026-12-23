@@ -47,6 +47,9 @@ def main():
                                     "--capacity", "60", "--episodes", "3", cwd=root))
         assert csv_report["status"] == "feasible"
         assert len(csv_report["allocation"]["items"]) == 2
+        transfers = json.loads(cli("sc-transfers", "--demo", cwd=root))
+        assert transfers["total_units_transferred"] == 50
+        assert transfers["optimized_cost_cents"] == 1950
         network = json.loads(cli("sc-network", "--demo", cwd=root))
         assert network["status"] == "feasible"
         assert network["allocation"]["planning_capacity_used"] == 70
