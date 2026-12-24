@@ -290,6 +290,69 @@ test("two-echelon planning shows verified service and exports exact reports", as
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test("supplier disruption compares actual matched API results and exports report", async ({page,request}) => {
+  const before=await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
+  await page.goto("/");
+  await expect(page.getByText("Local API online")).toBeVisible();
+  await page.getByRole("button",{name:"Supplier disruption planning",exact:true}).click();
+  const submit=page.getByRole("button",{name:"Compare scenarios",exact:true});
+  await page.getByLabel("Event start period").fill("29");
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("fit within");
+  await page.getByRole("button",{name:"Load example"}).click();
+  const pending=page.waitForResponse(r=>r.url().endsWith("/api/v1/echelon-disruption")&&r.request().method()==="POST");
+  await submit.click();
+  const response=await pending;
+  expect(response.ok()).toBeTruthy();
+  const {report}=await response.json();
+  await expect(page.getByTestId("normal-fill")).toHaveText("99.09%");
+  await expect(page.getByTestId("disrupted-fill")).toHaveText("87.63%");
+  await expect(page.getByTestId("lost-delta")).toHaveText("+23.75");
+  await expect(page.getByTestId("cost-delta")).toHaveText("+1,079.85¢");
+  await expect(page.locator(".outage-period")).toHaveCount(6);
+  await expect(page.locator(".disruption-missing")).toHaveCount(0);
+  await page.getByText("Period metrics (rounded)").click();
+  await expect(page.locator(".disruption-workspace table").first().getByRole("row")).toHaveCount(31);
+  const downloadPending=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export disruption JSON"}).click();
+  const download=await downloadPending;
+  expect(download.suggestedFilename()).toBe("supplier-disruption.json");
+  const {readFile}=await import("node:fs/promises");
+  expect(JSON.parse(await readFile((await download.path())!,"utf-8"))).toEqual(report);
+  await page.getByLabel("Event purchase cap").fill("31");
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("Event purchase cap cannot exceed the depot max_order.");
+  await expect(page.getByRole("alert")).toContainText("Previous report is still displayed.");
+  await expect(page.getByTestId("disruption-context")).toContainText("purchase cap 0");
+  await expect(page.getByTestId("disrupted-fill")).toHaveText("87.63%");
+  await page.getByLabel("Event purchase cap").fill("30");
+  await submit.click();
+  await expect(page.getByTestId("lost-delta")).toHaveText("0");
+  await expect(page.getByTestId("disrupted-fill")).toHaveText("99.09%");
+  const input=page.getByLabel("Depot and retailers (JSON)");
+  const network=JSON.parse(await input.inputValue());
+  for(const retailer of network.retailers)retailer.max_demand=0;
+  await input.fill(JSON.stringify(network));
+  await submit.click();
+  await expect(page.getByTestId("normal-fill")).toHaveText("—");
+  await expect(page.getByTestId("disrupted-fill")).toHaveText("—");
+  await expect(page.locator(".disruption-missing")).toHaveCount(60);
+  await expect(page.locator(".disruption-missing").first()).toBeVisible();
+  await expect(page.getByText("N/A (no demand)")).toBeVisible();
+  // No inventory or replenishment, positive demand: true zero fill is not N/A.
+  network.depot.initial_stock=0;network.depot.max_order=0;
+  for(const retailer of network.retailers){retailer.initial_stock=0;retailer.max_demand=8;}
+  await input.fill(JSON.stringify(network));
+  await page.getByLabel("Event purchase cap").fill("0");
+  await submit.click();
+  await expect(page.getByTestId("normal-fill")).toHaveText("0.00%");
+  await expect(page.getByTestId("disrupted-fill")).toHaveText("0.00%");
+  await expect(page.locator(".disruption-missing")).toHaveCount(0);
+  expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test("stock transfers displays real recommendation, filters lanes, exports and handles no shipments", async ({page, request}) => {
   const before = await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
   await page.goto("/");
