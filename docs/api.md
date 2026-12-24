@@ -27,6 +27,7 @@ can import training reports into this database so they appear in the API.
 | POST | /api/v1/optimize | Compare inventory targets, return a non-persisted optimization report |
 | POST | /api/v1/portfolio-optimize | Allocate SKU targets under a shared planning budget |
 | POST | /api/v1/network-optimize | Allocate location-SKU targets under local and network budgets |
+| POST | /api/v1/stock-transfers | Recommend direct single-SKU stock transfers |
 | POST | /api/v1/echelon-optimize | Search central depot targets against retailer service floors |
 | POST | /api/v1/echelon-disruption | Compare matched normal and disrupted supplier-capacity scenarios |
 | POST | /api/v1/recovery-optimize | Tune a temporary recovery buffer and independently evaluate the selected policy |
@@ -185,3 +186,19 @@ An infeasible tuning allocation returns HTTP 200 with null allocation;
 invalid configuration returns 422, concurrent simulation returns 429, and
 internal failure returns 503 without exposing implementation error text.
 Reports are not persisted.
+
+## Stock transfer recommendations
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/stock-transfers \
+  -H 'Content-Type: application/json' \
+  -d '{"sites":[{"warehouse_id":"A","stock":10,"target":5,"shortage_cost_cents":1},{"warehouse_id":"B","stock":0,"target":5,"shortage_cost_cents":100}],"lanes":[{"origin":"A","destination":"B","capacity":5,"unit_cost_cents":10}]}'
+```
+
+Returns `{"report": ...}` with the [stock transfer CLI schema](stock-transfers.md).
+Strict nested schemas enforce site/route field types and numerical limits;
+core validation rejects duplicate or unknown endpoints and excessive work.
+An admissible configuration can yield an empty transfer list (HTTP 200).
+Invalid configuration returns 422, concurrent simulations 429, internal
+failure 503. The endpoint is read-only with respect to stored experiments
+and does not execute shipments or modify inventory.

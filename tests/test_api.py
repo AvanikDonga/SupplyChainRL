@@ -18,6 +18,7 @@ from src.inventory import Config
 from src.policy_optimization import optimize_targets
 from src.portfolio_optimization import from_json
 from src.network_optimization import from_json as network_from_json
+from src.stock_transfers import from_json as transfers_from_json
 from src.echelon_planning import from_json as echelon_from_json
 from src.echelon_disruption import from_json as disruption_from_json
 from src.recovery_optimization import from_json as recovery_from_json
@@ -33,6 +34,12 @@ NETWORK = {
     "warehouses": [{"warehouse_id": "North", "capacity": 30, "skus": [PORTFOLIO["skus"][0]]},
                    {"warehouse_id": "South", "capacity": 30, "skus": [PORTFOLIO["skus"][0]]}],
     "capacity": 50, "episodes": 3,
+}
+
+TRANSFERS = {
+    "sites": [{"warehouse_id": "A", "stock": 10, "target": 5, "shortage_cost_cents": 1},
+              {"warehouse_id": "B", "stock": 0, "target": 5, "shortage_cost_cents": 100}],
+    "lanes": [{"origin": "A", "destination": "B", "capacity": 5, "unit_cost_cents": 10}],
 }
 
 ECHELON = {
@@ -373,6 +380,66 @@ class ApiTests(unittest.TestCase):
                 self.assertTrue(entered.wait(5))
                 self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
                 self.assertEqual(client.post("/api/v1/portfolio-optimize", json=PORTFOLIO).status_code, 429)
+                self.assertEqual(client.post("/api/v1/network-optimize", json=NETWORK).status_code, 429)
+                self.assertEqual(client.post("/api/v1/echelon-optimize", json=ECHELON).status_code, 429)
+            finally:
+                release.set()
+                thread.join(6)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(responses[0].status_code, 200)
+
+    def test_transfer_matches_core_and_does_not_persist(self):
+        with TestClient(create_app(self.path)) as client:
+            response = client.post("/api/v1/stock-transfers", json=TRANSFERS)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json(), {"report": transfers_from_json(TRANSFERS)})
+            self.assertEqual(response.json()["report"]["total_units_transferred"], 5)
+            empty = client.post("/api/v1/stock-transfers", json={**TRANSFERS, "lanes": []})
+            self.assertEqual(empty.status_code, 200)
+            self.assertEqual(empty.json()["report"]["transfers"], [])
+            self.assertEqual(client.get("/api/v1/runs").json(), [])
+
+    def test_transfer_validation_and_safe_errors(self):
+        site = TRANSFERS["sites"][0]
+        lane = TRANSFERS["lanes"][0]
+        invalid = [
+            {"sites": [site]}, {"sites": [site, site]},
+            {"sites": [{**site, "stock": True}, TRANSFERS["sites"][1]]},
+            {"sites": [{**site, "warehouse_id": "../private"}, TRANSFERS["sites"][1]]},
+            {"lanes": [{**lane, "destination": "X"}]},
+            {"lanes": [{**lane, "destination": "A"}]},
+            {"lanes": [lane, lane]}, {"lanes": [{**lane, "capacity": 10001}]},
+            {"lanes": [{**lane, "unit_cost_cents": -1}]}, {"path": "/tmp/private"},
+        ]
+        with TestClient(create_app(self.path), raise_server_exceptions=False) as client:
+            for update in invalid:
+                with self.subTest(update=update):
+                    result = client.post("/api/v1/stock-transfers", json={**TRANSFERS, **update})
+                    self.assertEqual(result.status_code, 422, result.text)
+                    self.assertNotIn("private", result.text)
+            with patch("src.api.transfers_from_json", side_effect=OSError("private path")):
+                result = client.post("/api/v1/stock-transfers", json=TRANSFERS)
+                self.assertEqual(result.status_code, 503)
+                self.assertNotIn("private path", result.text)
+            self.assertEqual(client.post("/api/v1/stock-transfers", json=TRANSFERS).status_code, 200)
+
+    def test_transfer_shares_simulation_lock(self):
+        entered, release = Event(), Event()
+        responses = []
+
+        def delayed(data):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test synchronization failed")
+            return transfers_from_json(data)
+
+        with TestClient(create_app(self.path)) as client, patch("src.api.transfers_from_json", delayed):
+            thread = Thread(target=lambda: responses.append(client.post("/api/v1/stock-transfers", json=TRANSFERS)))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
+                self.assertEqual(client.post("/api/v1/stock-transfers", json=TRANSFERS).status_code, 429)
                 self.assertEqual(client.post("/api/v1/network-optimize", json=NETWORK).status_code, 429)
                 self.assertEqual(client.post("/api/v1/echelon-optimize", json=ECHELON).status_code, 429)
             finally:

@@ -63,6 +63,20 @@ export type NetworkReport = Omit<PortfolioReport, "skus" | "allocation"> & {
   }) | null;
 };
 
+export type TransferRequest = {
+  sites: {warehouse_id: string; stock: number; target: number; shortage_cost_cents: number}[];
+  lanes: {origin: string; destination: string; capacity: number; unit_cost_cents: number}[];
+};
+export type TransferReport = {
+  schema_version: number; scope: string;
+  sites: {warehouse_id: string; target: number; stock_before: number; stock_after: number;
+    unmet_target_before: number; unmet_target_after: number}[];
+  transfers: {origin: string; destination: string; units: number; cost_cents: number}[];
+  total_units_transferred: number; baseline_shortage_cost_cents: number;
+  remaining_shortage_cost_cents: number; shipping_cost_cents: number;
+  optimized_cost_cents: number; modeled_savings_cents: number;
+};
+
 export type EchelonRequest = {
   depot: {initial_stock: number; lead_time: number; max_order: number; holding_cents: number;
     purchase_cents: number; shipment_cents: number};
@@ -167,7 +181,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       const body: { detail?: unknown } = await response.json();
       if (typeof body.detail === "string") message = body.detail;
       else if (response.status === 422) {
-        message = Array.isArray(body.detail) && body.detail.some((error: unknown) =>
+        message = path === "/stock-transfers"
+          ? "Check the stock transfer configuration: sites, lanes and their fields."
+          : Array.isArray(body.detail) && body.detail.some((error: unknown) =>
           typeof error === "object" && error !== null && "type" in error &&
           error.type === "recovery_policy_grid_limit")
           ? "At most 99 uplift-duration combinations (100 policies including the baseline)."
@@ -192,6 +208,10 @@ export const api = {
     body: JSON.stringify(parameters),
   }),
   optimizeNetwork: (parameters: NetworkRequest) => request<{ report: NetworkReport }>("/network-optimize", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(parameters),
+  }),
+  optimizeTransfers: (parameters: unknown) => request<{ report: TransferReport }>("/stock-transfers", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parameters),
   }),

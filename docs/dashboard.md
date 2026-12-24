@@ -148,3 +148,18 @@ registry. The API validates nested schemas and total work.
 See [multi-warehouse planning](multi-warehouse-optimization.md) for the
 input schema, seed independence and limitations. The weighted budget is a
 target-position budget rather than a hard physical storage limit.
+
+## Stock transfer recommendations
+
+Open **Stock transfers** to plan direct single-SKU shipments between surplus
+and shortage warehouses. The prefilled JSON example matches the stock transfer
+CLI demo. Edit site stock, targets, shortage penalties, permitted lane
+capacities and shipping costs. Submit to calculate recommendations; filter
+the route display by warehouse and compare before/after stock against targets.
+The cost panel shows no-transfer penalty, shipment costs, remaining shortage
+penalty and total optimized cost. Export the complete JSON report.
+
+The example recommends 50 units of transfers at 1,300 cents shipping cost
+and 650 cents remaining shortage penalty. These are synthetic modeled values.
+The endpoint does not execute shipments, modify records or persist experiments.
+See [stock transfer optimization](stock-transfers.md) for model limits.
