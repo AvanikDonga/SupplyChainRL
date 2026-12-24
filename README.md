@@ -137,6 +137,34 @@ See the [multi-warehouse guide](docs/multi-warehouse-optimization.md) for the JS
 interface, reproducible example and limitations. Transfers and network-correlated
 supply or demand are not modeled by this allocator.
 
+## Two-echelon replenishment planning
+
+Model one upstream supplier, a shared central depot and multiple retailers
+with fixed transit times, competing replenishment requests and service floors.
+
+```bash
+python -m src.echelon_planning --demo
+# Installed wheel: sc-echelon --demo
+```
+
+See the [two-echelon guide](docs/echelon-planning.md) for assumptions, input
+schema and tuning/held-out evaluation. The local dashboard also exposes this
+search in its **Two-echelon planning** workspace.
+
+### Supplier disruption stress test
+
+Evaluate a fixed central target against a temporary supplier order-capacity
+reduction with matched synthetic demand, per-period service and recovery-phase
+metrics, and paired changes in cost and lost sales.
+
+```bash
+python -m src.echelon_disruption --demo
+# Installed wheel: sc-echelon-disruption --demo
+```
+
+See [supplier disruption scenarios](docs/echelon-disruption.md) for the
+input schema, reproducible comparison and limitations.
+
 ## Architecture
 
 ```mermaid
@@ -155,6 +183,19 @@ flowchart LR
 The Rust backend supports measured native replay and single-SKU target
 search; multi-SKU allocation is Python-only. The diagram shows the local
 application's data flow, not a distributed production service.
+
+## Inter-warehouse stock transfers
+
+Redistribute surplus stock directly to deficit locations while minimizing
+shipping costs and remaining target-shortage penalties.
+
+```bash
+python -m src.stock_transfers --demo
+# Installed wheel: sc-transfers --demo
+```
+
+See the [stock transfer guide](docs/stock-transfers.md) for the JSON schema,
+optimization method and one-period, single-SKU model limits.
 
 ## Correlated supplier disruption stress test
 

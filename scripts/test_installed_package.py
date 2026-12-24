@@ -47,10 +47,18 @@ def main():
                                     "--capacity", "60", "--episodes", "3", cwd=root))
         assert csv_report["status"] == "feasible"
         assert len(csv_report["allocation"]["items"]) == 2
+        transfers = json.loads(cli("sc-transfers", "--demo", cwd=root))
+        assert transfers["total_units_transferred"] == 50
+        assert transfers["optimized_cost_cents"] == 1950
         network = json.loads(cli("sc-network", "--demo", cwd=root))
         assert network["status"] == "feasible"
         assert network["allocation"]["planning_capacity_used"] == 70
         report = json.loads(cli("sc-risk", "--episodes", "3", "--bootstrap-samples", "5", cwd=root))
+        echelon = json.loads(cli("sc-echelon", "--demo", cwd=root))
+        assert echelon["selected_tuning"]["depot_target"] == 15
+        assert echelon["held_out"]["all_service_targets_met"]
+        disruption = json.loads(cli("sc-echelon-disruption", "--demo", cwd=root))
+        assert disruption["paired"]["mean_lost_units_delta"] == 23.75
         (root / "risk.json").write_text(json.dumps(report), encoding="utf-8")
         cli("sc-registry", "--db", "experiments.sqlite3", "import", "risk.json", cwd=root)
         from rl_supply_chain.experiment_registry import list_runs

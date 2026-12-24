@@ -17,6 +17,7 @@ dashboard/package-lock.json
 dashboard/package.json
 dashboard/playwright.config.ts
 dashboard/src/api.ts
+dashboard/src/echelon.tsx
 dashboard/src/main.tsx
 dashboard/src/network.tsx
 dashboard/src/optimization.tsx
@@ -57,6 +58,8 @@ docs/dashboard.md
 docs/data-contract.md
 docs/deployment.md
 docs/dotnet-report.md
+docs/echelon-disruption.md
+docs/echelon-planning.md
 docs/experiment-registry.md
 docs/installation.md
 docs/inventory-simulator.md
@@ -72,6 +75,7 @@ docs/release-review.md
 docs/research-audit.md
 docs/research-study.md
 docs/risk-analysis.md
+docs/stock-transfers.md
 docs/training.md
 dotnet/RiskReport/Program.cs
 dotnet/RiskReport/RiskReport.csproj
@@ -97,6 +101,8 @@ src/benchmark_optimization.py
 src/benchmark_replay.py
 src/checkpoint_selection.py
 src/correlated_risk.py
+src/echelon_disruption.py
+src/echelon_planning.py
 src/experiment_registry.py
 src/fillrate_baseline.py
 src/gym_inventory.py
@@ -115,6 +121,7 @@ src/research_study.py
 src/risk_analysis.py
 src/rust_bridge.py
 src/schema.sql
+src/stock_transfers.py
 src/train_rl.py
 src/training_diagnostics.py
 src/training_variants.py
@@ -123,6 +130,8 @@ tests/test_benchmark_kernel.py
 tests/test_benchmark_optimization.py
 tests/test_checkpoint_selection.py
 tests/test_correlated_risk.py
+tests/test_echelon_disruption.py
+tests/test_echelon_planning.py
 tests/test_experiment_registry.py
 tests/test_fillrate_baseline.py
 tests/test_inventory.py
@@ -140,6 +149,7 @@ tests/test_release_snapshot.py
 tests/test_research_study.py
 tests/test_risk_analysis.py
 tests/test_rust_bridge_contract.py
+tests/test_stock_transfers.py
 tests/test_training_diagnostics.py
 tests/test_training_smoke.py
 tests/test_training_variants.py

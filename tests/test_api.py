@@ -18,6 +18,7 @@ from src.inventory import Config
 from src.policy_optimization import optimize_targets
 from src.portfolio_optimization import from_json
 from src.network_optimization import from_json as network_from_json
+from src.echelon_planning import from_json as echelon_from_json
 
 PORTFOLIO = {
     "skus": [{"sku_id": "A", "targets": [10, 20, 30], "service_target": 0.1},
@@ -30,6 +31,18 @@ NETWORK = {
     "warehouses": [{"warehouse_id": "North", "capacity": 30, "skus": [PORTFOLIO["skus"][0]]},
                    {"warehouse_id": "South", "capacity": 30, "skus": [PORTFOLIO["skus"][0]]}],
     "capacity": 50, "episodes": 3,
+}
+
+ECHELON = {
+    "depot": {"initial_stock": 20, "lead_time": 2, "max_order": 30,
+              "holding_cents": 1, "purchase_cents": 8, "shipment_cents": 2},
+    "retailers": [{"retailer_id": "North", "initial_stock": 10, "target": 20,
+                   "max_demand": 8, "lead_time": 2, "holding_cents": 3,
+                   "shortage_cents": 80, "service_target": 0.1},
+                  {"retailer_id": "South", "initial_stock": 8, "target": 16,
+                   "max_demand": 6, "lead_time": 1, "holding_cents": 3,
+                   "shortage_cents": 90, "service_target": 0.1}],
+    "targets": [0, 10, 20], "episodes": 3,
 }
 
 SETTINGS = {"episodes": 5, "bootstrap_samples": 10, "seed": 123}
@@ -338,6 +351,75 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
                 self.assertEqual(client.post("/api/v1/portfolio-optimize", json=PORTFOLIO).status_code, 429)
                 self.assertEqual(client.post("/api/v1/network-optimize", json=NETWORK).status_code, 429)
+                self.assertEqual(client.post("/api/v1/echelon-optimize", json=ECHELON).status_code, 429)
+            finally:
+                release.set()
+                thread.join(6)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(responses[0].status_code, 200)
+
+    def test_echelon_matches_core_and_does_not_persist(self):
+        with TestClient(create_app(self.path)) as client:
+            response = client.post("/api/v1/echelon-optimize", json=ECHELON)
+            self.assertEqual(response.status_code, 200, response.text)
+            expected = echelon_from_json(ECHELON)
+            self.assertEqual(expected["status"], "feasible")
+            self.assertEqual(response.json(), {"report": expected})
+            retailers = [{**r, "max_demand": 0, "service_target": 0}
+                         for r in ECHELON["retailers"]]
+            response = client.post("/api/v1/echelon-optimize",
+                                   json={**ECHELON, "retailers": retailers})
+            self.assertEqual(response.status_code, 200, response.text)
+            report = response.json()["report"]
+            self.assertEqual(report["status"], "infeasible")
+            self.assertIsNone(report["selected_tuning"])
+            self.assertIsNone(report["held_out"])
+            self.assertEqual(client.get("/api/v1/runs").json(), [])
+
+    def test_echelon_validation_and_error_redaction(self):
+        retailer = ECHELON["retailers"][0]
+        invalid = [
+            {"retailers": []}, {"retailers": [retailer, retailer]},
+            {"retailers": [{**retailer, "retailer_id": "../private"}]},
+            {"retailers": [{**retailer, "service_target": True}]},
+            {"depot": {**ECHELON["depot"], "lead_time": 0}},
+            {"depot": {**ECHELON["depot"], "path": "private"}},
+            {"targets": [True]}, {"targets": [1, 1]}, {"targets": []},
+            {"horizon": 366}, {"episodes": 501}, {"episodes": True},
+            {"tuning_seed": 1, "test_seed": 2}, {"test_seed": -1},
+            {"targets": list(range(100)), "episodes": 500, "horizon": 365},
+            {"kernel": "/tmp/private"},
+        ]
+        with TestClient(create_app(self.path), raise_server_exceptions=False) as client:
+            for update in invalid:
+                with self.subTest(update=update):
+                    response = client.post("/api/v1/echelon-optimize", json={**ECHELON, **update})
+                    self.assertEqual(response.status_code, 422, response.text)
+                    self.assertNotIn("private", response.text)
+            with patch("src.api.echelon_from_json", side_effect=OSError("private path")):
+                response = client.post("/api/v1/echelon-optimize", json=ECHELON)
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private path", response.text)
+            self.assertEqual(client.post("/api/v1/echelon-optimize", json=ECHELON).status_code, 200)
+
+    def test_echelon_shares_simulation_lock(self):
+        entered, release = Event(), Event()
+        responses = []
+
+        def delayed(data):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test synchronization failed")
+            return echelon_from_json(data)
+
+        with TestClient(create_app(self.path)) as client, patch("src.api.echelon_from_json", delayed):
+            thread = Thread(target=lambda: responses.append(
+                client.post("/api/v1/echelon-optimize", json=ECHELON)))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
+                self.assertEqual(client.post("/api/v1/echelon-optimize", json=ECHELON).status_code, 429)
             finally:
                 release.set()
                 thread.join(6)
