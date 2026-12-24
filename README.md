@@ -160,7 +160,8 @@ python -m src.echelon_disruption --demo
 ```
 
 See [supplier disruption scenarios](docs/echelon-disruption.md) for the
-input schema, reproducible comparison and limitations.
+input schema, reproducible comparison and limitations. The dashboard also
+provides a **Supplier disruption planning** workspace for interactive comparisons.
 
 ## Architecture
 
