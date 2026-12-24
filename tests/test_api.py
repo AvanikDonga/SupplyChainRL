@@ -18,6 +18,7 @@ from src.inventory import Config
 from src.policy_optimization import optimize_targets
 from src.portfolio_optimization import from_json
 from src.echelon_planning import from_json as echelon_from_json
+from src.echelon_disruption import from_json as disruption_from_json
 
 PORTFOLIO = {
     "skus": [{"sku_id": "A", "targets": [10, 20, 30], "service_target": 0.1},
@@ -36,6 +37,11 @@ ECHELON = {
                    "max_demand": 6, "lead_time": 1, "holding_cents": 3,
                    "shortage_cents": 90, "service_target": 0.1}],
     "targets": [0, 10, 20], "episodes": 3,
+}
+
+DISRUPTION = {
+    "depot": ECHELON["depot"], "retailers": ECHELON["retailers"], "target": 15,
+    "outage_start": 8, "outage_duration": 6, "outage_cap": 0, "episodes": 3,
 }
 
 SETTINGS = {"episodes": 5, "bootstrap_samples": 10, "seed": 123}
@@ -344,6 +350,64 @@ class ApiTests(unittest.TestCase):
         with TestClient(create_app(self.path)) as client, patch("src.api.echelon_from_json", delayed):
             thread = Thread(target=lambda: responses.append(
                 client.post("/api/v1/echelon-optimize", json=ECHELON)))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
+                self.assertEqual(client.post("/api/v1/echelon-optimize", json=ECHELON).status_code, 429)
+            finally:
+                release.set()
+                thread.join(6)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(responses[0].status_code, 200)
+
+    def test_disruption_matches_core_and_does_not_persist(self):
+        with TestClient(create_app(self.path)) as client:
+            response = client.post("/api/v1/echelon-disruption", json=DISRUPTION)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json(), {"report": disruption_from_json(DISRUPTION)})
+            noop = client.post("/api/v1/echelon-disruption",
+                               json={**DISRUPTION, "outage_cap": 30}).json()["report"]
+            self.assertEqual(noop["normal"], noop["disrupted"])
+            self.assertEqual(client.get("/api/v1/runs").json(), [])
+
+    def test_disruption_validation_and_error_redaction(self):
+        invalid = [
+            {"outage_start": 0}, {"outage_start": 29}, {"outage_duration": True},
+            {"outage_cap": 31}, {"outage_cap": -1}, {"episodes": 501},
+            {"seed": True}, {"target": "15"}, {"horizon": 366},
+            {"retailers": [ECHELON["retailers"][0]] * 2},
+            {"depot": {**ECHELON["depot"], "path": "private"}},
+            {"retailers": [{**ECHELON["retailers"][0], "lead_time": 30,
+                            "retailer_id": str(i)} for i in range(10)],
+             "horizon": 365, "episodes": 500},
+            {"kernel": "/private"},
+        ]
+        with TestClient(create_app(self.path), raise_server_exceptions=False) as client:
+            for update in invalid:
+                with self.subTest(update=update):
+                    res = client.post("/api/v1/echelon-disruption", json={**DISRUPTION, **update})
+                    self.assertEqual(res.status_code, 422, res.text)
+                    self.assertNotIn("private", res.text)
+            with patch("src.api.disruption_from_json", side_effect=OSError("private path")):
+                res = client.post("/api/v1/echelon-disruption", json=DISRUPTION)
+                self.assertEqual(res.status_code, 503)
+                self.assertNotIn("private path", res.text)
+            self.assertEqual(client.post("/api/v1/echelon-disruption", json=DISRUPTION).status_code, 200)
+
+    def test_disruption_shares_simulation_lock(self):
+        entered, release = Event(), Event()
+        responses = []
+
+        def delayed(data):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test synchronization failed")
+            return disruption_from_json(data)
+
+        with TestClient(create_app(self.path)) as client, patch("src.api.disruption_from_json", delayed):
+            thread = Thread(target=lambda: responses.append(
+                client.post("/api/v1/echelon-disruption", json=DISRUPTION)))
             thread.start()
             try:
                 self.assertTrue(entered.wait(5))

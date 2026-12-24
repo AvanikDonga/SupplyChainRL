@@ -71,6 +71,24 @@ export type EchelonReport = {
   candidates: EchelonCandidate[]; selected_tuning: EchelonCandidate | null; held_out: EchelonCandidate | null;
 };
 
+export type DisruptionRequest = Pick<EchelonRequest, "depot" | "retailers" | "horizon" | "episodes"> & {
+  target: number; outage_start: number; outage_duration: number; outage_cap: number; seed: number;
+};
+export type DisruptionService = {demand: number; served: number; fill_rate: number | null};
+export type DisruptionScenario = {
+  mean_cost_cents: number; mean_lost_units: number; fill_rate: number | null;
+  retailers: (DisruptionService & {retailer_id:string; service_target:number; meets_service_target:boolean})[];
+  periods: (DisruptionService & {period:number; mean_purchased:number; mean_received:number; mean_dispatched:number})[];
+  phases: Record<"before" | "event" | "after", DisruptionService | null>;
+};
+export type DisruptionReport = Pick<DisruptionRequest, "depot" | "retailers" | "horizon" | "episodes" | "seed"> & {
+  schema_version:number; scope:string; depot_target:number;
+  outage:{start:number; duration:number; end:number; purchase_cap:number};
+  normal:DisruptionScenario; disrupted:DisruptionScenario;
+  paired:{mean_cost_delta_cents:number; mean_lost_units_delta:number;
+    fraction_more_expensive:number; fraction_more_lost_units:number};
+};
+
 export type RiskRequest = {
   episodes: number;
   seed: number;
@@ -139,6 +157,9 @@ export const api = {
   }),
   optimizeEchelon: (parameters: unknown) => request<{report: EchelonReport}>("/echelon-optimize", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parameters),
+  }),
+  compareDisruption: (parameters: unknown) => request<{report: DisruptionReport}>("/echelon-disruption", {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(parameters),
   }),
   create: (parameters: RiskRequest) => request<Run>("/risk-runs", {
     method: "POST", headers: { "Content-Type": "application/json" },

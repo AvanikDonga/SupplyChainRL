@@ -82,6 +82,18 @@ An infeasible search omits held-out results. Export downloads the exact report,
 and results are not persisted or retained on leaving the workspace.
 See [two-echelon planning](echelon-planning.md) for model assumptions.
 
+## Supplier disruption workspace
+
+Select **Supplier disruption planning**, edit the depot and retailer JSON, and set the
+fixed depot target, event start/duration/cap, horizon, episodes and seed.
+The workspace compares normal and disrupted supplier capacity using the
+same demand sequences. View aggregate service and paired cost/lost-unit
+differences, the shaded event-period chart, exact period metrics, phase
+service and retailer service floors. Export downloads the unmodified
+report. Invalid input preserves the last successful report, whose header
+shows the actual evaluated settings. Reports are not persisted.
+See [supplier disruption](echelon-disruption.md) for the model limitations.
+
 ## Build and verification
 
 ```bash

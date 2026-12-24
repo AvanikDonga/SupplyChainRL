@@ -57,6 +57,8 @@ def main():
         echelon = json.loads(cli("sc-echelon", "--demo", cwd=root))
         assert echelon["selected_tuning"]["depot_target"] == 15
         assert echelon["held_out"]["all_service_targets_met"]
+        disruption = json.loads(cli("sc-echelon-disruption", "--demo", cwd=root))
+        assert disruption["paired"]["mean_lost_units_delta"] == 23.75
         (root / "risk.json").write_text(json.dumps(report), encoding="utf-8")
         cli("sc-registry", "--db", "experiments.sqlite3", "import", "risk.json", cwd=root)
         from rl_supply_chain.experiment_registry import list_runs

@@ -17,6 +17,7 @@ dashboard/package-lock.json
 dashboard/package.json
 dashboard/playwright.config.ts
 dashboard/src/api.ts
+dashboard/src/disruption.tsx
 dashboard/src/echelon.tsx
 dashboard/src/main.tsx
 dashboard/src/optimization.tsx
@@ -57,6 +58,7 @@ docs/dashboard.md
 docs/data-contract.md
 docs/deployment.md
 docs/dotnet-report.md
+docs/echelon-disruption.md
 docs/echelon-planning.md
 docs/experiment-registry.md
 docs/installation.md
@@ -99,6 +101,7 @@ src/benchmark_optimization.py
 src/benchmark_replay.py
 src/checkpoint_selection.py
 src/correlated_risk.py
+src/echelon_disruption.py
 src/echelon_planning.py
 src/experiment_registry.py
 src/fillrate_baseline.py
@@ -127,6 +130,7 @@ tests/test_benchmark_kernel.py
 tests/test_benchmark_optimization.py
 tests/test_checkpoint_selection.py
 tests/test_correlated_risk.py
+tests/test_echelon_disruption.py
 tests/test_echelon_planning.py
 tests/test_experiment_registry.py
 tests/test_fillrate_baseline.py
