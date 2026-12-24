@@ -22,6 +22,7 @@ from .inventory import Config, LIMIT
 from .policy_optimization import optimize_targets
 from .portfolio_optimization import MAX_CAPACITY, MAX_CANDIDATES, MAX_SKUS, from_json
 from .risk_analysis import run_stress_test
+from .echelon_planning import from_json as echelon_from_json
 
 LOG = logging.getLogger(__name__)
 RunId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")]
@@ -87,6 +88,39 @@ class PortfolioRequest(BaseModel):
     episodes: int = Field(default=100, ge=2, le=500)
     tuning_seed: int = Field(default=500_000, ge=0, le=2**32 - 1)
     test_seed: int = Field(default=600_000, ge=0, le=2**32 - 1)
+
+
+class DepotRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    initial_stock: int = Field(ge=0, le=10000)
+    lead_time: int = Field(ge=1, le=30)
+    max_order: int = Field(ge=0, le=10000)
+    holding_cents: int = Field(ge=0, le=LIMIT)
+    purchase_cents: int = Field(ge=0, le=LIMIT)
+    shipment_cents: int = Field(ge=0, le=LIMIT)
+
+
+class RetailerRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    retailer_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    initial_stock: int = Field(ge=0, le=10000)
+    target: int = Field(ge=0, le=10000)
+    max_demand: int = Field(ge=0, le=10000)
+    lead_time: int = Field(ge=1, le=30)
+    holding_cents: int = Field(ge=0, le=LIMIT)
+    shortage_cents: int = Field(ge=0, le=LIMIT)
+    service_target: float = Field(default=0.8, ge=0, le=1, allow_inf_nan=False)
+
+
+class EchelonRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    depot: DepotRequest
+    retailers: list[RetailerRequest] = Field(min_length=1, max_length=10)
+    targets: list[Annotated[int, Field(ge=0, le=10000)]] = Field(min_length=1, max_length=100)
+    horizon: int = Field(default=30, ge=1, le=365)
+    episodes: int = Field(default=40, ge=2, le=500)
+    tuning_seed: int = Field(default=1400000, ge=0, le=2**32 - 1)
+    test_seed: int = Field(default=1500000, ge=0, le=2**32 - 1)
 
 
 def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
@@ -200,6 +234,25 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
                 ) from exc
             except (RuntimeError, OSError) as exc:
                 LOG.error("Portfolio optimization failed", exc_info=exc)
+                raise HTTPException(status_code=503, detail="Optimization failed.") from exc
+            return {"report": report}
+        finally:
+            simulation_lock.release()
+
+    @app.post("/api/v1/echelon-optimize")
+    def echelon_optimize(request: EchelonRequest):
+        """Evaluate central replenishment targets with fixed downstream targets."""
+        if not simulation_lock.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another simulation is running.")
+        try:
+            try:
+                report = echelon_from_json(request.model_dump())
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422, detail="Invalid echelon configuration or search limits."
+                ) from exc
+            except (RuntimeError, OSError) as exc:
+                LOG.error("Echelon optimization failed", exc_info=exc)
                 raise HTTPException(status_code=503, detail="Optimization failed.") from exc
             return {"report": report}
         finally:
