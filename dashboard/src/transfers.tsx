@@ -1,4 +1,4 @@
-import {useRef, useState} from "react";
+import {useMemo, useRef, useState} from "react";
 import type {FormEvent} from "react";
 import {api} from "./api";
 import type {TransferReport, TransferRequest} from "./api";
@@ -21,12 +21,27 @@ const template = JSON.stringify(example, null, 2);
 const integer = (n: number) => n.toLocaleString("en-US");
 const cents = (n: number) => integer(n) + "¢";
 
+// JSON object order and formatting do not affect the submitted settings.
+// Preserve array order, and treat invalid or unrepresentable input as changed.
+function configurationFingerprint(input: string): string | null {
+  try {
+    return JSON.stringify(JSON.parse(input), (_key, value: unknown) => {
+      if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+        const record = value as Record<string, unknown>;
+        return Object.fromEntries(Object.keys(record).sort().map(key => [key, record[key]]));
+      }
+      return value;
+    });
+  } catch { return null; }
+}
+
 export function TransferWorkspace({online, connecting, reconnect, onBusy}: {
   online: boolean; connecting: boolean; reconnect: () => void; onBusy: (busy: boolean) => void;
 }) {
   const [input, setInput] = useState(template);
   const [report, setReport] = useState<TransferReport | null>(null);
   const [submitted, setSubmitted] = useState<string | null>(null);
+  const currentSettings = useMemo(() => configurationFingerprint(input), [input]);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,7 +59,7 @@ export function TransferWorkspace({online, connecting, reconnect, onBusy}: {
     locked.current = true; setBusy(true); onBusy(true);
     try {
       const result = await api.optimizeTransfers(payload);
-      setReport(result.report); setSubmitted(input); setFilter("");
+      setReport(result.report); setSubmitted(currentSettings); setFilter("");
     } catch (e) { setError(e instanceof Error ? e.message : "Transfer optimization failed."); }
     finally { locked.current = false; setBusy(false); onBusy(false); }
   }
@@ -77,7 +92,7 @@ export function TransferWorkspace({online, connecting, reconnect, onBusy}: {
         <p className="muted">Balance surplus and shortage using least-cost direct shipments.</p></div>
         <button className="secondary" disabled={!report} onClick={download}>Export transfer JSON</button></div>
       {error && <div className="notice" role="alert">{error}{report && " Previous report is still displayed."}</div>}
-      {!error && report && submitted !== input && <p className="notice" role="status">Settings changed. Previous report is still displayed until a successful optimization.</p>}
+      {!error && report && submitted !== currentSettings && <p className="notice" role="status">Settings changed. Previous report is still displayed until a successful optimization.</p>}
       {!report ? <section className="empty panel"><h2>No transfer report</h2>
         <p>Run the example or provide a stock snapshot and allowed shipping lanes.</p></section> : <>
         <div className="kpis">

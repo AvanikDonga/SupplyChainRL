@@ -181,7 +181,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       const body: { detail?: unknown } = await response.json();
       if (typeof body.detail === "string") message = body.detail;
       else if (response.status === 422) {
-        message = Array.isArray(body.detail) && body.detail.some((error: unknown) =>
+        message = path === "/stock-transfers"
+          ? "Check the stock transfer configuration: sites, lanes and their fields."
+          : Array.isArray(body.detail) && body.detail.some((error: unknown) =>
           typeof error === "object" && error !== null && "type" in error &&
           error.type === "recovery_policy_grid_limit")
           ? "At most 99 uplift-duration combinations (100 policies including the baseline)."

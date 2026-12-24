@@ -495,16 +495,44 @@ test("stock transfers displays real recommendation, filters lanes, exports and h
   await page.getByLabel("Filter routes by warehouse").selectOption("North");
   await expect(section.getByRole("row")).toHaveCount(1 + report.transfers.filter((t: {origin:string; destination:string}) =>
     t.origin === "North" || t.destination === "North").length);
+  await page.getByLabel("Filter routes by warehouse").selectOption("South");
+  await expect(section.getByRole("row")).toHaveCount(3);
+  await expect(section.getByRole("row").filter({hasText:"South"})).toHaveCount(2);
+  await expect(section.getByRole("row").filter({hasText:"East"})).toHaveCount(0);
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", {name:"Export transfer JSON"}).click();
   const download = await downloadPromise;
   const {readFile} = await import("node:fs/promises");
   expect(download.suggestedFilename()).toBe("stock-transfers.json");
   expect(JSON.parse(await readFile((await download.path())!, "utf-8"))).toEqual(report);
-  await input.fill(JSON.stringify({...JSON.parse(example), lanes:[]}));
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({width:390,height:844});
+  await expect(section.getByRole("row")).toHaveCount(3);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.setViewportSize(desktop);
+  const parsed = JSON.parse(example);
+  const previous = page.getByRole("status").filter({hasText:"Previous report"});
+  await input.fill(JSON.stringify(parsed));
+  await expect(previous).toHaveCount(0);
+  await input.fill(JSON.stringify({lanes:parsed.lanes,sites:parsed.sites.map((site:Record<string,unknown>) =>
+    Object.fromEntries(Object.entries(site).reverse()))}));
+  await expect(previous).toHaveCount(0);
+  await input.fill("invalid JSON");
+  await expect(previous).toHaveCount(1);
+  await input.fill(JSON.stringify({...parsed, lanes:[]}));
   await expect(page.getByRole("status")).toContainText("Previous report");
   await input.fill(example);
   await expect(page.getByRole("status").filter({hasText:"Previous report"})).toHaveCount(0);
+  // Exercise the real schema-error response; do not expose the rejected key.
+  await input.fill(JSON.stringify({...parsed, lanes:[{...parsed.lanes[0], capacty:20}]}));
+  const invalidResponse = page.waitForResponse(r => r.url().endsWith("/api/v1/stock-transfers") && r.request().method() === "POST");
+  await page.getByRole("button", {name:"Optimize transfers"}).click();
+  expect((await invalidResponse).status()).toBe(422);
+  await expect(page.getByRole("alert")).toContainText("Check the stock transfer configuration: sites, lanes and their fields.");
+  await expect(page.getByRole("alert")).toContainText("Previous report is still displayed.");
+  await expect(page.getByRole("alert")).not.toContainText("capacty");
+  await expect(page.getByTestId("transfer-units")).toHaveText("50");
+  await input.fill(example);
   await page.route("**/api/v1/stock-transfers", route => route.fulfill({status:429,json:{detail:"Another simulation is running."}}));
   await page.getByRole("button", {name:"Optimize transfers"}).click();
   await expect(page.getByRole("alert")).toContainText("Another simulation is running.");
