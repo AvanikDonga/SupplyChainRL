@@ -68,7 +68,8 @@ def _allocate(requests: list[int], stock: int) -> list[int]:
 
 
 def _episode(depot: Depot, retailers: list[Retailer], target: int,
-             horizon: int, seed: int) -> dict:
+             horizon: int, seed: int, *, purchase_caps: tuple[int, ...] | None = None,
+             trace: list[dict] | None = None) -> dict:
     rng = random.Random(seed)
     stock = depot.initial_stock
     upstream = [0] * depot.lead_time
@@ -77,8 +78,10 @@ def _episode(depot: Depot, retailers: list[Retailer], target: int,
     demand_totals = [0] * len(retailers)
     served_totals = [0] * len(retailers)
     purchased = dispatched = holding = shortage = 0
-    for _ in range(horizon):
-        stock += upstream.pop(0)
+    for period in range(horizon):
+        received = upstream.pop(0)
+        stock += received
+        period_demand, period_served = [], []
         for i, r in enumerate(retailers):
             retail_stock[i] += in_transit[i].pop(0)
             demand = rng.randint(0, r.max_demand)
@@ -86,6 +89,9 @@ def _episode(depot: Depot, retailers: list[Retailer], target: int,
             retail_stock[i] -= served
             demand_totals[i] += demand
             served_totals[i] += served
+            if trace is not None:
+                period_demand.append(demand)
+                period_served.append(served)
             shortage += (demand - served) * r.shortage_cents
         requests = [max(0, r.target - retail_stock[i] - sum(in_transit[i]))
                     for i, r in enumerate(retailers)]
@@ -95,11 +101,15 @@ def _episode(depot: Depot, retailers: list[Retailer], target: int,
         dispatched += shipped
         for queue, quantity in zip(in_transit, allocations):
             queue.append(quantity)
-        order = min(depot.max_order, max(0, target - stock - sum(upstream)))
+        cap = depot.max_order if purchase_caps is None else purchase_caps[period]
+        order = min(cap, max(0, target - stock - sum(upstream)))
         upstream.append(order)
         purchased += order
         holding += stock * depot.holding_cents + sum(
             quantity * r.holding_cents for quantity, r in zip(retail_stock, retailers))
+        if trace is not None:
+            trace.append({"demand": period_demand, "served": period_served,
+                          "purchased": order, "received": received, "dispatched": shipped})
     return {"demand": demand_totals, "served": served_totals,
             "cost_cents": holding + shortage + purchased * depot.purchase_cents +
                           dispatched * depot.shipment_cents,
