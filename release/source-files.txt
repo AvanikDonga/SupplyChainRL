@@ -81,9 +81,11 @@ docs/research-study.md
 docs/risk-analysis.md
 docs/stock-transfers.md
 docs/training.md
+docs/warehouse-planning-walkthrough.md
 dotnet/RiskReport/Program.cs
 dotnet/RiskReport/RiskReport.csproj
 examples/portfolio.csv
+examples/warehouse-transfer.json
 pyproject.toml
 release/source-files.txt
 requirements-api.txt

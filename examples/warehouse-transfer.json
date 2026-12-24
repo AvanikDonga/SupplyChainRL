@@ -1,0 +1,9 @@
+{
+  "sites": [
+    {"warehouse_id": "North", "stock": 30, "target": 20, "shortage_cost_cents": 100},
+    {"warehouse_id": "South", "stock": 5, "target": 15, "shortage_cost_cents": 150}
+  ],
+  "lanes": [
+    {"origin": "North", "destination": "South", "capacity": 8, "unit_cost_cents": 20}
+  ]
+}

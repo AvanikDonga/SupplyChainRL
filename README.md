@@ -11,6 +11,8 @@ SupplyChainRL is a research toolkit for exploring supplier fulfillment risk, inv
 - Measure fill rate, stockouts, service failure probability and synthetic inventory costs.
 - Train and evaluate DQN/PPO against transparent heuristic baselines.
 - Optimize multiple SKU replenishment targets under a shared weighted planning budget.
+- Allocate replenishment targets across warehouses and compare direct stock transfer recommendations.
+- Evaluate two-echelon supplier interruptions and temporary recovery buffers on independent held-out demand scenarios.
 - Use a local dashboard, REST API or CSV scenario input and export allocation reports.
 
 The research preview is designed for operations researchers, supply-chain engineers and students. It does not promise cost savings or real-world forecast accuracy.
@@ -43,7 +45,7 @@ sc-registry --db experiments.sqlite3 list
 The core package has no third-party runtime dependencies. Optional
 `.[gym]`, `.[training]` and `.[api]` extras install the corresponding Python
 integrations. See [installation](docs/installation.md) for isolated builds,
-CLI commands and optional native/web components. Version 0.2.0 is a source-installable preview; no package-registry publication is claimed.
+CLI commands and optional native/web components. Version 0.3.0 is a source-installable preview; no package-registry publication is claimed.
 
 ## Start here
 
@@ -136,6 +138,9 @@ for interactive configuration and allocation reports.
 See the [multi-warehouse guide](docs/multi-warehouse-optimization.md) for the JSON
 interface, reproducible example and limitations. Transfers and network-correlated
 supply or demand are not modeled by this allocator.
+
+For a worked example that connects planning targets to a separate synthetic
+stock snapshot, see the [warehouse planning walkthrough](docs/warehouse-planning-walkthrough.md).
 
 ## Two-echelon replenishment planning
 
@@ -371,7 +376,12 @@ dotnet run --project dotnet/RiskReport/RiskReport.csproj -- risk.json
 - [x] Validate Docker Compose deployment, native execution and data persistence in CI
 - [x] Implement service-constrained target optimization and measure native performance
 - [x] Implement multi-SKU target allocation, local API, dashboard and CSV workflow
-- [ ] Calibrate multi-SKU scenarios and evaluate correlated supplier disruptions
+- [x] Compare independent and correlated supplier interruptions in matched synthetic scenarios
+- [x] Implement warehouse-network allocation and direct single-SKU transfer recommendations
+- [x] Implement two-echelon planning, supplier disruption comparison and temporary recovery policy search
+- [x] Expose the network, transfer, echelon, disruption and recovery workflows in the local API and dashboard
+- [ ] Calibrate demand, costs, service floors and supplier dependencies using authorized data
+- [ ] Study multi-SKU transfers with shared lane capacity and nonzero transit times
 - [ ] Gather reproducibility reports and practical feedback
 
 See the [public release plan](docs/public-release-plan.md) for the target use case, contributor experience and publication boundary.
