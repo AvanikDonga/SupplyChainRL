@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0 — network planning preview
+
+### Features
+
+- Compare independent and correlated supplier interruptions using matched synthetic demand episodes.
+- Optimize location-SKU replenishment targets under local warehouse budgets and a shared weighted network budget.
+- Recommend direct single-SKU stock transfers subject to lane limits and transfer versus shortage costs.
+- Simulate two-echelon replenishment with separate depot and retailer lead times, and evaluate depot targets against retailer service floors.
+- Compare a fixed replenishment strategy with temporary supplier purchase restrictions using matched episodes, period-level results and retailer service summaries.
+- Search temporary recovery buffer sizes on tuning episodes and evaluate the selected policy on independent held-out episodes.
+- Configure network allocation, transfers, two-echelon planning, disruption comparison and recovery optimization in the local dashboard and REST API; export complete JSON reports.
+- Follow a reproducible warehouse planning walkthrough with a checked synthetic transfer fixture and an independent recovery example.
+
+### Limitations
+
+- Models use synthetic demand and costs. No business savings, operational service guarantees or forecast accuracy are implied.
+- Target-position budgets are not physical storage limits. Transfer recommendations do not execute shipments, model multi-hop routing or optimize multiple SKUs jointly.
+- Two-echelon search holds downstream targets fixed. Recovery search uses bounded, temporary depot buffer policies, not a general adaptive controller.
+- The unauthenticated API remains a local research service. The dashboard planning reports are not persisted to the experiment registry.
+
 ## 0.2.0 — inventory planning preview
 
 ### Features

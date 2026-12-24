@@ -44,6 +44,25 @@ for policy, stats in results.items():
 
 The costs and demand are simulated, not calibrated real-world quantities.
 
+## Network planning examples
+
+After installing the core package, run these deterministic demonstrations
+from a writable directory (no API server, Rust toolchain or GPU required):
+
+```bash
+sc-network --demo > network-report.json
+sc-transfers --demo > transfer-report.json
+sc-echelon --demo > echelon-report.json
+sc-echelon-disruption --demo > disruption-report.json
+sc-recovery --demo > recovery-report.json
+```
+
+The [warehouse planning walkthrough](warehouse-planning-walkthrough.md)
+uses a separate small transfer fixture included in the source checkout.
+The Python wheel contains only the Python package, not the example files,
+dashboard or native/managed tools. All reports use synthetic scenarios;
+results do not guarantee operational service or savings.
+
 ## Optional features
 
 | Install command (from checkout) | Function |
@@ -71,5 +90,5 @@ python -m build
 
 Build output is in dist/. CI installs the resulting wheel into a clean
 environment and exercises the CLI and SQLite schema from an unrelated
-working directory. Version 0.2.0 is an early source preview. It does not promise stable APIs;
+working directory. Version 0.3.0 is an early source preview. It does not promise stable APIs;
 package registry publication is not included.

@@ -57,6 +57,29 @@ class TransferTests(unittest.TestCase):
             self.assertEqual(r["transfers"], [])
             self.assertEqual(r["optimized_cost_cents"], 20)
 
+    def test_documented_warehouse_walkthrough(self):
+        from src.network_optimization import demo as network_demo
+
+        # Verify the manually carried targets in the public example remain
+        # consistent with the deterministic network demo, not an implicit
+        # connection between the two independent optimization models.
+        allocation = network_demo()["allocation"]
+        selected = {w["warehouse_id"]: item["selected_tuning"]["target_units"]
+                    for w in allocation["warehouses"] for item in w["items"]
+                    if item["sku_id"] == "A"}
+        fixture = Path(__file__).resolve().parents[1] / "examples" / "warehouse-transfer.json"
+        scenario = json.loads(fixture.read_text(encoding="utf-8"))
+        self.assertEqual({s["warehouse_id"]: s["target"] for s in scenario["sites"]}, selected)
+        report = from_json(scenario)
+        self.assertEqual(report["transfers"], [{"origin": "North", "destination": "South",
+                                                "units": 8, "cost_cents": 160}])
+        self.assertEqual({s["warehouse_id"]: s["stock_after"] for s in report["sites"]},
+                         {"North": 22, "South": 13})
+        self.assertEqual(report["baseline_shortage_cost_cents"], 1500)
+        self.assertEqual(report["remaining_shortage_cost_cents"], 300)
+        self.assertEqual(report["optimized_cost_cents"], 460)
+        self.assertEqual(report["modeled_savings_cents"], 1040)
+
     def test_capacity_and_stock_limits(self):
         r = optimize_transfers([Site("A", 4, 2, 0), Site("B", 0, 10, 100)],
                                [Lane("A", "B", 1, 1)])
