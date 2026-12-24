@@ -4,8 +4,8 @@ Compare reactive depot inventory-position targets after a supplier
 order-capacity event. Unlike the fixed-policy disruption comparison, this
 experiment searches a finite grid of temporary target uplifts, including a
 zero-uplift baseline. The base target, retailer targets and capacity limits
-are fixed. No additional stock is ordered before the supplier resumes
-normal capacity because of the candidate recovery policy.
+are fixed. The candidate recovery policy does not change replenishment
+before the declared outage ends; normal capacity resumes by construction.
 
 ```bash
 python -m src.recovery_optimization --demo
@@ -73,9 +73,10 @@ later; no terminal credit is assigned.
 
 This is a reactive, bounded grid search for one known event shape, not
 reinforcement learning, forecasting, general multi-echelon optimization or
-a guarantee of service recovery. The restoration signal is assumed
-observable at the start of the first post-event period. Each fixed candidate
-uses elapsed time since restoration; it does not respond to real-time
-demand, estimated recovery, or uncertain supplier schedules. It cannot
+a guarantee of service recovery. The simulation restores normal ordering
+capacity at the caller-declared outage boundary. Each fixed candidate starts
+its uplift in the first period after that boundary; no live restoration
+signal is observed. It does not respond to real-time demand, estimated
+recovery, or uncertain supplier schedules. It cannot
 increase supplier capacity or recover lost sales. Use fresh evaluation
 seeds for new comparisons chosen based on earlier results.

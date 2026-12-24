@@ -17,9 +17,10 @@ def optimize_recovery(depot: Depot, retailers: list[Retailer], target: int, *,
                       tuning_seed: int = 1700000, test_seed: int = 1800000) -> dict:
     """Choose a recovery-only inventory-position uplift with independent evaluation.
 
-    Only the base target is used before and during the outage. After observed
-    resumption of normal ordering capacity, the candidate raises the target
-    for a fixed number of periods, then returns to the base policy.
+    Only the base target is used before and during the declared outage.
+    Beginning in the first period after its declared end, the candidate
+    raises the target for a fixed number of periods, then returns to the
+    base policy. No live restoration signal is observed.
     """
     if not isinstance(depot, Depot):
         raise ValueError("depot must be a Depot")
