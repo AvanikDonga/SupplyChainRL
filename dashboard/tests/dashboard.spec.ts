@@ -353,6 +353,57 @@ test("supplier disruption compares actual matched API results and exports report
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test("recovery optimization renders validated held-out metrics and labels retained reports",async({page,request})=>{
+  const before=await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
+  await page.goto("/");
+  await expect(page.getByText("Local API online")).toBeVisible();
+  await page.getByRole("button",{name:"Recovery optimization",exact:true}).click();
+  const input=page.getByLabel("Recovery configuration (JSON)");
+  const submit=page.getByRole("button",{name:"Optimize recovery",exact:true});
+  const pending=page.waitForResponse(r=>r.url().endsWith("/api/v1/recovery-optimize")&&r.request().method()==="POST");
+  await submit.click();
+  const response=await pending;
+  expect(response.ok()).toBeTruthy();
+  const {report}=await response.json();
+  await expect(page.getByTestId("recovery-status")).toHaveText("Feasible");
+  await expect(page.getByTestId("recovery-policy")).toHaveText("+5 units × 2 periods");
+  await expect(page.getByTestId("recovery-lost-delta")).toHaveText("-2.525");
+  await expect(page.getByTestId("recovery-cost-delta")).toHaveText("-69.8¢");
+  await expect(page.getByTestId("recovery-held-service")).toContainText("All held-out");
+  await expect(page.locator("section").filter({has:page.getByRole("heading",{name:"Complete tuning grid"})}).getByRole("row")).toHaveCount(18);
+  const downloadPending=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export recovery JSON"}).click();
+  const download=await downloadPending;
+  expect(download.suggestedFilename()).toBe("recovery-optimization.json");
+  const {readFile}=await import("node:fs/promises");
+  expect(JSON.parse(await readFile((await download.path())!,"utf-8"))).toEqual(report);
+  const settings=JSON.parse(await input.inputValue());
+  await input.fill(JSON.stringify({...settings,boosts:[1,2,3,4,5,6,7,8,9,10],recovery_periods:[1,2,3,4,5,6,7,8,9,10]}));
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("At most 99 uplift-duration combinations");
+  await expect(page.getByRole("alert")).toContainText("Previous report is still displayed.");
+  await expect(page.getByTestId("recovery-policy")).toHaveText("+5 units × 2 periods");
+  await input.fill(JSON.stringify(settings));
+  await submit.click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(submit).toBeEnabled();
+  await input.fill(JSON.stringify({...settings,boosts:[]}));
+  await expect(page.getByRole("status")).toContainText("Previous report");
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("Previous report is still displayed.");
+  await expect(page.getByTestId("recovery-policy")).toHaveText("+5 units × 2 periods");
+  await expect(page.getByRole("button",{name:"Export recovery JSON"})).toBeEnabled();
+  for(const r of settings.retailers)r.max_demand=0;
+  await input.fill(JSON.stringify(settings));
+  await submit.click();
+  await expect(page.getByTestId("recovery-status")).toHaveText("Infeasible");
+  await expect(page.getByRole("heading",{name:"Independent held-out comparison"})).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test("warehouse network renders real API report, filters and exports, handles errors and infeasibility", async ({page, request}) => {
   const before = await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
   await page.goto("/");

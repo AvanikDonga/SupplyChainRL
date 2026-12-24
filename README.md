@@ -178,7 +178,8 @@ python -m src.recovery_optimization --demo
 ```
 
 See [recovery optimization](docs/recovery-optimization.md) for the model and
-comparison methodology.
+comparison methodology. Use the **Recovery optimization** dashboard
+workspace to explore the candidate grid and held-out comparison.
 
 ## Architecture
 
