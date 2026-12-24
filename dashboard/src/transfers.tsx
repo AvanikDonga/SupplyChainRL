@@ -26,6 +26,7 @@ export function TransferWorkspace({online, connecting, reconnect, onBusy}: {
 }) {
   const [input, setInput] = useState(template);
   const [report, setReport] = useState<TransferReport | null>(null);
+  const [submitted, setSubmitted] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,7 +44,7 @@ export function TransferWorkspace({online, connecting, reconnect, onBusy}: {
     locked.current = true; setBusy(true); onBusy(true);
     try {
       const result = await api.optimizeTransfers(payload);
-      setReport(result.report); setFilter("");
+      setReport(result.report); setSubmitted(input); setFilter("");
     } catch (e) { setError(e instanceof Error ? e.message : "Transfer optimization failed."); }
     finally { locked.current = false; setBusy(false); onBusy(false); }
   }
@@ -75,7 +76,8 @@ export function TransferWorkspace({online, connecting, reconnect, onBusy}: {
       <div className="page-heading"><div><h1>Stock transfer recommendations</h1>
         <p className="muted">Balance surplus and shortage using least-cost direct shipments.</p></div>
         <button className="secondary" disabled={!report} onClick={download}>Export transfer JSON</button></div>
-      {error && <div className="notice" role="alert">{error}</div>}
+      {error && <div className="notice" role="alert">{error}{report && " Previous report is still displayed."}</div>}
+      {!error && report && submitted !== input && <p className="notice" role="status">Settings changed. Previous report is still displayed until a successful optimization.</p>}
       {!report ? <section className="empty panel"><h2>No transfer report</h2>
         <p>Run the example or provide a stock snapshot and allowed shipping lanes.</p></section> : <>
         <div className="kpis">
