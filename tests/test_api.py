@@ -20,6 +20,7 @@ from src.portfolio_optimization import from_json
 from src.stock_transfers import from_json as transfers_from_json
 from src.echelon_planning import from_json as echelon_from_json
 from src.echelon_disruption import from_json as disruption_from_json
+from src.recovery_optimization import from_json as recovery_from_json
 
 PORTFOLIO = {
     "skus": [{"sku_id": "A", "targets": [10, 20, 30], "service_target": 0.1},
@@ -50,6 +51,8 @@ DISRUPTION = {
     "depot": ECHELON["depot"], "retailers": ECHELON["retailers"], "target": 15,
     "outage_start": 8, "outage_duration": 6, "outage_cap": 0, "episodes": 3,
 }
+
+RECOVERY = {**DISRUPTION, "boosts": [5, 10], "recovery_periods": [2, 4]}
 
 SETTINGS = {"episodes": 5, "bootstrap_samples": 10, "seed": 123}
 
@@ -479,6 +482,86 @@ class ApiTests(unittest.TestCase):
                 self.assertTrue(entered.wait(5))
                 self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
                 self.assertEqual(client.post("/api/v1/echelon-optimize", json=ECHELON).status_code, 429)
+            finally:
+                release.set()
+                thread.join(6)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(responses[0].status_code, 200)
+
+    def test_recovery_matches_core_and_does_not_persist(self):
+        with TestClient(create_app(self.path)) as client:
+            response = client.post("/api/v1/recovery-optimize", json=RECOVERY)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json(), {"report": recovery_from_json(RECOVERY)})
+            self.assertEqual(response.json()["report"]["status"], "feasible")
+            self.assertIsNotNone(response.json()["report"]["held_out"])
+            sites = [{**r, "max_demand": 0} for r in RECOVERY["retailers"]]
+            response = client.post("/api/v1/recovery-optimize", json={**RECOVERY, "retailers": sites})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["report"]["status"], "infeasible")
+            self.assertIsNone(response.json()["report"]["held_out"])
+            self.assertEqual(client.get("/api/v1/runs").json(), [])
+
+    def test_recovery_validation_and_error_redaction(self):
+        invalid = [
+            {"boosts": []}, {"boosts": [True]}, {"boosts": [1, 1]},
+            {"boosts": [10000]}, {"recovery_periods": [18]}, {"recovery_periods": [0]},
+            {"boosts": list(range(1, 11)), "recovery_periods": list(range(1, 11))},
+            {"outage_cap": 30}, {"outage_start": 29}, {"episodes": 501},
+            {"tuning_seed": 20, "test_seed": 21}, {"test_seed": True},
+            {"horizon": 365, "episodes": 500, "boosts": list(range(1, 10)),
+             "recovery_periods": list(range(1, 10))},
+            {"kernel": "/private"},
+        ]
+        with TestClient(create_app(self.path), raise_server_exceptions=False) as client:
+            for update in invalid:
+                with self.subTest(update=update):
+                    res = client.post("/api/v1/recovery-optimize", json={**RECOVERY, **update})
+                    self.assertEqual(res.status_code, 422, res.text)
+                    self.assertNotIn("private", res.text)
+            with patch("src.api.recovery_from_json", side_effect=OSError("private path")):
+                res = client.post("/api/v1/recovery-optimize", json=RECOVERY)
+                self.assertEqual(res.status_code, 503)
+                self.assertNotIn("private path", res.text)
+            self.assertEqual(client.post("/api/v1/recovery-optimize", json=RECOVERY).status_code, 200)
+
+    def test_recovery_combined_grid_limit_before_simulation(self):
+        with TestClient(create_app(self.path)) as client:
+            oversized = {**RECOVERY, "boosts": list(range(1, 11)),
+                         "recovery_periods": list(range(1, 11))}
+            with patch("src.api.recovery_from_json", wraps=recovery_from_json) as core:
+                response = client.post("/api/v1/recovery-optimize", json=oversized)
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertEqual(response.json()["detail"], [{
+                    "loc": ["body"],
+                    "msg": "At most 99 uplift-duration combinations (100 policies including the baseline).",
+                    "type": "recovery_policy_grid_limit",
+                }])
+                core.assert_not_called()
+            boundary = {**RECOVERY, "boosts": list(range(1, 10)),
+                        "recovery_periods": list(range(1, 12))}
+            response = client.post("/api/v1/recovery-optimize", json=boundary)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(len(response.json()["report"]["candidates"]), 100)
+
+    def test_recovery_shares_simulation_lock(self):
+        entered, release = Event(), Event()
+        responses = []
+
+        def delayed(data):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test synchronization failed")
+            return recovery_from_json(data)
+
+        with TestClient(create_app(self.path)) as client, patch("src.api.recovery_from_json", delayed):
+            thread = Thread(target=lambda: responses.append(
+                client.post("/api/v1/recovery-optimize", json=RECOVERY)))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
+                self.assertEqual(client.post("/api/v1/echelon-disruption", json=DISRUPTION).status_code, 429)
             finally:
                 release.set()
                 thread.join(6)
