@@ -49,6 +49,12 @@ export function DisruptionWorkspace({online,connecting,reconnect,onBusy}:{
     if(values.outage_start+values.outage_duration-1>values.horizon){
       setError("The event must fit within the simulation horizon.");return;
     }
+    const {depot}=config as {depot: unknown};
+    if(typeof depot==="object"&&depot!==null&&!Array.isArray(depot)&&"max_order" in depot&&
+      typeof depot.max_order==="number"&&Number.isInteger(depot.max_order)&&depot.max_order>=0&&
+      values.outage_cap>depot.max_order){
+      setError("Event purchase cap cannot exceed the depot max_order.");return;
+    }
     locked.current=true;setBusy(true);onBusy(true);
     try{setReport((await api.compareDisruption({...config,...values})).report);}
     catch(e){setError(e instanceof Error?e.message:"Disruption simulation failed.");}
@@ -71,9 +77,9 @@ export function DisruptionWorkspace({online,connecting,reconnect,onBusy}:{
     <main><div className="page-heading"><div><h1>Supplier disruption and recovery</h1>
       <p className="muted">Compare the same inventory policy and demand against reduced upstream order capacity.</p></div>
       <button className="secondary" disabled={!report} onClick={download}>Export disruption JSON</button></div>
-      {error&&<div className="notice" role="alert">{error}</div>}
+      {error&&<div className="notice" role="alert">{error}{report&&" Previous report is still displayed."}</div>}
       {!report?<section className="empty panel"><h2>No disruption report</h2><p>Run a paired comparison to measure the service and cost impact.</p></section>:<>
-        <p className="muted small" data-testid="disruption-context">Report: target {report.depot_target} · {report.episodes} paired episodes · seed {report.seed} · event periods {report.outage.start}–{report.outage.end} · purchase cap {report.outage.purchase_cap}</p>
+        <p className="muted small" data-testid="disruption-context">Report: target {report.depot_target} · horizon {report.horizon} · {report.episodes} paired episodes · seed {report.seed} · event periods {report.outage.start}–{report.outage.end} · purchase cap {report.outage.purchase_cap} · Full evaluated configuration in JSON export</p>
         <div className="kpis">
           <section className="kpi panel"><span>Normal fill rate</span><strong data-testid="normal-fill">{pct(report.normal.fill_rate)}</strong></section>
           <section className="kpi panel"><span>Disrupted fill rate</span><strong data-testid="disrupted-fill">{pct(report.disrupted.fill_rate)}</strong></section>
@@ -82,20 +88,22 @@ export function DisruptionWorkspace({online,connecting,reconnect,onBusy}:{
         </div>
         <section className="panel chart frontier-panel"><h2>Service by period</h2>
           <p className="small muted">Fill rate from total demand across matched episodes. Shaded columns mark the order-cap event; missing rates are not zero.</p>
-          <div className="disruption-legend"><span><i className="accent"/>Normal</span><span><i className="disrupted-bar"/>Disrupted</span></div>
+          <div className="disruption-legend"><span><i className="accent"/>Normal</span><span><i className="disrupted-bar"/>Disrupted</span><span><i className="missing-legend" aria-hidden="true">×</i>N/A (no demand)</span></div>
           <div className="disruption-scroll" role="region" aria-label="Period fill rates chart" tabIndex={0}>
             <div className="disruption-chart" style={{gridTemplateColumns:"repeat("+report.horizon+",minmax(24px,1fr))"}}>
               {report.normal.periods.map((p,i)=>{
                 const d=report.disrupted.periods[i],event=p.period>=report.outage.start&&p.period<=report.outage.end;
-                return <div key={p.period} className={"disruption-period"+(event?" outage-period":"")} title={`Period ${p.period}: normal ${pct(p.fill_rate)}, disrupted ${pct(d.fill_rate)}`}>
+                return <div key={p.period} className={"disruption-period"+(event?" outage-period":"")} title={`Period ${p.period}: normal ${p.fill_rate===null?"N/A":pct(p.fill_rate)}, disrupted ${d.fill_rate===null?"N/A":pct(d.fill_rate)}`}>
                   <div className="disruption-bars" aria-hidden="true">
-                    {[p.fill_rate,d.fill_rate].map((v,j)=><div key={j} className={j?"disrupted-bar":"accent"} style={{height:v===null?0:(v*100)+"%"}}/>)}
+                    {[p.fill_rate,d.fill_rate].map((v,j)=>v===null?
+                      <div key={j} className="disruption-missing">×</div>:
+                      <div key={j} className={j?"disrupted-bar":"accent"} style={{height:(v*100)+"%"}}/>)}
                   </div><small>{p.period}</small>
                 </div>;
               })}
             </div>
           </div>
-          <details><summary>Exact period metrics</summary><div className="table-scroll"><table><thead><tr><th>Period</th><th>Normal fill</th><th>Disrupted fill</th><th>Normal purchases</th><th>Disrupted purchases</th><th>Normal arrivals</th><th>Disrupted arrivals</th></tr></thead>
+          <details><summary>Period metrics (rounded)</summary><div className="table-scroll"><table><thead><tr><th>Period</th><th>Normal fill</th><th>Disrupted fill</th><th>Normal purchases</th><th>Disrupted purchases</th><th>Normal arrivals</th><th>Disrupted arrivals</th></tr></thead>
             <tbody>{report.normal.periods.map((p,i)=>{const d=report.disrupted.periods[i];return <tr key={p.period}><th scope="row">{p.period}</th><td>{pct(p.fill_rate)}</td><td>{pct(d.fill_rate)}</td><td>{num(p.mean_purchased)}</td><td>{num(d.mean_purchased)}</td><td>{num(p.mean_received)}</td><td>{num(d.mean_received)}</td></tr>;})}</tbody>
           </table></div></details>
         </section>
