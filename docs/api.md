@@ -131,8 +131,10 @@ and up to 99 distinct uplift-duration combinations on tuning seeds. Only
 the selected policy and baseline are evaluated on non-overlapping test
 seeds, and infeasible searches return null held-out results.
 API limits episodes to 2–500 and seed starts to 0–2³²−1. Core horizon,
-event, candidate and simulation-work limits apply. Invalid requests return
-422, concurrent simulations return 429, execution failures return a
+event, candidate and simulation-work limits apply. The request rejects
+more than 99 uplift-duration combinations before simulation with a 422
+and the safe error type `recovery_policy_grid_limit`. Other invalid requests
+return 422, concurrent simulations return 429, execution failures return a
 redacted 503. Reports are not persisted.
 
 ## Optional native execution

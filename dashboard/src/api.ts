@@ -153,7 +153,13 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     try {
       const body: { detail?: unknown } = await response.json();
       if (typeof body.detail === "string") message = body.detail;
-      else if (response.status === 422) message = "Check the simulation settings and try again.";
+      else if (response.status === 422) {
+        message = Array.isArray(body.detail) && body.detail.some((error: unknown) =>
+          typeof error === "object" && error !== null && "type" in error &&
+          error.type === "recovery_policy_grid_limit")
+          ? "At most 99 uplift-duration combinations (100 policies including the baseline)."
+          : "Check the simulation settings and try again.";
+      }
     } catch { /* A proxy error may not contain JSON. */ }
     throw new Error(message);
   }

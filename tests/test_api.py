@@ -427,6 +427,8 @@ class ApiTests(unittest.TestCase):
             response = client.post("/api/v1/recovery-optimize", json=RECOVERY)
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.json(), {"report": recovery_from_json(RECOVERY)})
+            self.assertEqual(response.json()["report"]["status"], "feasible")
+            self.assertIsNotNone(response.json()["report"]["held_out"])
             sites = [{**r, "max_demand": 0} for r in RECOVERY["retailers"]]
             response = client.post("/api/v1/recovery-optimize", json={**RECOVERY, "retailers": sites})
             self.assertEqual(response.status_code, 200, response.text)
@@ -456,6 +458,25 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(res.status_code, 503)
                 self.assertNotIn("private path", res.text)
             self.assertEqual(client.post("/api/v1/recovery-optimize", json=RECOVERY).status_code, 200)
+
+    def test_recovery_combined_grid_limit_before_simulation(self):
+        with TestClient(create_app(self.path)) as client:
+            oversized = {**RECOVERY, "boosts": list(range(1, 11)),
+                         "recovery_periods": list(range(1, 11))}
+            with patch("src.api.recovery_from_json", wraps=recovery_from_json) as core:
+                response = client.post("/api/v1/recovery-optimize", json=oversized)
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertEqual(response.json()["detail"], [{
+                    "loc": ["body"],
+                    "msg": "At most 99 uplift-duration combinations (100 policies including the baseline).",
+                    "type": "recovery_policy_grid_limit",
+                }])
+                core.assert_not_called()
+            boundary = {**RECOVERY, "boosts": list(range(1, 10)),
+                        "recovery_periods": list(range(1, 12))}
+            response = client.post("/api/v1/recovery-optimize", json=boundary)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(len(response.json()["report"]["candidates"]), 100)
 
     def test_recovery_shares_simulation_lock(self):
         entered, release = Event(), Event()

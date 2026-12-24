@@ -378,6 +378,15 @@ test("recovery optimization renders validated held-out metrics and labels retain
   const {readFile}=await import("node:fs/promises");
   expect(JSON.parse(await readFile((await download.path())!,"utf-8"))).toEqual(report);
   const settings=JSON.parse(await input.inputValue());
+  await input.fill(JSON.stringify({...settings,boosts:[1,2,3,4,5,6,7,8,9,10],recovery_periods:[1,2,3,4,5,6,7,8,9,10]}));
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("At most 99 uplift-duration combinations");
+  await expect(page.getByRole("alert")).toContainText("Previous report is still displayed.");
+  await expect(page.getByTestId("recovery-policy")).toHaveText("+5 units × 2 periods");
+  await input.fill(JSON.stringify(settings));
+  await submit.click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(submit).toBeEnabled();
   await input.fill(JSON.stringify({...settings,boosts:[]}));
   await expect(page.getByRole("status")).toContainText("Previous report");
   await submit.click();
