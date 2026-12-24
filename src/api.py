@@ -24,6 +24,7 @@ from .portfolio_optimization import MAX_CAPACITY, MAX_CANDIDATES, MAX_SKUS, from
 from .risk_analysis import run_stress_test
 from .network_optimization import from_json as network_from_json
 from .echelon_planning import from_json as echelon_from_json
+from .echelon_disruption import from_json as disruption_from_json
 
 LOG = logging.getLogger(__name__)
 RunId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")]
@@ -138,6 +139,19 @@ class EchelonRequest(BaseModel):
     episodes: int = Field(default=40, ge=2, le=500)
     tuning_seed: int = Field(default=1400000, ge=0, le=2**32 - 1)
     test_seed: int = Field(default=1500000, ge=0, le=2**32 - 1)
+
+
+class DisruptionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    depot: DepotRequest
+    retailers: list[RetailerRequest] = Field(min_length=1, max_length=10)
+    target: int = Field(ge=0, le=10000)
+    outage_start: int = Field(ge=1, le=365)
+    outage_duration: int = Field(ge=1, le=365)
+    outage_cap: int = Field(ge=0, le=10000)
+    horizon: int = Field(default=30, ge=1, le=365)
+    episodes: int = Field(default=40, ge=2, le=500)
+    seed: int = Field(default=1600000, ge=0, le=2**32 - 1)
 
 
 def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
@@ -290,6 +304,25 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
             except (RuntimeError, OSError) as exc:
                 LOG.error("Echelon optimization failed", exc_info=exc)
                 raise HTTPException(status_code=503, detail="Optimization failed.") from exc
+            return {"report": report}
+        finally:
+            simulation_lock.release()
+
+    @app.post("/api/v1/echelon-disruption")
+    def echelon_disruption(request: DisruptionRequest):
+        """Compare a fixed policy under matched demand with and without an event."""
+        if not simulation_lock.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another simulation is running.")
+        try:
+            try:
+                report = disruption_from_json(request.model_dump())
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422, detail="Invalid disruption configuration or simulation limits."
+                ) from exc
+            except (RuntimeError, OSError) as exc:
+                LOG.error("Disruption simulation failed", exc_info=exc)
+                raise HTTPException(status_code=503, detail="Simulation failed.") from exc
             return {"report": report}
         finally:
             simulation_lock.release()

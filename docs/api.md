@@ -28,6 +28,7 @@ can import training reports into this database so they appear in the API.
 | POST | /api/v1/portfolio-optimize | Allocate SKU targets under a shared planning budget |
 | POST | /api/v1/network-optimize | Allocate location-SKU targets under local and network budgets |
 | POST | /api/v1/echelon-optimize | Search central depot targets against retailer service floors |
+| POST | /api/v1/echelon-disruption | Compare matched normal and disrupted supplier-capacity scenarios |
 | GET | /api/v1/runs | List run metadata, optionally filtered by kind |
 | GET | /api/v1/runs/{run_id} | Retrieve full stored JSON |
 | GET | /api/v1/runs/{run_id}/metrics | Retrieve normalized policy metrics, optionally filtered by scenario |
@@ -109,6 +110,18 @@ enforces unique retailer IDs and targets, disjoint seed blocks and its combined
 simulation-work budget. Invalid configuration returns 422; execution shares the
 simulation lock and returns 429 if busy. Only fixed downstream targets are
 supported; this is not an inventory dispatch service.
+
+## Supplier capacity disruption
+
+POST the [disruption example JSON](echelon-disruption.md#input) to
+`/api/v1/echelon-disruption`. The report returns normal and disrupted results,
+paired cost and lost-unit differences, retailer fill rates and period/phase
+service. A fixed target is evaluated on matched demand seeds; no target is
+optimized. API limits episodes to 2–500 and seed starts to 0–2³²−1.
+The event must fit within the horizon, its purchase cap cannot exceed
+the depot cap, and the core simulation-work limit applies. Invalid input
+returns 422, concurrent simulations return 429, and execution errors return
+a redacted 503. The endpoint does not persist reports.
 
 ## Optional native execution
 
