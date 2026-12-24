@@ -145,7 +145,8 @@ python -m src.echelon_planning --demo
 ```
 
 See the [two-echelon guide](docs/echelon-planning.md) for assumptions, input
-schema and tuning/held-out evaluation.
+schema and tuning/held-out evaluation. The local dashboard also exposes this
+search in its **Two-echelon planning** workspace.
 
 ### Supplier disruption stress test
 

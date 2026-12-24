@@ -145,3 +145,14 @@ dt { color: var(--muted); } dd { margin: 0; font-weight: 600; text-align: right;
 .portfolio-sku textarea { margin-top:5px; }
 .portfolio-sku textarea:focus-visible { outline:3px solid #4ea990; outline-offset:2px; }
 @media (max-width:700px) { .portfolio-workspace fieldset > h2 { grid-column:1 / -1; } }
+
+.echelon-input { grid-column:1 / -1; display:grid; gap:10px; min-width:0; }
+.echelon-input textarea { width:100%; min-width:0; margin-top:5px; border:1px solid var(--border); border-radius:7px; padding:8px; resize:vertical; font:12px ui-monospace,monospace; color:var(--ink); }
+.echelon-input textarea:focus-visible { outline:3px solid #4ea990; outline-offset:2px; }
+.echelon-flow { display:grid; justify-items:center; gap:6px; padding:16px 0 0; }
+.echelon-node { display:grid; gap:5px; min-width:0; width:100%; max-width:290px; padding:12px; text-align:center; overflow-wrap:anywhere; border:1px solid var(--border); background:#f7faf8; border-radius:8px; }
+.echelon-node small { color:var(--muted); }
+.echelon-link { text-align:center; color:var(--accent); font-size:12px; padding:5px; }
+.echelon-retailers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); width:100%; gap:12px; }
+.echelon-retailers .echelon-node { max-width:none; }
+@media (max-width:700px) { .echelon-workspace fieldset > h2 { grid-column:1 / -1; } }
