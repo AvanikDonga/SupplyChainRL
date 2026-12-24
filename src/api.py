@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Path as PathParam, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic_core import PydanticCustomError
 
 from .experiment_registry import (
     RegistryNotFound, initialize_registry, list_runs, load_report, policy_metrics, save_report,
@@ -24,9 +25,11 @@ from .portfolio_optimization import MAX_CAPACITY, MAX_CANDIDATES, MAX_SKUS, from
 from .risk_analysis import run_stress_test
 from .echelon_planning import from_json as echelon_from_json
 from .echelon_disruption import from_json as disruption_from_json
+from .recovery_optimization import from_json as recovery_from_json
 
 LOG = logging.getLogger(__name__)
 RunId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")]
+RECOVERY_GRID_LIMIT_MESSAGE = "At most 99 uplift-duration combinations (100 policies including the baseline)."
 
 
 class RiskRequest(BaseModel):
@@ -137,6 +140,28 @@ class DisruptionRequest(BaseModel):
     seed: int = Field(default=1600000, ge=0, le=2**32 - 1)
 
 
+class RecoveryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    depot: DepotRequest
+    retailers: list[RetailerRequest] = Field(min_length=1, max_length=10)
+    target: int = Field(ge=0, le=10000)
+    outage_start: int = Field(ge=1, le=365)
+    outage_duration: int = Field(ge=1, le=365)
+    outage_cap: int = Field(ge=0, le=10000)
+    boosts: list[Annotated[int, Field(ge=1, le=10000)]] = Field(min_length=1, max_length=99)
+    recovery_periods: list[Annotated[int, Field(ge=1, le=365)]] = Field(min_length=1, max_length=99)
+    horizon: int = Field(default=30, ge=2, le=365)
+    episodes: int = Field(default=40, ge=2, le=500)
+    tuning_seed: int = Field(default=1700000, ge=0, le=2**32 - 1)
+    test_seed: int = Field(default=1800000, ge=0, le=2**32 - 1)
+
+    @model_validator(mode="after")
+    def check_policy_grid(self):
+        if len(self.boosts) * len(self.recovery_periods) > 99:
+            raise PydanticCustomError("recovery_policy_grid_limit", RECOVERY_GRID_LIMIT_MESSAGE)
+        return self
+
+
 def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
     """Configure server-owned paths; request bodies cannot choose paths."""
     db_path = db_path.resolve()
@@ -160,7 +185,11 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
         # The default handler includes raw input and context; non-finite inputs
         # cannot be encoded as JSON and can otherwise convert a 422 into a 500.
         # Preserve documented error locations/types without echoing raw values.
-        detail = [{"loc": list(error["loc"]), "msg": "Invalid request value.",
+        # Only explicitly allowlisted, constant messages are safe to expose.
+        detail = [{"loc": list(error["loc"]),
+                   "msg": (RECOVERY_GRID_LIMIT_MESSAGE
+                           if error["type"] == "recovery_policy_grid_limit"
+                           else "Invalid request value."),
                    "type": error["type"]} for error in exc.errors()]
         return JSONResponse(status_code=422, content={"detail": detail})
 
@@ -287,6 +316,25 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
             except (RuntimeError, OSError) as exc:
                 LOG.error("Disruption simulation failed", exc_info=exc)
                 raise HTTPException(status_code=503, detail="Simulation failed.") from exc
+            return {"report": report}
+        finally:
+            simulation_lock.release()
+
+    @app.post("/api/v1/recovery-optimize")
+    def recovery_optimize(request: RecoveryRequest):
+        """Tune a temporary buffer, then evaluate the chosen policy independently."""
+        if not simulation_lock.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another simulation is running.")
+        try:
+            try:
+                report = recovery_from_json(request.model_dump())
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422, detail="Invalid recovery configuration or simulation limits."
+                ) from exc
+            except (RuntimeError, OSError) as exc:
+                LOG.error("Recovery optimization failed", exc_info=exc)
+                raise HTTPException(status_code=503, detail="Optimization failed.") from exc
             return {"report": report}
         finally:
             simulation_lock.release()

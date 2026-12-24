@@ -28,6 +28,7 @@ can import training reports into this database so they appear in the API.
 | POST | /api/v1/portfolio-optimize | Allocate SKU targets under a shared planning budget |
 | POST | /api/v1/echelon-optimize | Search central depot targets against retailer service floors |
 | POST | /api/v1/echelon-disruption | Compare matched normal and disrupted supplier-capacity scenarios |
+| POST | /api/v1/recovery-optimize | Tune a temporary recovery buffer and independently evaluate the selected policy |
 | GET | /api/v1/runs | List run metadata, optionally filtered by kind |
 | GET | /api/v1/runs/{run_id} | Retrieve full stored JSON |
 | GET | /api/v1/runs/{run_id}/metrics | Retrieve normalized policy metrics, optionally filtered by scenario |
@@ -121,6 +122,20 @@ The event must fit within the horizon, its purchase cap cannot exceed
 the depot cap, and the core simulation-work limit applies. Invalid input
 returns 422, concurrent simulations return 429, and execution errors return
 a redacted 503. The endpoint does not persist reports.
+
+## Recovery policy optimization
+
+POST the [recovery example](recovery-optimization.md) with depot and retailer
+settings to `/api/v1/recovery-optimize`. The endpoint evaluates the baseline
+and up to 99 distinct uplift-duration combinations on tuning seeds. Only
+the selected policy and baseline are evaluated on non-overlapping test
+seeds, and infeasible searches return null held-out results.
+API limits episodes to 2–500 and seed starts to 0–2³²−1. Core horizon,
+event, candidate and simulation-work limits apply. The request rejects
+more than 99 uplift-duration combinations before simulation with a 422
+and the safe error type `recovery_policy_grid_limit`. Other invalid requests
+return 422, concurrent simulations return 429, execution failures return a
+redacted 503. Reports are not persisted.
 
 ## Optional native execution
 
