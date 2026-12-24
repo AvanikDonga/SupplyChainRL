@@ -26,6 +26,8 @@ export function NetworkWorkspace({online, connecting, reconnect, onBusy}: {
     tuning_seed: demo.tuning_seed, test_seed: demo.test_seed});
   const [input, setInput] = useState(template);
   const [report, setReport] = useState<NetworkReport | null>(null);
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const currentSettings = JSON.stringify({settings, input});
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -42,7 +44,7 @@ export function NetworkWorkspace({online, connecting, reconnect, onBusy}: {
     try {
       // The API validates nested schemas, identifiers, seed ranges and combined work.
       const result = await api.optimizeNetwork({...settings, warehouses});
-      setReport(result.report); setFilter("");
+      setReport(result.report); setSubmitted(currentSettings); setFilter("");
     } catch (e) { setError(e instanceof Error ? e.message : "Network optimization failed."); }
     finally { locked.current = false; setBusy(false); onBusy(false); }
   }
@@ -80,7 +82,8 @@ export function NetworkWorkspace({online, connecting, reconnect, onBusy}: {
       <div className="page-heading"><div><h1>Warehouse network</h1>
         <p className="muted">Joint replenishment planning under local and shared limits.</p></div>
         <button className="secondary" disabled={!report} onClick={download}>Export network JSON</button></div>
-      {error && <div className="notice" role="alert">{error}</div>}
+      {error && <div className="notice" role="alert">{error}{report && " Previous report is still displayed."}</div>}
+      {!error && report && submitted !== currentSettings && <p className="notice" role="status">Settings changed. Previous report is still displayed until a successful optimization.</p>}
       {!report ? <section className="empty panel"><h2>No network report</h2>
         <p>Run the example or edit warehouse settings to calculate an allocation.</p></section> : <>
         <div className="kpis">
