@@ -67,7 +67,7 @@ export function EchelonWorkspace({online, connecting, reconnect, onBusy}: {
       <div className="page-heading"><div><h1>Two-echelon replenishment</h1>
         <p className="muted">Choose a central target while respecting retailer service floors.</p></div>
         <button className="secondary" disabled={!report} onClick={download}>Export echelon JSON</button></div>
-      {error && <div className="notice" role="alert">{error}</div>}
+      {error && <div className="notice" role="alert">{error}{report && " Previous report is still displayed."}</div>}
       {!report ? <section className="empty panel"><h2>No echelon report</h2>
         <p>Run the example or configure depot and retailer replenishment settings.</p></section> : <>
         <div className="kpis">

@@ -89,6 +89,23 @@ export type DisruptionReport = Pick<DisruptionRequest, "depot" | "retailers" | "
     fraction_more_expensive:number; fraction_more_lost_units:number};
 };
 
+export type RecoveryRequest = Omit<DisruptionRequest,"seed"> & {
+  boosts:number[]; recovery_periods:number[]; tuning_seed:number; test_seed:number;
+};
+export type RecoveryCandidate = {
+  boost_units:number; recovery_periods:number; total_cost_cents:number; mean_cost_cents:number;
+  mean_lost_units:number; fill_rate:number|null; after_event_fill_rate:number|null;
+  retailers:DisruptionScenario["retailers"]; all_service_targets_met:boolean;
+};
+export type RecoveryReport = Pick<RecoveryRequest,"depot"|"retailers"|"horizon"|"episodes"|"tuning_seed"|"test_seed"> & {
+  schema_version:number; scope:string; base_target:number; outage:DisruptionReport["outage"];
+  status:"feasible"|"infeasible"; candidates:RecoveryCandidate[]; selected_tuning:RecoveryCandidate|null;
+  held_out:{baseline:RecoveryCandidate; selected:RecoveryCandidate; paired:{
+    mean_cost_delta_cents:number; mean_lost_units_delta:number; fraction_cheaper:number;
+    fraction_fewer_lost_units:number;
+  }}|null;
+};
+
 export type RiskRequest = {
   episodes: number;
   seed: number;
@@ -160,6 +177,9 @@ export const api = {
   }),
   compareDisruption: (parameters: unknown) => request<{report: DisruptionReport}>("/echelon-disruption", {
     method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(parameters),
+  }),
+  optimizeRecovery: (parameters: unknown) => request<{report: RecoveryReport}>("/recovery-optimize", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(parameters),
   }),
   create: (parameters: RiskRequest) => request<Run>("/risk-runs", {
     method: "POST", headers: { "Content-Type": "application/json" },

@@ -94,6 +94,18 @@ report. Invalid input preserves the last successful report, whose header
 shows the actual evaluated settings. Reports are not persisted.
 See [supplier disruption](echelon-disruption.md) for the model limitations.
 
+## Recovery optimization workspace
+
+Select **Recovery optimization** and edit the synthetic JSON configuration.
+Define the fixed depot/retailer targets, supplier capacity event, positive
+uplifts, recovery durations and disjoint seed blocks. Compare the full
+tuning grid, including the fixed baseline, by cost and service feasibility.
+The held-out table only compares the selected candidate and baseline.
+The report states whether held-out floors were met; it never reselects.
+Changed settings and rejected requests explicitly label retained results
+as previous. Export downloads the exact report without persistence.
+See [recovery optimization](recovery-optimization.md) for limitations.
+
 ## Build and verification
 
 ```bash
