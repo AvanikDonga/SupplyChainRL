@@ -324,8 +324,6 @@ class ApiTests(unittest.TestCase):
             {"warehouses": [{**warehouse, "skus": [sku, sku]}, NETWORK["warehouses"][1]]},
             {"warehouses": [{**warehouse, "warehouse_id": "../private"}, NETWORK["warehouses"][1]]},
             {"warehouses": [{**warehouse, "skus": [{**sku, "targets": [True]}]}, NETWORK["warehouses"][1]]},
-            {"warehouses": [{**warehouse, "skus": [{**sku, "config": {"horizon": 1000, "lead_time": 1000}}]},
-                            NETWORK["warehouses"][1]]},
             {"capacity": 10000, "warehouses": [{**w, "capacity": 10000} for w in NETWORK["warehouses"]]},
             {"kernel": "/tmp/private"},
         ]
@@ -340,6 +338,22 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(result.status_code, 503)
                 self.assertNotIn("private path", result.text)
             self.assertEqual(client.post("/api/v1/network-optimize", json=NETWORK).status_code, 200)
+
+    def test_network_rejects_simulation_work_before_assessing_targets(self):
+        # Keep the horizons equal and budgets small so neither the shared-horizon
+        # guard nor the dynamic-programming guard masks the simulation-work bound.
+        request = {**NETWORK, "warehouses": [
+            {**w, "skus": [{**s, "config": {"horizon": 1000, "lead_time": 1000}}
+                           for s in w["skus"]]} for w in NETWORK["warehouses"]]}
+        with patch("src.network_optimization._assess_target") as assess:
+            with self.assertRaisesRegex(ValueError, "simulation-work budget"):
+                network_from_json(request)
+            with TestClient(create_app(self.path)) as client:
+                response = client.post("/api/v1/network-optimize", json=request)
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertEqual(response.json()["detail"],
+                                 "Invalid network configuration or search limits.")
+            assess.assert_not_called()
 
     def test_network_shares_simulation_lock(self):
         entered, release = Event(), Event()

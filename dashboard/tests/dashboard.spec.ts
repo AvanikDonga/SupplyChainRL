@@ -436,6 +436,13 @@ test("warehouse network renders real API report, filters and exports, handles er
   const {readFile} = await import("node:fs/promises");
   expect(download.suggestedFilename()).toBe("network-optimization.json");
   expect(JSON.parse(await readFile((await download.path())!, "utf-8"))).toEqual(report);
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({width:390,height:844});
+  await expect(table).toBeVisible();
+  await expect(table.getByRole("row")).toHaveCount(5);
+  await expect(page.getByTestId("network-status")).toHaveText("Feasible");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.setViewportSize(desktop);
   const seed = page.getByLabel("Held-out seed");
   const originalSeed = await seed.inputValue();
   await seed.fill("1300001");
