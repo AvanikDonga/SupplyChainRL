@@ -161,6 +161,20 @@ python -m src.echelon_disruption --demo
 See [supplier disruption scenarios](docs/echelon-disruption.md) for the
 input schema, reproducible comparison and limitations.
 
+### Recovery policy optimization
+
+Search temporary depot-target buffers after supplier capacity resumes, using
+separate tuning and held-out demand blocks. The fixed-policy baseline is
+always included; selection minimizes tuning cost subject to retailer floors.
+
+```bash
+python -m src.recovery_optimization --demo
+# Installed wheel: sc-recovery --demo
+```
+
+See [recovery optimization](docs/recovery-optimization.md) for the model and
+comparison methodology.
+
 ## Architecture
 
 ```mermaid
