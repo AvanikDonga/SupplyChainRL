@@ -67,6 +67,10 @@ python -m src.order_demo --input /tmp/fillrate-orders.csv
 
 The point-in-time pipeline validates timestamps and quantities, excludes outcomes not available at the forecast cutoff, freezes historical pair features and records scoring coverage. Pending and cold-start outcomes are counted separately. See [data contract](docs/data-contract.md) for schema and limitations.
 
+## Daily demand history (development preview)
+
+Validate and summarize a local warehouse/SKU demand CSV without filling missing days or treating sales as actual demand. See the [daily demand history contract](docs/demand-history.md) for the synthetic example and CLI. This development feature is not included in the v0.3.0 release.
+
 ## Inventory simulation (Python + Rust)
 
 See [inventory simulator](docs/inventory-simulator.md) for the synthetic inventory model, optional Gymnasium adapter, Rust batch settlement kernel, cross-language validation and limitations. The Python core is executable without extra packages; the native and Gymnasium checks require their toolchains.
