@@ -1,0 +1,9 @@
+date,warehouse_id,sku_id,demand_units
+2026-01-01,North,Widget-A,12
+2026-01-02,North,Widget-A,0
+2026-01-03,North,Widget-A,18
+2026-01-04,North,Widget-A,10
+2026-01-01,South,Widget-A,7
+2026-01-02,South,Widget-A,9
+2026-01-03,South,Widget-A,11
+2026-01-04,South,Widget-A,5

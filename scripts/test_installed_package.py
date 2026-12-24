@@ -33,6 +33,13 @@ def main():
                      "sc-registry", "sc-train", "sc-study", "sc-optimize",
                      "sc-portfolio", "sc-portfolio-csv", "sc-network"):
             cli(name, "--help", cwd=root)
+        (root / "demand.csv").write_text(
+            "date,warehouse_id,sku_id,demand_units\n2026-01-01,A,X,0\n2026-01-02,A,X,8\n",
+            encoding="utf-8")
+        demand = json.loads(cli("sc-demand-history", "--input", "demand.csv", cwd=root))
+        assert demand["observation_count"] == 2
+        assert demand["series"][0]["mean_daily_units"] == 4.0
+        assert demand["series"][0]["zero_demand_days"] == 1
         optimization = json.loads(cli("sc-optimize", "--target-max", "10",
                                       "--target-step", "5", "--episodes", "3",
                                       "--service-target", "0", cwd=root))

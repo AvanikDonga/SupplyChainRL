@@ -25,6 +25,7 @@ api = ["fastapi>=0.115,<1", "pydantic>=2.9,<3", "uvicorn>=0.30,<1", "httpx>=0.27
 [project.scripts]
 sc-fillrate = "rl_supply_chain.fillrate_baseline:main"
 sc-orders = "rl_supply_chain.order_demo:main"
+sc-demand-history = "rl_supply_chain.demand_history:main"
 sc-policy = "rl_supply_chain.policy_eval:main"
 sc-optimize = "rl_supply_chain.policy_optimization:main"
 sc-portfolio = "rl_supply_chain.portfolio_optimization:main"
