@@ -64,6 +64,27 @@ export type TransferReport = {
   optimized_cost_cents: number; modeled_savings_cents: number;
 };
 
+export type EchelonRequest = {
+  depot: {initial_stock: number; lead_time: number; max_order: number; holding_cents: number;
+    purchase_cents: number; shipment_cents: number};
+  retailers: {retailer_id: string; initial_stock: number; target: number; max_demand: number;
+    lead_time: number; holding_cents: number; shortage_cents: number; service_target: number}[];
+  targets: number[]; horizon: number; episodes: number; tuning_seed: number; test_seed: number;
+};
+export type EchelonCandidate = {
+  depot_target: number; total_cost_cents: number; mean_cost_cents: number;
+  mean_holding_cost_cents: number; mean_shortage_cost_cents: number; mean_purchased_units: number;
+  mean_dispatched_units: number; all_service_targets_met: boolean;
+  retailers: {retailer_id: string; demand: number; served: number; aggregate_fill_rate: number | null;
+    service_target: number; meets_service_target: boolean}[];
+};
+export type EchelonReport = {
+  schema_version: number; scope: string; status: "feasible" | "infeasible";
+  horizon: number; episodes_per_evaluation: number; tuning_seed: number; test_seed: number;
+  depot: EchelonRequest["depot"]; retailers: EchelonRequest["retailers"];
+  candidates: EchelonCandidate[]; selected_tuning: EchelonCandidate | null; held_out: EchelonCandidate | null;
+};
+
 export type RiskRequest = {
   episodes: number;
   seed: number;
@@ -133,6 +154,9 @@ export const api = {
   optimizeTransfers: (parameters: unknown) => request<{ report: TransferReport }>("/stock-transfers", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parameters),
+  }),
+  optimizeEchelon: (parameters: unknown) => request<{report: EchelonReport}>("/echelon-optimize", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parameters),
   }),
   create: (parameters: RiskRequest) => request<Run>("/risk-runs", {
     method: "POST", headers: { "Content-Type": "application/json" },

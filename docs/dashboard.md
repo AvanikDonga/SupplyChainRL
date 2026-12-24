@@ -70,6 +70,18 @@ The budget constrains weighted target positions, not physical inventory
 capacity. Results are synthetic, not guarantees of real-world service.
 See [portfolio optimization](portfolio-optimization.md).
 
+## Two-echelon planning workspace
+
+Select **Two-echelon planning** and load the editable synthetic JSON example.
+Configure the central depot, retailer targets and service floors, lead times,
+candidate targets, horizon and independent tuning/held-out seed blocks.
+The workspace calls `POST /api/v1/echelon-optimize`. The network diagram
+shows the supplier, depot and retailers; the report includes selected target,
+mean held-out cost, retailer fill rates and tuning candidate comparisons.
+An infeasible search omits held-out results. Export downloads the exact report,
+and results are not persisted or retained on leaving the workspace.
+See [two-echelon planning](echelon-planning.md) for model assumptions.
+
 ## Build and verification
 
 ```bash

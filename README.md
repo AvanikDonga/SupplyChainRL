@@ -134,6 +134,34 @@ See the [multi-warehouse guide](docs/multi-warehouse-optimization.md) for the JS
 interface, reproducible example and limitations. Transfers and network-correlated
 supply or demand are not modeled by this allocator.
 
+## Two-echelon replenishment planning
+
+Model one upstream supplier, a shared central depot and multiple retailers
+with fixed transit times, competing replenishment requests and service floors.
+
+```bash
+python -m src.echelon_planning --demo
+# Installed wheel: sc-echelon --demo
+```
+
+See the [two-echelon guide](docs/echelon-planning.md) for assumptions, input
+schema and tuning/held-out evaluation. The local dashboard also exposes this
+search in its **Two-echelon planning** workspace.
+
+### Supplier disruption stress test
+
+Evaluate a fixed central target against a temporary supplier order-capacity
+reduction with matched synthetic demand, per-period service and recovery-phase
+metrics, and paired changes in cost and lost sales.
+
+```bash
+python -m src.echelon_disruption --demo
+# Installed wheel: sc-echelon-disruption --demo
+```
+
+See [supplier disruption scenarios](docs/echelon-disruption.md) for the
+input schema, reproducible comparison and limitations.
+
 ## Architecture
 
 ```mermaid
