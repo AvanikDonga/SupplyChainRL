@@ -88,10 +88,13 @@ Select **Supplier disruption planning**, edit the depot and retailer JSON, and s
 fixed depot target, event start/duration/cap, horizon, episodes and seed.
 The workspace compares normal and disrupted supplier capacity using the
 same demand sequences. View aggregate service and paired cost/lost-unit
-differences, the shaded event-period chart, exact period metrics, phase
-service and retailer service floors. Export downloads the unmodified
-report. Invalid input preserves the last successful report, whose header
-shows the actual evaluated settings. Reports are not persisted.
+differences, the shaded event-period chart, rounded period metrics, phase
+service and retailer service floors. An N/A marker distinguishes missing
+fill rates (no demand) from zero service. Export downloads the unmodified
+report with full evaluated configuration and unrounded report values.
+Invalid input preserves the last successful report and identifies it in
+the error banner; the header summarizes selected evaluated settings.
+Reports are not persisted.
 See [supplier disruption](echelon-disruption.md) for the model limitations.
 
 ## Recovery optimization workspace
