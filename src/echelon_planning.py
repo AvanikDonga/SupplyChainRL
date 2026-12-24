@@ -69,7 +69,8 @@ def _allocate(requests: list[int], stock: int) -> list[int]:
 
 def _episode(depot: Depot, retailers: list[Retailer], target: int,
              horizon: int, seed: int, *, purchase_caps: tuple[int, ...] | None = None,
-             trace: list[dict] | None = None) -> dict:
+             trace: list[dict] | None = None,
+             target_schedule: tuple[int, ...] | None = None) -> dict:
     rng = random.Random(seed)
     stock = depot.initial_stock
     upstream = [0] * depot.lead_time
@@ -102,7 +103,8 @@ def _episode(depot: Depot, retailers: list[Retailer], target: int,
         for queue, quantity in zip(in_transit, allocations):
             queue.append(quantity)
         cap = depot.max_order if purchase_caps is None else purchase_caps[period]
-        order = min(cap, max(0, target - stock - sum(upstream)))
+        period_target = target if target_schedule is None else target_schedule[period]
+        order = min(cap, max(0, period_target - stock - sum(upstream)))
         upstream.append(order)
         purchased += order
         holding += stock * depot.holding_cents + sum(
