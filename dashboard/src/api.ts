@@ -50,6 +50,19 @@ export type PortfolioReport = {
   } | null;
 };
 
+export type NetworkRequest = Omit<PortfolioRequest, "skus"> & {
+  warehouses: {warehouse_id: string; capacity: number; skus: PortfolioSKU[]}[];
+};
+type WarehouseAllocation = NonNullable<PortfolioReport["allocation"]> & {
+  warehouse_id: string; planning_capacity: number;
+};
+export type NetworkReport = Omit<PortfolioReport, "skus" | "allocation"> & {
+  warehouses: {warehouse_id: string; planning_capacity: number; skus: PortfolioReport["skus"]}[];
+  allocation: (Omit<NonNullable<PortfolioReport["allocation"]>, "items"> & {
+    warehouses: WarehouseAllocation[];
+  }) | null;
+};
+
 export type EchelonRequest = {
   depot: {initial_stock: number; lead_time: number; max_order: number; holding_cents: number;
     purchase_cents: number; shipment_cents: number};
@@ -175,6 +188,10 @@ export const api = {
     body: JSON.stringify(parameters),
   }),
   optimizePortfolio: (parameters: PortfolioRequest) => request<{ report: PortfolioReport }>("/portfolio-optimize", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(parameters),
+  }),
+  optimizeNetwork: (parameters: NetworkRequest) => request<{ report: NetworkReport }>("/network-optimize", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parameters),
   }),

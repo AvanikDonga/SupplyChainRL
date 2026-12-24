@@ -26,6 +26,7 @@ can import training reports into this database so they appear in the API.
 | POST | /api/v1/risk-runs | Generate and save a synthetic risk report |
 | POST | /api/v1/optimize | Compare inventory targets, return a non-persisted optimization report |
 | POST | /api/v1/portfolio-optimize | Allocate SKU targets under a shared planning budget |
+| POST | /api/v1/network-optimize | Allocate location-SKU targets under local and network budgets |
 | POST | /api/v1/echelon-optimize | Search central depot targets against retailer service floors |
 | POST | /api/v1/echelon-disruption | Compare matched normal and disrupted supplier-capacity scenarios |
 | POST | /api/v1/recovery-optimize | Tune a temporary recovery buffer and independently evaluate the selected policy |
@@ -167,3 +168,20 @@ or authorization for stored reports. Use only synthetic or authorized data.
 
 The API tests exercise actual Python simulation and SQLite storage; CI also
 runs the native Rust endpoint and compares results against the reference.
+
+## Warehouse network optimization
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/network-optimize \
+  -H 'Content-Type: application/json' \
+  -d '{"warehouses":[{"warehouse_id":"North","capacity":30,"skus":[{"sku_id":"A","targets":[10,20,30],"service_target":0.1}]},{"warehouse_id":"South","capacity":30,"skus":[{"sku_id":"A","targets":[10,20,30],"service_target":0.1}]}],"capacity":50,"episodes":3}'
+```
+
+Returns `{"report": ...}` with the same schema as the [network CLI](multi-warehouse-optimization.md).
+API-specific limits are 2–500 episodes and 32-bit nonnegative seeds.
+The request uses strict nested schemas, local and network capacity constraints,
+bounded simulation and search work, and shared simulation locking.
+An infeasible tuning allocation returns HTTP 200 with null allocation;
+invalid configuration returns 422, concurrent simulation returns 429, and
+internal failure returns 503 without exposing implementation error text.
+Reports are not persisted.

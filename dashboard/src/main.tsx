@@ -5,6 +5,7 @@ import { api } from "./api";
 import type { Health, Metric, RiskRequest, RunSummary, Selected } from "./api";
 import { OptimizationWorkspace } from "./optimization";
 import { PortfolioWorkspace } from "./portfolio";
+import { NetworkWorkspace } from "./network";
 import { EchelonWorkspace } from "./echelon";
 import { DisruptionWorkspace } from "./disruption";
 import { RecoveryWorkspace } from "./recovery";
@@ -26,7 +27,7 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : "
 const policyColor = (name: string) => name === "no_order" ? "neutral" : name.startsWith("buffered") ? "accent" : "blue";
 
 function App() {
-  const [mode, setMode] = useState<"risk" | "optimize" | "portfolio" | "echelon" | "disruption" | "recovery">("risk");
+  const [mode, setMode] = useState<"risk" | "optimize" | "portfolio" | "echelon" | "disruption" | "recovery" | "network">("risk");
   const [optimizing, setOptimizing] = useState(false);
   const [settings, setSettings] = useState(defaults);
   const [health, setHealth] = useState<Health | null>(null);
@@ -112,6 +113,8 @@ function App() {
         onClick={() => setMode("optimize")}>Inventory optimization</button>
       <button type="button" aria-pressed={mode === "portfolio"} disabled={!!busy || optimizing}
         onClick={() => setMode("portfolio")}>Multi-SKU planning</button>
+      <button type="button" aria-pressed={mode === "network"} disabled={!!busy || optimizing}
+        onClick={() => setMode("network")}>Warehouse network</button>
       <button type="button" aria-pressed={mode === "echelon"} disabled={!!busy || optimizing}
         onClick={() => setMode("echelon")}>Two-echelon planning</button>
       <button type="button" aria-pressed={mode === "disruption"} disabled={!!busy || optimizing}
@@ -121,6 +124,7 @@ function App() {
     </nav>
     {mode === "optimize" ? <OptimizationWorkspace online={!!health} connecting={busy === "connect"}
       reconnect={() => void connect()} onBusy={setOptimizing}/> : mode === "portfolio" ? <PortfolioWorkspace online={!!health}
+      connecting={busy === "connect"} reconnect={() => void connect()} onBusy={setOptimizing}/> : mode === "network" ? <NetworkWorkspace online={!!health}
       connecting={busy === "connect"} reconnect={() => void connect()} onBusy={setOptimizing}/> : mode === "echelon" ? <EchelonWorkspace online={!!health}
       connecting={busy === "connect"} reconnect={() => void connect()} onBusy={setOptimizing}/> : mode === "disruption" ? <DisruptionWorkspace online={!!health}
       connecting={busy === "connect"} reconnect={() => void connect()} onBusy={setOptimizing}/> : mode === "recovery" ? <RecoveryWorkspace online={!!health}

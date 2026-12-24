@@ -132,3 +132,19 @@ running, then visit http://127.0.0.1:4173.
 The service remains a single-user local research tool without authentication.
 Do not bind the API or development server to a public interface. A production
 reverse proxy, authorization and deployment are separate concerns.
+
+## Warehouse network planning
+
+Open **Warehouse network** to run the multi-warehouse allocator against a
+shared budget. The prefilled example matches the CLI's synthetic two-site
+benchmark (North and South). Edit the warehouse JSON array to add sites, local
+budgets and SKU configurations; edit shared capacity, episodes and seeds
+separately. Select a warehouse card to filter the allocation table. The
+candidate tables retain tuning results even when no feasible allocation exists.
+Export the complete report as JSON. Failed requests preserve the previous
+successful report; optimization runs are not written to the risk/training
+registry. The API validates nested schemas and total work.
+
+See [multi-warehouse planning](multi-warehouse-optimization.md) for the
+input schema, seed independence and limitations. The weighted budget is a
+target-position budget rather than a hard physical storage limit.
