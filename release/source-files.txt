@@ -26,6 +26,7 @@ dashboard/src/optimization.tsx
 dashboard/src/portfolio.tsx
 dashboard/src/procurement.tsx
 dashboard/src/recovery.tsx
+dashboard/src/replenishment.tsx
 dashboard/src/styles.css
 dashboard/src/transfers.tsx
 dashboard/tests/dashboard.spec.ts

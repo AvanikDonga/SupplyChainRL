@@ -24,6 +24,7 @@ from src.echelon_planning import from_json as echelon_from_json
 from src.echelon_disruption import from_json as disruption_from_json
 from src.recovery_optimization import from_json as recovery_from_json
 from src.procurement import from_json as procurement_from_json
+from src.replenishment_planning import plan_replenishment
 
 PORTFOLIO = {
     "skus": [{"sku_id": "A", "targets": [10, 20, 30], "service_target": 0.1},
@@ -65,6 +66,9 @@ RECOVERY = {**DISRUPTION, "boosts": [5, 10], "recovery_periods": [2, 4]}
 
 PROCUREMENT = json.loads((Path(__file__).resolve().parents[1] / "examples/procurement.json").read_text())
 
+REPLENISHMENT = json.loads((Path(__file__).resolve().parents[1] / "examples/replenishment.json").read_text())
+REPLENISHMENT_CSV = (Path(__file__).resolve().parents[1] / "examples/demand-seasonal.csv").read_text()
+
 SETTINGS = {"episodes": 5, "bootstrap_samples": 10, "seed": 123}
 
 
@@ -95,6 +99,67 @@ class ApiTests(unittest.TestCase):
         # Fresh application, same SQLite storage.
         with TestClient(create_app(self.path)) as client:
             self.assertEqual(client.get(f"/api/v1/runs/{run_id}").json(), data)
+
+    def test_replenishment_api_matches_core_and_no_persistence(self):
+        with TestClient(create_app(self.path)) as client:
+            for config in (REPLENISHMENT, {**REPLENISHMENT, "on_hand_units": 200},
+                           {**REPLENISHMENT, "deadline_days": 0}):
+                response = client.post("/api/v1/replenishment-plan",
+                                       json={"csv_text": REPLENISHMENT_CSV, "config": config})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json(), {"report": plan_replenishment(REPLENISHMENT_CSV, config)})
+            self.assertEqual(client.get("/api/v1/runs").json(), [])
+
+    def test_replenishment_api_rejects_invalid_and_redacts(self):
+        payload = {"csv_text": REPLENISHMENT_CSV, "config": REPLENISHMENT}
+        invalid = [
+            {"csv_text": "PRIVATE MARKER"}, {"csv_text": "é" * 5001},
+            {"csv_text": "a" * 10001},
+            {"csv_text": "date,warehouse_id,sku_id,demand_units\n2026-01-01,North,Widget-A,2\n"},
+            {"config": {**REPLENISHMENT, "warehouse_id": "Absent"}},
+            {"config": {**REPLENISHMENT, "model": "PRIVATE MARKER"}},
+            {"config": {**REPLENISHMENT, "confirmed_inbound_units": True}},
+            {"config": {**REPLENISHMENT, "deadline_days": 8}},
+            {"config": {**REPLENISHMENT, "buffer_units": 2001}},
+            {"config": {**REPLENISHMENT, "suppliers": []}},
+            {"config": {**REPLENISHMENT, "suppliers": [{**REPLENISHMENT["suppliers"][0], "capacity": 2001}]}},
+            {"config": {**REPLENISHMENT, "extra": "PRIVATE MARKER"}},
+        ]
+        with TestClient(create_app(self.path)) as client:
+            for update in invalid:
+                response = client.post("/api/v1/replenishment-plan", json={**payload, **update})
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertNotIn("PRIVATE MARKER", response.text)
+            with patch("src.api.plan_replenishment", side_effect=RuntimeError("private path")):
+                response = client.post("/api/v1/replenishment-plan", json=payload)
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private path", response.text)
+            self.assertEqual(client.post("/api/v1/replenishment-plan", json=payload).status_code, 200)
+
+    def test_replenishment_shares_simulation_lock(self):
+        entered, release = Event(), Event()
+        responses = []
+        payload = {"csv_text": REPLENISHMENT_CSV, "config": REPLENISHMENT}
+
+        def delayed(csv_text, config):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test synchronization failed")
+            return plan_replenishment(csv_text, config)
+
+        with TestClient(create_app(self.path)) as client, patch("src.api.plan_replenishment", delayed):
+            thread = Thread(target=lambda: responses.append(client.post("/api/v1/replenishment-plan", json=payload)))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(client.post("/api/v1/procurement-optimize", json=PROCUREMENT).status_code, 429)
+                self.assertEqual(client.post("/api/v1/demand-forecast", json={"csv_text": REPLENISHMENT_CSV}).status_code, 429)
+                self.assertEqual(client.post("/api/v1/replenishment-plan", json=payload).status_code, 429)
+            finally:
+                release.set()
+                thread.join(6)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(responses[0].status_code, 200)
 
     def test_procurement_matches_core_and_does_not_persist(self):
         with TestClient(create_app(self.path)) as client:

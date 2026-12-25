@@ -31,6 +31,7 @@ from .recovery_optimization import from_json as recovery_from_json
 from .demand_forecast import MAX_HORIZON, MAX_WINDOW, evaluate_history
 
 from .procurement import MAX_SUPPLIERS, MAX_UNITS, from_json as procurement_from_json
+from .replenishment_planning import plan_replenishment
 
 MAX_FORECAST_CSV_BYTES = 10_000
 
@@ -223,6 +224,29 @@ class ProcurementRequest(BaseModel):
     deadline_days: int = Field(ge=0, le=365)
     shortage_cost_cents: int = Field(ge=0, le=LIMIT)
     suppliers: list[ProcurementSupplierRequest] = Field(min_length=1, max_length=MAX_SUPPLIERS)
+
+
+class ReplenishmentConfigRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    warehouse_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+    sku_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+    model: Literal["historical_mean", "trailing_mean", "exponential_smoothing", "seasonal_naive"]
+    horizon: int = Field(ge=1, le=MAX_HORIZON)
+    window: int = Field(ge=1, le=MAX_WINDOW)
+    period: int = Field(ge=1, le=MAX_WINDOW)
+    alpha: float = Field(gt=0, le=1, allow_inf_nan=False)
+    on_hand_units: int = Field(ge=0, le=LIMIT)
+    confirmed_inbound_units: int = Field(ge=0, le=LIMIT)
+    buffer_units: int = Field(ge=0, le=LIMIT)
+    deadline_days: int = Field(ge=0, le=MAX_HORIZON)
+    shortage_cost_cents: int = Field(ge=0, le=LIMIT)
+    suppliers: list[ProcurementSupplierRequest] = Field(min_length=1, max_length=MAX_SUPPLIERS)
+
+
+class ReplenishmentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    csv_text: str = Field(min_length=1, max_length=MAX_FORECAST_CSV_BYTES)
+    config: ReplenishmentConfigRequest
 
 
 class DemandForecastRequest(BaseModel):
@@ -464,6 +488,28 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
             except (RuntimeError, OSError) as exc:
                 LOG.error("Procurement optimization failed")
                 raise HTTPException(status_code=503, detail="Optimization failed.") from exc
+            return {"report": report}
+        finally:
+            simulation_lock.release()
+
+    @app.post("/api/v1/replenishment-plan")
+    def replenishment_plan(request: ReplenishmentRequest):
+        """Connect a validated demand history to a non-persisting aggregate plan."""
+        if not simulation_lock.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another simulation is running.")
+        try:
+            try:
+                if len(request.csv_text.encode("utf-8")) > MAX_FORECAST_CSV_BYTES:
+                    raise ValueError("CSV too large")
+                report = plan_replenishment(request.csv_text, request.config.model_dump())
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Invalid replenishment history, configuration or search limits. Check selected series, history length and net requirement."
+                ) from exc
+            except (RuntimeError, OSError) as exc:
+                LOG.error("Replenishment planning failed")
+                raise HTTPException(status_code=503, detail="Planning failed.") from exc
             return {"report": report}
         finally:
             simulation_lock.release()
