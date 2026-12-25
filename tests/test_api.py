@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -22,6 +23,7 @@ from src.stock_transfers import from_json as transfers_from_json
 from src.echelon_planning import from_json as echelon_from_json
 from src.echelon_disruption import from_json as disruption_from_json
 from src.recovery_optimization import from_json as recovery_from_json
+from src.procurement import from_json as procurement_from_json
 
 PORTFOLIO = {
     "skus": [{"sku_id": "A", "targets": [10, 20, 30], "service_target": 0.1},
@@ -61,6 +63,8 @@ DISRUPTION = {
 
 RECOVERY = {**DISRUPTION, "boosts": [5, 10], "recovery_periods": [2, 4]}
 
+PROCUREMENT = json.loads((Path(__file__).resolve().parents[1] / "examples/procurement.json").read_text())
+
 SETTINGS = {"episodes": 5, "bootstrap_samples": 10, "seed": 123}
 
 
@@ -91,6 +95,63 @@ class ApiTests(unittest.TestCase):
         # Fresh application, same SQLite storage.
         with TestClient(create_app(self.path)) as client:
             self.assertEqual(client.get(f"/api/v1/runs/{run_id}").json(), data)
+
+    def test_procurement_matches_core_and_does_not_persist(self):
+        with TestClient(create_app(self.path)) as client:
+            for config in (PROCUREMENT, {**PROCUREMENT, "deadline_days": 0},
+                           {**PROCUREMENT, "required_units": 0}):
+                response = client.post("/api/v1/procurement-optimize", json=config)
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json(), {"report": procurement_from_json(config)})
+            self.assertEqual(client.get("/api/v1/runs").json(), [])
+
+    def test_procurement_rejects_invalid_and_excessive_work(self):
+        supplier = PROCUREMENT["suppliers"][0]
+        oversized = [{**supplier, "supplier_id": f"S{i}", "capacity": 2000}
+                     for i in range(12)]
+        invalid = [
+            {"sku_id": "PRIVATE MARKER"}, {"required_units": True},
+            {"deadline_days": 366}, {"shortage_cost_cents": -1},
+            {"suppliers": []}, {"suppliers": [supplier] * 2},
+            {"suppliers": [{**supplier, "capacity": 2001}]},
+            {"suppliers": [{**supplier, "lead_time_days": "PRIVATE MARKER"}]},
+            {"suppliers": [{**supplier, "extra": "PRIVATE MARKER"}]},
+            {"required_units": 2000, "suppliers": oversized},
+        ]
+        with TestClient(create_app(self.path)) as client:
+            for update in invalid:
+                response = client.post("/api/v1/procurement-optimize", json={**PROCUREMENT, **update})
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertNotIn("PRIVATE MARKER", response.text)
+            with patch("src.api.procurement_from_json", side_effect=OSError("private path")):
+                response = client.post("/api/v1/procurement-optimize", json=PROCUREMENT)
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private path", response.text)
+            self.assertEqual(client.post("/api/v1/procurement-optimize", json=PROCUREMENT).status_code, 200)
+
+    def test_procurement_shares_simulation_lock(self):
+        entered, release = Event(), Event()
+        responses = []
+
+        def delayed(data):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test synchronization failed")
+            return procurement_from_json(data)
+
+        with TestClient(create_app(self.path)) as client, patch("src.api.procurement_from_json", delayed):
+            thread = Thread(target=lambda: responses.append(
+                client.post("/api/v1/procurement-optimize", json=PROCUREMENT)))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
+                self.assertEqual(client.post("/api/v1/procurement-optimize", json=PROCUREMENT).status_code, 429)
+            finally:
+                release.set()
+                thread.join(6)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(responses[0].status_code, 200)
 
     def test_demand_forecast_parity_and_no_persistence(self):
         from src.demand_forecast import evaluate_history
