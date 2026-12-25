@@ -1,4 +1,4 @@
-# Forecast-driven replenishment planning (development preview)
+# Forecast-driven replenishment planning (v0.4.0 research preview)
 
 This workflow connects the validated daily demand history,
 [forecast evaluation](demand-forecast.md) and [procurement allocation](procurement.md)
@@ -10,7 +10,7 @@ python -m src.replenishment_planning --history examples/demand-seasonal.csv --in
 ```
 
 Use the same arguments with `sc-replenishment` after installing the
-development package. Both files are bounded to 1 MB. The JSON requires
+source package. Both files are bounded to 1 MB. The JSON requires
 warehouse and SKU IDs, one explicit model name (historical_mean,
 trailing_mean, exponential_smoothing or seasonal_naive), horizon, window,
 period, alpha, usable on-hand units at the last observation, confirmed inbound

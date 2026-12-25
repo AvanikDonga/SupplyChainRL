@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 — forecast-driven replenishment preview
+
+### Features
+
+- Validate contiguous daily warehouse/SKU demand history from CSV and report descriptive statistics without imputing missing days.
+- Compare historical mean, moving average, exponential smoothing and seasonal naive models using a chronological fixed-origin holdout; refit on all observations for unscored future point forecasts.
+- Optimize exact single-SKU procurement allocation across eligible suppliers with integer capacities, deterministic lead times, unit prices, fixed order fees and explicit unmet-demand penalties.
+- Connect an explicitly selected forecast model to aggregate inventory netting and supplier allocation, including usable on-hand stock, confirmed inbound quantity and a user-chosen buffer.
+- Run the new workflows through installed CLI commands, bounded local REST endpoints and interactive dashboard workspaces with exact JSON exports.
+- Reproduce the complete synthetic forecast-to-procurement workflow with checked fixtures and installed-package smoke tests.
+
+### Limitations
+
+- Daily demand must be observed, not inferred from stockout-censored sales. Holdout metrics do not independently validate models selected after viewing those same metrics. No statistical uncertainty interval or automatic model selection is provided.
+- The net requirement is an aggregate target across the forecast horizon. Existing confirmed receipts are assumed by horizon end; the plan does not guarantee stock availability on each day. The buffer is user-defined, not calibrated safety stock.
+- Procurement uses one SKU, one delivery deadline, integer quantities and deterministic supplier capacities and lead times. Unmet units can be optimal under the configured penalty; recommendations are not executed orders.
+- The API remains unauthenticated and intended for trusted local research use. Forecast, procurement and replenishment reports do not persist to the registry. Synthetic costs are modeled values, not realized business savings.
+
 ## 0.3.0 — network planning preview
 
 ### Features

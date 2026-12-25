@@ -63,6 +63,21 @@ The Python wheel contains only the Python package, not the example files,
 dashboard or native/managed tools. All reports use synthetic scenarios;
 results do not guarantee operational service or savings.
 
+## Forecast-driven replenishment examples
+
+From the source checkout after installing the package:
+
+```bash
+sc-demand-history --input examples/demand-seasonal.csv
+sc-demand-forecast --input examples/demand-seasonal.csv
+sc-procurement --demo
+sc-replenishment --history examples/demand-seasonal.csv --input examples/replenishment.json
+```
+
+The [forecast-to-procurement walkthrough](forecast-procurement-walkthrough.md)
+shows exact synthetic results and equivalent local API and dashboard usage.
+The wheel does not bundle the source-checkout examples.
+
 ## Optional features
 
 | Install command (from checkout) | Function |
@@ -90,5 +105,5 @@ python -m build
 
 Build output is in dist/. CI installs the resulting wheel into a clean
 environment and exercises the CLI and SQLite schema from an unrelated
-working directory. Version 0.3.0 is an early source preview. It does not promise stable APIs;
+working directory. Version 0.4.0 is an early source preview. It does not promise stable APIs;
 package registry publication is not included.

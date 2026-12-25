@@ -69,6 +69,7 @@ docs/dotnet-report.md
 docs/echelon-disruption.md
 docs/echelon-planning.md
 docs/experiment-registry.md
+docs/forecast-procurement-walkthrough.md
 docs/installation.md
 docs/inventory-simulator.md
 docs/multi-warehouse-optimization.md
@@ -172,6 +173,7 @@ tests/test_portfolio_optimization.py
 tests/test_procurement.py
 tests/test_recovery_optimization.py
 tests/test_release_snapshot.py
+tests/test_release_version.py
 tests/test_replenishment_planning.py
 tests/test_research_study.py
 tests/test_risk_analysis.py

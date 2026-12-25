@@ -1,4 +1,4 @@
-# Multi-supplier procurement allocation (development preview)
+# Multi-supplier procurement allocation (v0.4.0 research preview)
 
 This deterministic, single-SKU planning model allocates a known net
 requirement among suppliers for one delivery deadline. It is not an
@@ -10,7 +10,7 @@ python -m src.procurement --demo
 python -m src.procurement --input examples/procurement.json
 ```
 
-After installing the development package, use `sc-procurement` with the same
+After installing the source package, use `sc-procurement` with the same
 arguments. The synthetic example requires 100 units within five days.
 
 | Supplier | Capacity | Unit cost (cents) | Fixed fee (cents) | Lead time (days) |
