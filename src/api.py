@@ -28,6 +28,9 @@ from .stock_transfers import from_json as transfers_from_json
 from .echelon_planning import from_json as echelon_from_json
 from .echelon_disruption import from_json as disruption_from_json
 from .recovery_optimization import from_json as recovery_from_json
+from .demand_forecast import MAX_HORIZON, MAX_WINDOW, evaluate_history
+
+MAX_FORECAST_CSV_BYTES = 10_000
 
 LOG = logging.getLogger(__name__)
 RunId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")]
@@ -200,6 +203,15 @@ class RecoveryRequest(BaseModel):
         if len(self.boosts) * len(self.recovery_periods) > 99:
             raise PydanticCustomError("recovery_policy_grid_limit", RECOVERY_GRID_LIMIT_MESSAGE)
         return self
+
+
+class DemandForecastRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    csv_text: str = Field(min_length=1, max_length=MAX_FORECAST_CSV_BYTES)
+    horizon: int = Field(default=7, ge=1, le=MAX_HORIZON)
+    window: int = Field(default=7, ge=1, le=MAX_WINDOW)
+    period: int = Field(default=7, ge=1, le=MAX_WINDOW)
+    alpha: float = Field(default=0.3, gt=0, le=1, allow_inf_nan=False)
 
 
 def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
@@ -413,6 +425,27 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
             except (RuntimeError, OSError) as exc:
                 LOG.error("Recovery optimization failed", exc_info=exc)
                 raise HTTPException(status_code=503, detail="Optimization failed.") from exc
+            return {"report": report}
+        finally:
+            simulation_lock.release()
+
+    @app.post("/api/v1/demand-forecast")
+    def demand_forecast(request: DemandForecastRequest):
+        """Evaluate bounded CSV histories without persisting or logging data."""
+        if not simulation_lock.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another simulation is running.")
+        try:
+            try:
+                if len(request.csv_text.encode("utf-8")) > MAX_FORECAST_CSV_BYTES:
+                    raise ValueError("CSV too large")
+                report = evaluate_history(request.csv_text, horizon=request.horizon,
+                                          window=request.window, period=request.period,
+                                          alpha=request.alpha)
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Invalid daily demand CSV or forecasting settings. Check dates, duplicate/missing days, quantities and the 10 KB CSV limit.",
+                ) from exc
             return {"report": report}
         finally:
             simulation_lock.release()

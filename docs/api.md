@@ -30,6 +30,7 @@ can import training reports into this database so they appear in the API.
 | POST | /api/v1/stock-transfers | Recommend direct single-SKU stock transfers |
 | POST | /api/v1/echelon-optimize | Search central depot targets against retailer service floors |
 | POST | /api/v1/echelon-disruption | Compare matched normal and disrupted supplier-capacity scenarios |
+| POST | /api/v1/demand-forecast | Compare historical demand baselines (development preview) |
 | POST | /api/v1/recovery-optimize | Tune a temporary recovery buffer and independently evaluate the selected policy |
 | GET | /api/v1/runs | List run metadata, optionally filtered by kind |
 | GET | /api/v1/runs/{run_id} | Retrieve full stored JSON |
@@ -202,3 +203,17 @@ An admissible configuration can yield an empty transfer list (HTTP 200).
 Invalid configuration returns 422, concurrent simulations 429, internal
 failure 503. The endpoint is read-only with respect to stored experiments
 and does not execute shipments or modify inventory.
+
+
+## Demand forecasting (development preview)
+
+POST `/api/v1/demand-forecast` accepts a JSON object with `csv_text` (daily
+demand CSV), optional integer `horizon` (1–90), `window` and `period`
+(1–365), and numeric `alpha` (0 < alpha <= 1). Defaults are 7, 7, 7, 0.3.
+The local HTTP interface limits CSV content to 10,000 UTF-8 bytes; the
+Compose proxy also limits the encoded request body to 16 KiB. Larger
+datasets can use the CLI (1 MB CSV limit). Malformed input returns 422
+without echoing raw values. Report shape matches the
+[forecast CLI](demand-forecast.md), wrapped as `{"report": ...}`. Reports
+are not stored in the experiment registry. The service is unauthenticated
+and intended only for trusted local use.
