@@ -19,6 +19,7 @@ dashboard/playwright.config.ts
 dashboard/src/api.ts
 dashboard/src/disruption.tsx
 dashboard/src/echelon.tsx
+dashboard/src/forecast.tsx
 dashboard/src/main.tsx
 dashboard/src/network.tsx
 dashboard/src/optimization.tsx

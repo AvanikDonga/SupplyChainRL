@@ -549,3 +549,31 @@ test("stock transfers displays real recommendation, filters lanes, exports and h
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test("demand forecast uses real API and separates holdout from future", async ({page, request}) => {
+  await page.goto("/");
+  await expect(page.getByText("Local API online")).toBeVisible();
+  await page.getByRole("button", {name:"Demand forecasting", exact:true}).click();
+  const csv = await page.getByLabel("Daily demand CSV").inputValue();
+  const before = await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
+  await page.getByRole("button", {name:"Compare forecasts"}).click();
+  await expect(page.getByRole("heading", {name:"Holdout accuracy"})).toBeVisible();
+  await expect(page.getByRole("row").filter({hasText:"Seasonal naive"})).toContainText("0%");
+  await expect(page.getByText("Future predictions (refit on all observations)")).toBeVisible();
+  await expect(page.getByRole("row").filter({hasText:"2026-01-29"})).toContainText("10");
+  await page.getByLabel("Warehouse / SKU").selectOption("1");
+  await expect(page.getByRole("row").filter({hasText:"2026-01-29"})).toContainText("5");
+  const response = await request.post("http://127.0.0.1:8000/api/v1/demand-forecast", {data:{csv_text:csv}});
+  expect(response.ok()).toBeTruthy();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", {name:"Export forecast JSON"}).click();
+  expect((await downloadPromise).suggestedFilename()).toBe("demand-forecast.json");
+  expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByLabel("Daily demand CSV").fill("bad input");
+  await expect(page.getByRole("status")).toContainText("Previous report");
+  await page.getByRole("button", {name:"Compare forecasts"}).click();
+  await expect(page.getByRole("alert")).toContainText("Previous report");
+  await expect(page.getByRole("heading", {name:"Holdout accuracy"})).toBeVisible();
+});

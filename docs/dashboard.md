@@ -163,3 +163,17 @@ The example recommends 50 units of transfers at 1,300 cents shipping cost
 and 650 cents remaining shortage penalty. These are synthetic modeled values.
 The endpoint does not execute shipments, modify records or persist experiments.
 See [stock transfer optimization](stock-transfers.md) for model limits.
+
+
+## Demand forecasting workspace (development preview)
+
+Select **Demand forecasting**, paste a daily demand CSV or load the
+synthetic example, set the horizon, moving average window, seasonal
+period and smoothing alpha, and compare forecasts. Inspect per-series
+holdout MAE, RMSE, WAPE and signed mean error, then choose a model to
+compare daily actuals against holdout predictions and unscored future
+estimates. Short histories are retained with an explicit status. Editing
+settings keeps the previous report clearly marked until a successful
+comparison. The workspace exports JSON without saving a registry run.
+The API accepts up to 10 KB of UTF-8 CSV; larger files use the CLI.
+Use the [forecast evaluation guide](demand-forecast.md) for limitations.

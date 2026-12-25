@@ -92,6 +92,29 @@ class ApiTests(unittest.TestCase):
         with TestClient(create_app(self.path)) as client:
             self.assertEqual(client.get(f"/api/v1/runs/{run_id}").json(), data)
 
+    def test_demand_forecast_parity_and_no_persistence(self):
+        from src.demand_forecast import evaluate_history
+        csv_text = (Path(__file__).resolve().parents[1] / "examples/demand-seasonal.csv").read_text()
+        with TestClient(create_app(self.path)) as client:
+            response = client.post("/api/v1/demand-forecast", json={"csv_text": csv_text})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["report"], evaluate_history(csv_text))
+            self.assertEqual(client.get("/api/v1/runs").json(), [])
+
+    def test_demand_forecast_invalid_and_redacted(self):
+        valid = "date,warehouse_id,sku_id,demand_units\n2026-01-01,A,X,0\n"
+        with TestClient(create_app(self.path)) as client:
+            for invalid in ({"csv_text": "PRIVATE_MARKER"},
+                            {"csv_text": "é" * 5001}, {"csv_text": "a" * 10001},
+                            {"csv_text": valid, "horizon": True}, {"csv_text": valid, "alpha": 0},
+                            {"csv_text": valid, "window": 366}, {"csv_text": valid, "path": "PRIVATE_MARKER"}):
+                response = client.post("/api/v1/demand-forecast", json=invalid)
+                self.assertEqual(response.status_code, 422)
+                self.assertNotIn("PRIVATE_MARKER", response.text)
+            result = client.post("/api/v1/demand-forecast", json={"csv_text": valid})
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json()["report"]["insufficient_history_count"], 1)
+
     def test_request_validation_and_missing_resources(self):
         with TestClient(create_app(self.path)) as client:
             for invalid in ({"episodes": 501}, {"bootstrap_samples": 501}, {"seed": -1},

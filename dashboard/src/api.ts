@@ -1,3 +1,17 @@
+export type ForecastRequest = {csv_text: string; horizon: number; window: number; period: number; alpha: number};
+export type ForecastModel = "historical_mean" | "trailing_mean" | "exponential_smoothing" | "seasonal_naive";
+export type ForecastMetrics = {mae: number; rmse: number; wape: number | null; mean_error: number};
+type ForecastSeriesBase = {warehouse_id: string; sku_id: string; observations: number; first_date: string; last_date: string};
+export type ForecastSeries = ForecastSeriesBase & (
+  {status: "insufficient_history"; required_observations: number} |
+  {status: "evaluated"; training_observations: number; training_end: string; holdout_dates: string[];
+    holdout_actual_units: number[]; future_dates: string[];
+    models: Record<ForecastModel, {holdout_prediction_units: number[]; holdout_metrics: ForecastMetrics; future_prediction_units: number[]}>}
+);
+export type ForecastReport = {schema_version: number; kind: "daily_demand_forecast_comparison";
+  horizon_days: number; trailing_window_days: number; seasonal_period_days: number; smoothing_alpha: number;
+  series_count: number; evaluated_series_count: number; insufficient_history_count: number; series: ForecastSeries[]};
+
 export type InventoryConfig = {
   horizon: number; initial_stock: number; max_order: number; max_demand: number;
   lead_time: number; supplier_fill_prob: number; holding: number; shortage: number;
@@ -181,7 +195,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       const body: { detail?: unknown } = await response.json();
       if (typeof body.detail === "string") message = body.detail;
       else if (response.status === 422) {
-        message = path === "/stock-transfers"
+        message = path === "/demand-forecast"
+          ? "Check the daily demand CSV and forecasting settings."
+          : path === "/stock-transfers"
           ? "Check the stock transfer configuration: sites, lanes and their fields."
           : Array.isArray(body.detail) && body.detail.some((error: unknown) =>
           typeof error === "object" && error !== null && "type" in error &&
@@ -196,6 +212,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 export const api = {
   health: () => request<Health>("/health"),
+  forecastDemand: (parameters: ForecastRequest) => request<{report: ForecastReport}>("/demand-forecast", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(parameters),
+  }),
   runs: () => request<RunSummary[]>("/runs?limit=100"),
   run: (id: string) => request<Run>("/runs/" + encodeURIComponent(id)),
   metrics: (id: string) => request<Metric[]>("/runs/" + encodeURIComponent(id) + "/metrics"),
