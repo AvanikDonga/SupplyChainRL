@@ -29,7 +29,8 @@ fee); none of the requirement is unmet. The no-purchase penalty is
 
 The JSON requires `sku_id`, `required_units`, `deadline_days`,
 `shortage_cost_cents` (per unmet unit) and a list of `suppliers` with
-the five fields shown in the example. Every supplier ID must be unique.
+the five fields shown in the example. JSON files with duplicate object keys
+(including within supplier entries) are rejected. Every supplier ID must be unique.
 IDs are 1–64 ASCII letters, digits, periods, underscores or hyphens,
 starting with an alphanumeric character. Quantities are integers from
 0 to 2,000, lead times and deadlines are 0–365 calendar days, and costs
