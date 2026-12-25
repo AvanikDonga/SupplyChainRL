@@ -1,4 +1,4 @@
-# Daily demand history (development preview)
+# Daily demand history (v0.4.0 research preview)
 
 Use a local UTF-8 CSV to validate observed demand before fitting future
 forecasting models. This is a descriptive summary, not a forecast or an
@@ -25,7 +25,7 @@ From a source checkout:
 python -m src.demand_history --input examples/demand-history.csv
 ```
 
-After installing the current development package:
+After installing the source package:
 
 ```bash
 sc-demand-history --input examples/demand-history.csv

@@ -1,4 +1,4 @@
-# Historical demand forecasting (development preview)
+# Historical demand forecasting (v0.4.0 research preview)
 
 Compare four dependency-free baselines using the validated
 [daily demand CSV contract](demand-history.md). Each warehouse/SKU is modeled
@@ -17,7 +17,7 @@ independently, in calendar days.
 python -m src.demand_forecast --input examples/demand-seasonal.csv --horizon 7 --window 7 --period 7 --alpha 0.3
 ```
 
-After installing the development package, the same arguments work with
+After installing the source package, the same arguments work with
 `sc-demand-forecast`. The example contains two fictitious warehouse/SKU
 series, each with four weeks of exactly repeated daily demand; the final
 week is reserved for evaluation. The seasonal naive baseline achieves

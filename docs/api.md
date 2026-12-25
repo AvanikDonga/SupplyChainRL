@@ -30,9 +30,9 @@ can import training reports into this database so they appear in the API.
 | POST | /api/v1/stock-transfers | Recommend direct single-SKU stock transfers |
 | POST | /api/v1/echelon-optimize | Search central depot targets against retailer service floors |
 | POST | /api/v1/echelon-disruption | Compare matched normal and disrupted supplier-capacity scenarios |
-| POST | /api/v1/replenishment-plan | Connect a selected demand forecast to aggregate replenishment and procurement (development preview) |
-| POST | /api/v1/procurement-optimize | Recommend bounded single-SKU supplier allocations (development preview) |
-| POST | /api/v1/demand-forecast | Compare historical demand baselines (development preview) |
+| POST | /api/v1/replenishment-plan | Connect a selected demand forecast to aggregate replenishment and procurement (v0.4.0 research preview) |
+| POST | /api/v1/procurement-optimize | Recommend bounded single-SKU supplier allocations (v0.4.0 research preview) |
+| POST | /api/v1/demand-forecast | Compare historical demand baselines (v0.4.0 research preview) |
 | POST | /api/v1/recovery-optimize | Tune a temporary recovery buffer and independently evaluate the selected policy |
 | GET | /api/v1/runs | List run metadata, optionally filtered by kind |
 | GET | /api/v1/runs/{run_id} | Retrieve full stored JSON |
@@ -207,7 +207,7 @@ failure 503. The endpoint is read-only with respect to stored experiments
 and does not execute shipments or modify inventory.
 
 
-## Demand forecasting (development preview)
+## Demand forecasting (v0.4.0 research preview)
 
 POST `/api/v1/demand-forecast` accepts a JSON object with `csv_text` (daily
 demand CSV), optional integer `horizon` (1–90), `window` and `period`
@@ -220,7 +220,7 @@ without echoing raw values. Report shape matches the
 are not stored in the experiment registry. The service is unauthenticated
 and intended only for trusted local use.
 
-## Procurement optimization (development preview)
+## Procurement optimization (v0.4.0 research preview)
 
 POST `/api/v1/procurement-optimize` accepts the same strict JSON object as the
 [procurement CLI](procurement.md): one SKU, required units, deadline,
@@ -235,7 +235,7 @@ return 503 without exposing raw values. The endpoint shares the simulation
 lock, never places orders and does not persist reports. The Compose proxy
 limits requests to 16 KiB. Trusted local use only.
 
-## Forecast-driven replenishment (development preview)
+## Forecast-driven replenishment (v0.4.0 research preview)
 
 POST `/api/v1/replenishment-plan` requires an object with `csv_text`
 (valid daily history, at most 10,000 UTF-8 bytes) and `config` (the exact

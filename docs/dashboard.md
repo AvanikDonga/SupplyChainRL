@@ -165,7 +165,7 @@ The endpoint does not execute shipments, modify records or persist experiments.
 See [stock transfer optimization](stock-transfers.md) for model limits.
 
 
-## Demand forecasting workspace (development preview)
+## Demand forecasting workspace (v0.4.0 research preview)
 
 Select **Demand forecasting**, paste a daily demand CSV or load the
 synthetic example, set the horizon, moving average window, seasonal
@@ -180,7 +180,7 @@ disables submission if the JSON-encoded request exceeds 16,384 bytes; JSON
 escaping can enlarge newlines, quotes and tabs. Larger files use the CLI.
 Use the [forecast evaluation guide](demand-forecast.md) for limitations.
 
-## Procurement optimization workspace (development preview)
+## Procurement optimization workspace (v0.4.0 research preview)
 
 Select **Procurement optimization**, load the synthetic example or edit the
 JSON scenario, and run the allocator. The workspace reports ordered and
@@ -199,7 +199,7 @@ the exact JSON report without storing it in the experiment registry.
 See [procurement allocation](procurement.md) for assumptions and work limits.
 No purchase orders are executed; use only synthetic or authorized local data.
 
-## Forecast-driven replenishment workspace (development preview)
+## Forecast-driven replenishment workspace (v0.4.0 research preview)
 
 Select **Replenishment planning**, paste a daily demand CSV and configure
 the warehouse/SKU, explicit forecast model, horizon, usable on-hand stock,
