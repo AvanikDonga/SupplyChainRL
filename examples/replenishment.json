@@ -1,0 +1,19 @@
+{
+  "warehouse_id": "North",
+  "sku_id": "Widget-A",
+  "model": "seasonal_naive",
+  "horizon": 7,
+  "window": 7,
+  "period": 7,
+  "alpha": 0.3,
+  "on_hand_units": 20,
+  "confirmed_inbound_units": 10,
+  "buffer_units": 15,
+  "deadline_days": 5,
+  "shortage_cost_cents": 20,
+  "suppliers": [
+    {"supplier_id": "North", "capacity": 60, "unit_cost_cents": 7, "fixed_order_cost_cents": 20, "lead_time_days": 3},
+    {"supplier_id": "South", "capacity": 50, "unit_cost_cents": 9, "fixed_order_cost_cents": 0, "lead_time_days": 5},
+    {"supplier_id": "Overseas", "capacity": 100, "unit_cost_cents": 2, "fixed_order_cost_cents": 0, "lead_time_days": 7}
+  ]
+}
