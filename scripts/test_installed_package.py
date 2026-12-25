@@ -48,6 +48,10 @@ def main():
                                   "--horizon", "2", "--window", "2", "--period", "2", cwd=root))
         assert forecast["evaluated_series_count"] == 1
         assert forecast["series"][0]["models"]["seasonal_naive"]["holdout_metrics"]["mae"] == 0
+        procurement = json.loads(cli("sc-procurement", "--demo", cwd=root))
+        assert procurement["ordered_units"] == 100
+        assert procurement["purchase_cost_cents"] == 800
+        assert procurement["unmet_units"] == 0
         optimization = json.loads(cli("sc-optimize", "--target-max", "10",
                                       "--target-step", "5", "--episodes", "3",
                                       "--service-target", "0", cwd=root))
