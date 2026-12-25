@@ -1,3 +1,20 @@
+export type ProcurementSupplier = {
+  supplier_id: string; capacity: number; unit_cost_cents: number;
+  fixed_order_cost_cents: number; lead_time_days: number;
+};
+export type ProcurementRequest = {
+  sku_id: string; required_units: number; deadline_days: number;
+  shortage_cost_cents: number; suppliers: ProcurementSupplier[];
+};
+export type ProcurementReport = Omit<ProcurementRequest, "suppliers"> & {
+  schema_version: number; kind: "single_sku_procurement_allocation";
+  ordered_units: number; unmet_units: number; purchase_cost_cents: number;
+  shortage_penalty_cents: number; optimized_cost_cents: number;
+  no_purchase_penalty_cents: number; on_time_capacity_units: number;
+  suppliers: (ProcurementSupplier & {eligible_by_deadline: boolean; ordered_units: number;
+    variable_cost_cents: number; incurred_fixed_cost_cents: number; purchase_cost_cents: number})[];
+};
+
 export type ForecastRequest = {csv_text: string; horizon: number; window: number; period: number; alpha: number};
 export type ForecastModel = "historical_mean" | "trailing_mean" | "exponential_smoothing" | "seasonal_naive";
 export type ForecastMetrics = {mae: number; rmse: number; wape: number | null; mean_error: number};
@@ -197,6 +214,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       else if (response.status === 422) {
         message = path === "/demand-forecast"
           ? "Check the daily demand CSV and forecasting settings."
+          : path === "/procurement-optimize"
+          ? "Check the procurement configuration and supplier fields."
           : path === "/stock-transfers"
           ? "Check the stock transfer configuration: sites, lanes and their fields."
           : Array.isArray(body.detail) && body.detail.some((error: unknown) =>
@@ -229,6 +248,9 @@ export const api = {
   optimizeNetwork: (parameters: NetworkRequest) => request<{ report: NetworkReport }>("/network-optimize", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parameters),
+  }),
+  optimizeProcurement: (parameters: unknown) => request<{report: ProcurementReport}>("/procurement-optimize", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(parameters),
   }),
   optimizeTransfers: (parameters: unknown) => request<{ report: TransferReport }>("/stock-transfers", {
     method: "POST", headers: { "Content-Type": "application/json" },

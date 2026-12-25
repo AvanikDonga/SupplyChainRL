@@ -30,6 +30,8 @@ from .echelon_disruption import from_json as disruption_from_json
 from .recovery_optimization import from_json as recovery_from_json
 from .demand_forecast import MAX_HORIZON, MAX_WINDOW, evaluate_history
 
+from .procurement import MAX_SUPPLIERS, MAX_UNITS, from_json as procurement_from_json
+
 MAX_FORECAST_CSV_BYTES = 10_000
 
 LOG = logging.getLogger(__name__)
@@ -203,6 +205,24 @@ class RecoveryRequest(BaseModel):
         if len(self.boosts) * len(self.recovery_periods) > 99:
             raise PydanticCustomError("recovery_policy_grid_limit", RECOVERY_GRID_LIMIT_MESSAGE)
         return self
+
+
+class ProcurementSupplierRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    supplier_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+    capacity: int = Field(ge=0, le=MAX_UNITS)
+    unit_cost_cents: int = Field(ge=0, le=LIMIT)
+    fixed_order_cost_cents: int = Field(ge=0, le=LIMIT)
+    lead_time_days: int = Field(ge=0, le=365)
+
+
+class ProcurementRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    sku_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+    required_units: int = Field(ge=0, le=MAX_UNITS)
+    deadline_days: int = Field(ge=0, le=365)
+    shortage_cost_cents: int = Field(ge=0, le=LIMIT)
+    suppliers: list[ProcurementSupplierRequest] = Field(min_length=1, max_length=MAX_SUPPLIERS)
 
 
 class DemandForecastRequest(BaseModel):
@@ -424,6 +444,25 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
                 ) from exc
             except (RuntimeError, OSError) as exc:
                 LOG.error("Recovery optimization failed", exc_info=exc)
+                raise HTTPException(status_code=503, detail="Optimization failed.") from exc
+            return {"report": report}
+        finally:
+            simulation_lock.release()
+
+    @app.post("/api/v1/procurement-optimize")
+    def procurement_optimize(request: ProcurementRequest):
+        """Recommend bounded single-deadline orders without executing or saving them."""
+        if not simulation_lock.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another simulation is running.")
+        try:
+            try:
+                report = procurement_from_json(request.model_dump())
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422, detail="Invalid procurement configuration or search limits."
+                ) from exc
+            except (RuntimeError, OSError) as exc:
+                LOG.error("Procurement optimization failed")
                 raise HTTPException(status_code=503, detail="Optimization failed.") from exc
             return {"report": report}
         finally:

@@ -30,6 +30,7 @@ can import training reports into this database so they appear in the API.
 | POST | /api/v1/stock-transfers | Recommend direct single-SKU stock transfers |
 | POST | /api/v1/echelon-optimize | Search central depot targets against retailer service floors |
 | POST | /api/v1/echelon-disruption | Compare matched normal and disrupted supplier-capacity scenarios |
+| POST | /api/v1/procurement-optimize | Recommend bounded single-SKU supplier allocations (development preview) |
 | POST | /api/v1/demand-forecast | Compare historical demand baselines (development preview) |
 | POST | /api/v1/recovery-optimize | Tune a temporary recovery buffer and independently evaluate the selected policy |
 | GET | /api/v1/runs | List run metadata, optionally filtered by kind |
@@ -217,3 +218,18 @@ without echoing raw values. Report shape matches the
 [forecast CLI](demand-forecast.md), wrapped as `{"report": ...}`. Reports
 are not stored in the experiment registry. The service is unauthenticated
 and intended only for trusted local use.
+
+## Procurement optimization (development preview)
+
+POST `/api/v1/procurement-optimize` accepts the same strict JSON object as the
+[procurement CLI](procurement.md): one SKU, required units, deadline,
+shortage penalty and 1–12 suppliers with capacities, integer-cent costs and
+deterministic lead times. All fields are required. The exact bounded core
+rejects duplicate suppliers and oversized work. An optimum with unmet units
+is a successful HTTP 200 result, not a validation failure.
+
+The response wraps the CLI report as `{"report": ...}`. Invalid configuration
+returns 422; concurrent simulation returns 429; internal optimization errors
+return 503 without exposing raw values. The endpoint shares the simulation
+lock, never places orders and does not persist reports. The Compose proxy
+limits requests to 16 KiB. Trusted local use only.

@@ -179,3 +179,22 @@ The API accepts up to 10,000 bytes of UTF-8 CSV text. The workspace also
 disables submission if the JSON-encoded request exceeds 16,384 bytes; JSON
 escaping can enlarge newlines, quotes and tabs. Larger files use the CLI.
 Use the [forecast evaluation guide](demand-forecast.md) for limitations.
+
+## Procurement optimization workspace (development preview)
+
+Select **Procurement optimization**, load the synthetic example or edit the
+JSON scenario, and run the allocator. The workspace reports ordered and
+unmet units, capacity available before the deadline, per-supplier order
+quantities and costs (including incurred fixed fees), and a cost breakdown
+in integer cents. Late suppliers remain visible but are excluded from orders.
+
+The example orders 60 units from North and 40 from South for 800 cents; the
+cheaper Overseas supplier misses the five-day deadline. Unmet units may be
+optimal under the configured penalty. These are modeled, not realized,
+costs. The editor bounds UTF-8 input and the encoded request to 16,384 bytes.
+Edit inputs or load the example to clear old validation errors; the last
+successful report is retained and marked when settings change. Export
+the exact JSON report without storing it in the experiment registry.
+
+See [procurement allocation](procurement.md) for assumptions and work limits.
+No purchase orders are executed; use only synthetic or authorized local data.
