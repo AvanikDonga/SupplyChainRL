@@ -40,6 +40,14 @@ def main():
         assert demand["observation_count"] == 2
         assert demand["series"][0]["mean_daily_units"] == 4.0
         assert demand["series"][0]["zero_demand_days"] == 1
+        (root / "seasonal.csv").write_text(
+            "date,warehouse_id,sku_id,demand_units\n" +
+            "".join(f"2026-01-{day:02d},A,X,{day % 2}\n" for day in range(1, 9)),
+            encoding="utf-8")
+        forecast = json.loads(cli("sc-demand-forecast", "--input", "seasonal.csv",
+                                  "--horizon", "2", "--window", "2", "--period", "2", cwd=root))
+        assert forecast["evaluated_series_count"] == 1
+        assert forecast["series"][0]["models"]["seasonal_naive"]["holdout_metrics"]["mae"] == 0
         optimization = json.loads(cli("sc-optimize", "--target-max", "10",
                                       "--target-step", "5", "--episodes", "3",
                                       "--service-target", "0", cwd=root))

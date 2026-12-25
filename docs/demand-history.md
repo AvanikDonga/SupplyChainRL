@@ -44,3 +44,5 @@ Returns, corrections, unobserved demand and measurement-unit conversions are
 outside this contract. No forecast accuracy is claimed, and no input
 history is uploaded by the command. Keep actual business data and
 generated reports outside the repository.
+
+For a separate chronological baseline comparison, see [demand forecasting](demand-forecast.md).

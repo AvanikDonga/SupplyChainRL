@@ -71,6 +71,10 @@ The point-in-time pipeline validates timestamps and quantities, excludes outcome
 
 Validate and summarize a local warehouse/SKU demand CSV without filling missing days or treating sales as actual demand. See the [daily demand history contract](docs/demand-history.md) for the synthetic example and CLI. This development feature is not included in the v0.3.0 release.
 
+## Demand forecasting (development preview)
+
+Compare four fixed-origin forecasting baselines using historical demand and a chronological holdout. The [forecasting guide](docs/demand-forecast.md) includes a seasonal synthetic example, evaluation metrics, and future point forecasts. This development feature is not included in the v0.3.0 release.
+
 ## Inventory simulation (Python + Rust)
 
 See [inventory simulator](docs/inventory-simulator.md) for the synthetic inventory model, optional Gymnasium adapter, Rust batch settlement kernel, cross-language validation and limitations. The Python core is executable without extra packages; the native and Gymnasium checks require their toolchains.
