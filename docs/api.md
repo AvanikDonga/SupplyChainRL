@@ -30,6 +30,7 @@ can import training reports into this database so they appear in the API.
 | POST | /api/v1/stock-transfers | Recommend direct single-SKU stock transfers |
 | POST | /api/v1/echelon-optimize | Search central depot targets against retailer service floors |
 | POST | /api/v1/echelon-disruption | Compare matched normal and disrupted supplier-capacity scenarios |
+| POST | /api/v1/replenishment-plan | Connect a selected demand forecast to aggregate replenishment and procurement (development preview) |
 | POST | /api/v1/procurement-optimize | Recommend bounded single-SKU supplier allocations (development preview) |
 | POST | /api/v1/demand-forecast | Compare historical demand baselines (development preview) |
 | POST | /api/v1/recovery-optimize | Tune a temporary recovery buffer and independently evaluate the selected policy |
@@ -233,3 +234,18 @@ returns 422; concurrent simulation returns 429; internal optimization errors
 return 503 without exposing raw values. The endpoint shares the simulation
 lock, never places orders and does not persist reports. The Compose proxy
 limits requests to 16 KiB. Trusted local use only.
+
+## Forecast-driven replenishment (development preview)
+
+POST `/api/v1/replenishment-plan` requires an object with `csv_text`
+(valid daily history, at most 10,000 UTF-8 bytes) and `config` (the exact
+JSON configuration documented in [replenishment planning](replenishment-planning.md)).
+All configuration fields are required; the selected warehouse/SKU and model
+are explicit. The endpoint returns the CLI-compatible report as
+`{"report": ...}`, including forecast, aggregate netting and procurement.
+It accepts a plan with unmet target units as HTTP 200, while missing or
+insufficient selected history, invalid config or excessive work returns
+422. A busy shared simulation lock returns 429; internal planning errors
+return 503. No plans or orders are persisted or executed. Raw invalid
+input values are not echoed. The Compose proxy caps the encoded request
+at 16 KiB. Use the CLI for larger histories; trusted local use only.

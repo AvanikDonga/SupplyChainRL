@@ -198,3 +198,24 @@ the exact JSON report without storing it in the experiment registry.
 
 See [procurement allocation](procurement.md) for assumptions and work limits.
 No purchase orders are executed; use only synthetic or authorized local data.
+
+## Forecast-driven replenishment workspace (development preview)
+
+Select **Replenishment planning**, paste a daily demand CSV and configure
+the warehouse/SKU, explicit forecast model, horizon, usable on-hand stock,
+confirmed inbound stock expected by horizon end, buffer, deadline and
+supplier constraints. The synthetic example matches the CLI: 95 forecast
+units plus buffer 15 minus on-hand 20 and inbound 10 yields 80 required;
+North provides 60 units and South 20 units for a modeled 620 cents.
+
+Inspect the selected model's daily future point forecasts and chronological
+holdout metrics, aggregate calculation, supplier eligibility and purchase
+costs. The last successful report remains available and is labeled after
+changes or failed requests. Input edits clear obsolete errors. Download
+the exact JSON report without saving it in the experiment registry.
+
+The editor limits CSV text to 10,000 UTF-8 bytes, configuration text to
+16,384 UTF-8 bytes and the combined encoded request to 16,384 bytes.
+Use the CLI for larger inputs. See the [replenishment guide](replenishment-planning.md):
+the aggregate target shortfall is not a daily stockout guarantee, buffer
+is user-selected, and orders are not executed.
