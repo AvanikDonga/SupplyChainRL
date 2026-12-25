@@ -67,9 +67,9 @@ export function ForecastWorkspace({online, connecting, reconnect, onBusy}: {
         <h2>Demand history</h2>
         <div className="forecast-input">
           <div className="section-title"><strong>Daily CSV</strong><button type="button" className="text-button"
-            onClick={() => setSettings({...initial})}>Load example</button></div>
+            onClick={() => {setError(""); setSettings({...initial});}}>Load example</button></div>
           <label>Daily demand CSV<textarea required rows={14} maxLength={10000} spellCheck={false}
-            value={settings.csv_text} onChange={e => setSettings(s => ({...s,csv_text:e.target.value}))}/></label>
+            value={settings.csv_text} onChange={e => {setError(""); setSettings(s => ({...s,csv_text:e.target.value}));}}/></label>
           <p className={oversized ? "small risk-text" : "small muted"}>{bytes.toLocaleString("en-US")} / 10,000 UTF-8 bytes.
             {oversized && " Input or encoded request is too large."}</p>
           <p className="small muted">One observed day per warehouse/SKU. Paste CSV; use explicit zero only for known zero demand.</p>
@@ -78,10 +78,10 @@ export function ForecastWorkspace({online, connecting, reconnect, onBusy}: {
           ["period","Seasonal period (days)",365]] as const).map(([key,title,max]) =>
           <label key={key}>{title}<input type="number" min={1} max={max} step={1} required
             value={Number.isNaN(settings[key]) ? "" : settings[key]}
-            onChange={e => setSettings(s => ({...s,[key]:e.target.valueAsNumber}))}/></label>)}
+            onChange={e => {setError(""); setSettings(s => ({...s,[key]:e.target.valueAsNumber}));}}/></label>)}
         <label>Smoothing alpha<input type="number" min={0} max={1} step="any" required
           value={Number.isNaN(settings.alpha) ? "" : settings.alpha}
-          onChange={e => setSettings(s => ({...s,alpha:e.target.valueAsNumber}))}/></label>
+          onChange={e => {setError(""); setSettings(s => ({...s,alpha:e.target.valueAsNumber}));}}/></label>
         <button type="submit" className="primary" disabled={oversized || !(settings.alpha > 0)}>{busy ? "Evaluating…" : "Compare forecasts"}</button>
       </fieldset>
     </form>{!online && <button className="secondary" disabled={connecting} onClick={reconnect}>Reconnect</button>}

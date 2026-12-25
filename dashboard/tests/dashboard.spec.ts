@@ -576,4 +576,17 @@ test("demand forecast uses real API and separates holdout from future", async ({
   await page.getByRole("button", {name:"Compare forecasts"}).click();
   await expect(page.getByRole("alert")).toContainText("Previous report");
   await expect(page.getByRole("heading", {name:"Holdout accuracy"})).toBeVisible();
+  await page.getByRole("button", {name:"Load example"}).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("heading", {name:"Holdout accuracy"})).toBeVisible();
+  await page.getByLabel("Daily demand CSV").fill("bad input");
+  await page.getByRole("button", {name:"Compare forecasts"}).click();
+  await expect(page.getByRole("alert")).toContainText("Previous report");
+  await page.getByLabel("Forecast horizon (days)").fill("8");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("Previous report");
+  await page.getByLabel("Daily demand CSV").fill(csv);
+  await page.getByRole("button", {name:"Compare forecasts"}).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveCount(0);
 });

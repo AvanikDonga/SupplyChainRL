@@ -175,5 +175,7 @@ compare daily actuals against holdout predictions and unscored future
 estimates. Short histories are retained with an explicit status. Editing
 settings keeps the previous report clearly marked until a successful
 comparison. The workspace exports JSON without saving a registry run.
-The API accepts up to 10 KB of UTF-8 CSV; larger files use the CLI.
+The API accepts up to 10,000 bytes of UTF-8 CSV text. The workspace also
+disables submission if the JSON-encoded request exceeds 16,384 bytes; JSON
+escaping can enlarge newlines, quotes and tabs. Larger files use the CLI.
 Use the [forecast evaluation guide](demand-forecast.md) for limitations.
