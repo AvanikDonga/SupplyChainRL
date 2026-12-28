@@ -72,6 +72,7 @@ docs/experiment-registry.md
 docs/forecast-procurement-walkthrough.md
 docs/installation.md
 docs/inventory-simulator.md
+docs/multi-period-inventory.md
 docs/multi-warehouse-optimization.md
 docs/native-benchmark.md
 docs/native-replay.md
@@ -94,6 +95,7 @@ dotnet/RiskReport/Program.cs
 dotnet/RiskReport/RiskReport.csproj
 examples/demand-history.csv
 examples/demand-seasonal.csv
+examples/multi-period-inventory.json
 examples/portfolio.csv
 examples/procurement.json
 examples/replenishment.json
@@ -128,6 +130,7 @@ src/fillrate_baseline.py
 src/gym_inventory.py
 src/inventory.py
 src/learned_stress.py
+src/multi_period_inventory.py
 src/multi_seed.py
 src/native_replay.py
 src/network_optimization.py
@@ -161,6 +164,7 @@ tests/test_experiment_registry.py
 tests/test_fillrate_baseline.py
 tests/test_inventory.py
 tests/test_learned_stress.py
+tests/test_multi_period_inventory.py
 tests/test_multi_seed.py
 tests/test_native_replay.py
 tests/test_network_optimization.py

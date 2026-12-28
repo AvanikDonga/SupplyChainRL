@@ -89,6 +89,12 @@ Allocate a net single-SKU requirement across capacity- and deadline-constrained 
 
 See [inventory simulator](docs/inventory-simulator.md) for the synthetic inventory model, optional Gymnasium adapter, Rust batch settlement kernel, cross-language validation and limitations. The Python core is executable without extra packages; the native and Gymnasium checks require their toolchains.
 
+## Multi-period inventory schedules (development preview)
+
+Replay daily demand, dated initial receipts and orders with different lead times.
+See the [deterministic schedule guide](docs/multi-period-inventory.md) for the
+synthetic example, accounting contract and Python interface.
+
 ## Benchmark the native kernel
 
 Use the [native benchmark](docs/native-benchmark.md) to compare Python

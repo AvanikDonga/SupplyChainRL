@@ -1,0 +1,23 @@
+{
+  "config": {
+    "horizon": 5,
+    "initial_stock": 4,
+    "max_order": 10,
+    "holding": 2,
+    "shortage": 15,
+    "unit_order": 4,
+    "fixed_order": 3,
+    "initial_receipts": [
+      {"due_day": 3, "units": 2},
+      {"due_day": 3, "units": 1},
+      {"due_day": 7, "units": 2}
+    ]
+  },
+  "schedule": [
+    {"order_units": 5, "lead_time": 2, "demand": 3},
+    {"order_units": 4, "lead_time": 1, "demand": 4},
+    {"order_units": 0, "lead_time": 1, "demand": 6},
+    {"order_units": 3, "lead_time": 3, "demand": 2},
+    {"order_units": 0, "lead_time": 1, "demand": 5}
+  ]
+}

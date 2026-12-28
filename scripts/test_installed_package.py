@@ -52,6 +52,15 @@ def main():
         assert procurement["ordered_units"] == 100
         assert procurement["purchase_cost_cents"] == 800
         assert procurement["unmet_units"] == 0
+        schedule = {"config": {"horizon": 1, "initial_stock": 1, "max_order": 2,
+                               "holding": 2, "shortage": 3, "unit_order": 4,
+                               "fixed_order": 1, "initial_receipts": []},
+                    "schedule": [{"order_units": 2, "lead_time": 1, "demand": 2}]}
+        (root / "schedule.json").write_text(json.dumps(schedule), encoding="utf-8")
+        replay = json.loads(cli("sc-inventory-schedule", "--input", "schedule.json", cwd=root))
+        assert replay["summary"]["fill_rate"] == 0.5
+        assert replay["summary"]["total_cost_cents"] == 12
+        assert replay["terminal_receipts"] == [{"due_day": 2, "units": 2}]
         replenishment_config = {
             "warehouse_id": "A", "sku_id": "X", "model": "seasonal_naive",
             "horizon": 2, "window": 2, "period": 2, "alpha": 0.3,
