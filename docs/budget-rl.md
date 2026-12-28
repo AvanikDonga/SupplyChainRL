@@ -91,7 +91,7 @@ exact scenario and settings without optional dependencies or training:
 sc-inventory-study --profile preview --plan-only
 # After installing training dependencies:
 sc-inventory-study --profile preview --output /tmp/budget-study-preview
-# Source equivalent: python -m src.budget_rl_study
+# Source equivalent: python -m src.budget_rl_study --profile preview --output /tmp/budget-study-preview
 ```
 
 A successful run produces a manifest with the canonical input SHA-256,
