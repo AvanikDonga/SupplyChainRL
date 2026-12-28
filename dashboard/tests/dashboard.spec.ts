@@ -1,4 +1,5 @@
 import {parseBudgetReport} from "../src/budget-report";
+import {parseBudgetBenchmark,stats} from "../src/budget-benchmark-report";
 import { test, expect } from "@playwright/test";
 
 test("real simulation persists, switches scenarios and exports JSON", async ({ page, request }) => {
@@ -826,4 +827,89 @@ test("budget report keeps precision for large integer costs and paired deltas", 
   const policy=parseBudgetReport(fixture).policies.find(p=>p.name==="order_up_to")!;
   expect(policy.meanCost).toBe(0);
   expect(policy.delta).toBe(-expected);
+});
+
+// Derive fixture baseline rows from the real API. The learned run aggregates
+// are synthetic (not a claim of trained model performance).
+async function benchmarkFixture(request:import("@playwright/test").APIRequestContext,zeroDemand=false){
+  const config={daily_budget_cents:20,episode_budget_cents:41,targets:{A:7},
+    seeds:[90,91],skus:[{sku_id:"A",config:{horizon:4,initial_stock:3,max_order:6,holding:2,
+      shortage:12,unit_order:3,fixed_order:2,initial_receipts:[]},
+      demand:[{value:zeroDemand?0:4,weight:1}],lead_time:[{value:1,weight:1}]}]};
+  const response=await request.post("http://127.0.0.1:8000/api/v1/budget-policy-comparison",{data:config});
+  expect(response.ok()).toBeTruthy();
+  const {report}=await response.json();
+  const {seeds:eval_seeds,...input}=config;
+  const agent_seeds=[7,8],train_seeds=[10,11];
+  const algorithms=Object.fromEntries(["dqn","ppo"].map((name,i)=>[name,{runs:agent_seeds.map((seed,j)=>{
+    const base=report.policies.no_order;
+    const cost=base.mean_cost_cents+2*i+4*j;
+    return {agent_seed:seed,actual_timesteps:128,mean_cost_cents:cost,mean_purchase_spend_cents:0,
+      unit_fill_rate:base.unit_fill_rate,mean_projected_steps:j,
+      paired_cost_delta_vs_baselines_cents:Object.fromEntries(Object.entries(report.policies).map(([key,value])=>
+        [key,cost-(value as {mean_cost_cents:number}).mean_cost_cents]))};
+  })}]));
+  return {schema_version:1,kind:"budget_inventory_benchmark",input:{...input,train_seeds,eval_seeds},
+    train_seeds,eval_seeds,agent_seeds,requested_timesteps_per_run:128,baselines:report.policies,algorithms};
+}
+
+test("benchmark parser validates matched run rows and recomputes statistics",async({request})=>{
+  const fixture=await benchmarkFixture(request);
+  const parsed=parseBudgetBenchmark(fixture);
+  expect(parsed.algorithms[0].cost.mean).toBe(fixture.algorithms.dqn.runs[0].mean_cost_cents+2);
+  expect(parsed.algorithms[0].cost.sampleStd).toBeCloseTo(Math.sqrt(8));
+  expect(parsed.pairedStats).toEqual({mean:2,sampleStd:0,definedRuns:2});
+  expect(stats([null,null])).toEqual({mean:null,sampleStd:null,definedRuns:0});
+  expect(stats([null,0.5])).toEqual({mean:0.5,sampleStd:null,definedRuns:1});
+  const zeroDemand=await benchmarkFixture(request,true);
+  expect(parseBudgetBenchmark(zeroDemand).algorithms[0].fill).toEqual({mean:null,sampleStd:null,definedRuns:0});
+  const mutations:((value:typeof fixture)=>void)[]=[
+    data=>{data.agent_seeds[1]=data.agent_seeds[0];},
+    data=>{data.algorithms.ppo.runs.reverse();},
+    data=>{data.algorithms.dqn.runs[0].actual_timesteps=127;},
+    data=>{data.algorithms.dqn.runs[0].mean_purchase_spend_cents=42;},
+    data=>{data.algorithms.dqn.runs[0].paired_cost_delta_vs_baselines_cents.no_order+=100;},
+    data=>{data.algorithms.dqn.runs[0].mean_projected_steps=5;},
+    data=>{data.input.eval_seeds[0]=10;},
+    data=>{data.baselines.no_order.episodes[0].remaining_episode_budget_cents=-1;},
+  ];
+  for(const mutate of mutations){
+    const invalid=structuredClone(fixture);mutate(invalid);
+    expect(()=>parseBudgetBenchmark(invalid)).toThrow();
+  }
+});
+
+test("benchmark summary imports locally, displays five policies, and exports the original",async({page,request})=>{
+  const fixture=await benchmarkFixture(request);
+  await page.goto("/");
+  await expect(page.getByText("Local API online")).toBeVisible();
+  await page.getByRole("button",{name:"Budget policy comparison",exact:true}).click();
+  let posts=0;
+  page.on("request",r=>{if(r.method()==="POST"&&r.url().includes("/api/"))posts++;});
+  const file=page.getByLabel("Benchmark summary JSON");
+  const upload=async(data:unknown)=>file.setInputFiles({name:"summary.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data))});
+  await upload(fixture);
+  await expect(page.getByTestId("budget-source")).toContainText("Imported multi-seed benchmark");
+  await expect(page.getByTestId("benchmark-runs")).toHaveText("4");
+  await expect(page.getByTestId("benchmark-paired-mean")).toHaveText("2¢");
+  for(const name of ["no_order","order_up_to","shortage_priority","dqn","ppo"])
+    await expect(page.getByTestId(`benchmark-cost-${name}`)).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Policy statistics"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Matched agent-seed comparison"})).toBeVisible();
+  const downloadPromise=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export budget report JSON"}).click();
+  const download=await downloadPromise;
+  expect(download.suggestedFilename()).toBe("budget-benchmark-summary.json");
+  const stream=await download.createReadStream();const chunks:Buffer[]=[];
+  for await(const chunk of stream)chunks.push(Buffer.from(chunk));
+  expect(JSON.parse(Buffer.concat(chunks).toString("utf8"))).toEqual(fixture);
+  await upload({...fixture,agent_seeds:[7,7]});
+  await expect(page.getByRole("alert")).toContainText("Previous report");
+  await expect(page.getByTestId("benchmark-runs")).toHaveText("4");
+  expect(posts).toBe(0);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button",{name:"Compare baseline policies"}).click();
+  await expect(page.getByTestId("budget-source")).toHaveText("Baseline simulation");
+  await expect(page.getByTestId("benchmark-runs")).toHaveCount(0);
 });

@@ -242,6 +242,16 @@ The file stays in the browser; no training or checkpoint loading happens in
 the API. The workspace checks matching scenario and SKU demand, budget (including the aggregate daily-cap bound for imports) and
 SKU cost-component accounting in the displayed episode fields and reconstructs metrics
 from them. It does not verify individual daily purchase transactions (not present in these reports), model provenance or all report fields.
-Benchmark `summary.json` files are not currently supported; use the per-run
-results files from the multi-seed benchmark. Importing a report does not
-change the simulation inputs. Export the displayed report as JSON.
+Use **Benchmark summary JSON** to open the version 1 multi-seed benchmark
+`summary.json` (up to 8 MiB). Compare DQN and PPO against the three fixed
+policies, including cross-agent-seed mean and sample standard deviation of
+cost, spending, service and projected action steps. The matched agent-seed
+table shows PPO minus DQN mean cost. Negative differences mean lower modeled
+cost; these are descriptive statistics on a fixed evaluation set, not
+confidence intervals. The viewer reconstructs the cross-run statistics from
+validated aggregate run rows, checks matching seed sets, budgets, baseline
+episode accounting and consistency of reported paired cost differences.
+It cannot independently verify learned episode outcomes or provenance from
+the summary alone. Use per-run results files for learned SKU and episode details.
+Importing either report does not change the simulation inputs or upload the
+file. Export the displayed original report as JSON.

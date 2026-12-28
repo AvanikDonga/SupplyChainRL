@@ -3,6 +3,9 @@ import type {FormEvent,ChangeEvent} from "react";
 import {api} from "./api";
 import {parseBudgetReport} from "./budget-report";
 import type {BudgetReport} from "./budget-report";
+import {parseBudgetBenchmark} from "./budget-benchmark-report";
+import type {BenchmarkReport} from "./budget-benchmark-report";
+import {BudgetBenchmarkView} from "./budget-benchmark-view";
 
 const example = {
   daily_budget_cents:20,episode_budget_cents:41,
@@ -29,6 +32,7 @@ export function BudgetPolicyWorkspace({online,connecting,reconnect,onBusy}:{
   const [input,setInput]=useState(template);
   const [report,setReport]=useState<BudgetReport|null>(null);
   const [raw,setRaw]=useState<unknown>(null);
+  const [benchmark,setBenchmark]=useState<BenchmarkReport|null>(null);
   const [submitted,setSubmitted]=useState<string|null>(null);
   const [policy,setPolicy]=useState("no_order");
   const [error,setError]=useState("");
@@ -37,7 +41,7 @@ export function BudgetPolicyWorkspace({online,connecting,reconnect,onBusy}:{
   const oversized=bytes(input)>16384;
   function accept(data:unknown,settings:string|null) {
     const parsed=parseBudgetReport(data);
-    setReport(parsed);setRaw(data);setSubmitted(settings);setPolicy(parsed.policies[0].name);
+    setBenchmark(null);setReport(parsed);setRaw(data);setSubmitted(settings);setPolicy(parsed.policies[0].name);
   }
   function edit(value:string){setInput(value);setError("");}
   async function submit(event:FormEvent<HTMLFormElement>) {
@@ -49,7 +53,7 @@ export function BudgetPolicyWorkspace({online,connecting,reconnect,onBusy}:{
     catch(e){setError(e instanceof Error?e.message:"Comparison failed.");}
     finally{locked.current=false;setBusy(false);onBusy(false);}
   }
-  async function load(event:ChangeEvent<HTMLInputElement>) {
+  async function load(event:ChangeEvent<HTMLInputElement>,kind:"training"|"benchmark") {
     const file=event.target.files?.[0];
     event.target.value="";
     if(!file||locked.current)return;
@@ -58,17 +62,22 @@ export function BudgetPolicyWorkspace({online,connecting,reconnect,onBusy}:{
     locked.current=true;setBusy(true);onBusy(true);
     try{
       const parsed:unknown=JSON.parse(await file.text());
-      const result=parseBudgetReport(parsed);
-      if(result.source!=="training")throw new Error("Choose a version 1 training results.json file, not a benchmark summary or baseline report.");
-      accept(parsed,null);
+      if(kind==="benchmark"){
+        const result=parseBudgetBenchmark(parsed);
+        setBenchmark(result);setReport(null);setRaw(parsed);setSubmitted(null);
+      }else{
+        const result=parseBudgetReport(parsed);
+        if(result.source!=="training")throw new Error("Choose a version 1 training results.json file, not a benchmark summary or baseline report.");
+        accept(parsed,null);
+      }
     }catch(e){setError(e instanceof SyntaxError?"Report must be valid JSON.":e instanceof Error?e.message:"Import failed.");}
     finally{locked.current=false;setBusy(false);onBusy(false);}
   }
   function download(){
-    if(!report)return;
+    if(!report&&!benchmark)return;
     const url=URL.createObjectURL(new Blob([JSON.stringify(raw,null,2)],{type:"application/json"}));
     const link=document.createElement("a");link.href=url;
-    link.download=report.source==="training"?"budget-training-report.json":"budget-policy-comparison.json";
+    link.download=benchmark?"budget-benchmark-summary.json":report?.source==="training"?"budget-training-report.json":"budget-policy-comparison.json";
     link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   const selected=report?.policies.find(p=>p.name===policy);
@@ -89,16 +98,17 @@ export function BudgetPolicyWorkspace({online,connecting,reconnect,onBusy}:{
       {!online&&<button className="secondary" disabled={connecting||busy} onClick={reconnect}>Reconnect</button>}
       <section className="budget-import control-panel">
         <h2>View learned policy</h2><p className="small muted">Open a local training results.json (DQN or PPO). No model runs in the browser; the file is not sent to the API.</p>
-        <label>Training results JSON<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>void load(e)}/></label>
-        <p className="small muted">8 MiB maximum. Use trusted synthetic reports only.</p>
+        <label>Training results JSON<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>void load(e,"training")}/></label>
+        <label>Benchmark summary JSON<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>void load(e,"benchmark")}/></label>
+        <p className="small muted">Training results.json or benchmark summary.json, 8 MiB maximum per file. Use trusted synthetic reports only.</p>
       </section>
     </aside>
     <main>
       <div className="page-heading"><div><h1>Budget policy comparison</h1><p className="muted">Matched inventory scenarios with shared purchasing limits.</p></div>
-        <button className="secondary" disabled={!report||busy} onClick={download}>Export budget report JSON</button></div>
-      {error&&<div className="notice" role="alert">{error}{report&&" Previous report is still displayed."}</div>}
+        <button className="secondary" disabled={(!report&&!benchmark)||busy} onClick={download}>Export budget report JSON</button></div>
+      {error&&<div className="notice" role="alert">{error}{(report||benchmark)&&" Previous report is still displayed."}</div>}
       {!error&&changed&&<p className="notice" role="status">Settings changed. Previous report is still displayed.</p>}
-      {!report||!selected?<section className="empty panel"><h2>No budget report</h2><p>Compare the fixed policies or open a saved learned-policy report.</p></section>:<>
+      {benchmark?<BudgetBenchmarkView report={benchmark}/>:!report||!selected?<section className="empty panel"><h2>No budget report</h2><p>Compare the fixed policies or open a saved training or benchmark report.</p></section>:<>
         <p className="notice" data-testid="budget-source">{report.source==="baseline"?"Baseline simulation":`Imported ${labels[report.algorithm!]} training result · agent seed ${report.agentSeed} (not independently verified)`}</p>
         <div className="kpis">
           <section className="panel kpi"><span>Daily purchase cap</span><strong>{cents(report.dailyBudget)}</strong><small>Applies across all SKUs</small></section>

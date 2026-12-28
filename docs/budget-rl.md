@@ -60,3 +60,8 @@ conditional on the fixed evaluation set, not a confidence interval. Training
 work is capped at 500,000 total steps, accounting for rollout rounding, and
 each individual training run remains subject to its existing limits.
 Do not choose a winning model or tune parameters on the held-out test set.
+
+Open `summary.json` in the local [budget dashboard](dashboard.md#budget-policy-comparison-development-preview)
+to compare agent-seed variability and fixed policy outcomes without uploading
+the file. The dashboard does not train or load models; it reads aggregate
+run rows and cannot verify learned episode outcomes from the summary alone.
