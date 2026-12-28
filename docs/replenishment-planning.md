@@ -31,8 +31,10 @@ must not be counted again as newly recommended orders.
    is rejected.
 2. Aggregate the selected model's unscored future point forecasts, then
    round upward once. Historical and trailing means use exact rational
-   aggregates of integer observations; other models use a stable floating-point
-   sum. Add the
+   aggregates of integer observations. Exponential smoothing uses an exact
+   recurrence with the decimal representation of alpha for its aggregate;
+   daily display forecasts remain floating-point. Seasonal naive sums its
+   integer observations. Add the
    user-provided buffer to establish a target.
 3. Subtract usable on-hand and confirmed inbound units, flooring the
    aggregate net requirement at zero. Reject net requirements above 2,000

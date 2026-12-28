@@ -63,6 +63,28 @@ class ReplenishmentTests(unittest.TestCase):
                 self.assertEqual(report["replenishment"]["rounded_forecast_units"], expected)
                 self.assertEqual(report["procurement"]["required_units"], expected)
 
+    def test_smoothing_rounding_preserves_integer_and_fractional_demand(self):
+        cases = [
+            ([1, 1, 41], 0.1, 1, 5.0, 5),
+            ([1, 1, 42], 0.1, 1, 5.1, 6),
+            ([0, 0, 1], 5e-324, 1, 5e-324, 1),
+            ([1, 1, 41, 2], 1, 2, 4.0, 4),
+            ([1, 1, 41, 1, 1], 0.1, 3, 12.72, 13),
+            ([1000, 1000, 11000], 0.1, 1, 2000.0, 2000),
+        ]
+        for units, alpha, horizon, total, rounded in cases:
+            with self.subTest(units=units, alpha=alpha, horizon=horizon):
+                history = "date,warehouse_id,sku_id,demand_units\n" + "".join(
+                    f"{date(2026, 1, 1) + timedelta(days=i)},North,Widget-A,{unit}\n"
+                    for i, unit in enumerate(units))
+                config = {**CONFIG, "model": "exponential_smoothing", "horizon": horizon,
+                          "window": 1, "period": 1, "alpha": alpha, "deadline_days": 1,
+                          "on_hand_units": 0, "confirmed_inbound_units": 0, "buffer_units": 0}
+                report = plan_replenishment(history, config)
+                self.assertEqual(report["forecast"]["point_forecast_total_units"], total)
+                self.assertEqual(report["replenishment"]["rounded_forecast_units"], rounded)
+                self.assertEqual(report["procurement"]["required_units"], rounded)
+
     def test_unrelated_calendar_boundary_does_not_block_selected_forecast(self):
         history = HISTORY.rstrip() + "\n" + "".join(
             f"{date.max - timedelta(days=14-i)},Other,Widget-A,1\n" for i in range(15))

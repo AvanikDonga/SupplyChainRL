@@ -21,6 +21,30 @@ FIELDS = frozenset(("warehouse_id", "sku_id", "model", "horizon", "window", "per
                     "deadline_days", "shortage_cost_cents", "suppliers"))
 
 
+def _smoothing_total(units: tuple[int, ...], alpha: float, horizon: int) -> tuple[float, int]:
+    """Compute the exact aggregate using the decimal representation of alpha."""
+    weight = Fraction(str(alpha))
+    a, b = weight.numerator, weight.denominator
+    q = b - a
+
+    def transform(start: int, end: int) -> tuple[int, int, int]:
+        # A block maps a level x to (offset + decay * x) / denominator.
+        # Combine balanced blocks to avoid repeatedly growing huge fractions
+        # for long histories or very small positive smoothing weights.
+        if end - start == 1:
+            return a * units[start], q, b
+        middle = (start + end) // 2
+        left_offset, left_decay, left_den = transform(start, middle)
+        right_offset, right_decay, right_den = transform(middle, end)
+        return (right_offset * left_den + right_decay * left_offset,
+                right_decay * left_decay, left_den * right_den)
+
+    offset, decay, denominator = transform(1, len(units))
+    numerator = horizon * (offset + decay * units[0])
+    quotient, remainder = divmod(numerator, denominator)
+    return numerator / denominator, quotient + bool(remainder)
+
+
 def plan_replenishment(csv_text: str, config: dict) -> dict:
     """Plan one aggregate net requirement, without promising daily availability.
 
@@ -50,13 +74,15 @@ def plan_replenishment(csv_text: str, config: dict) -> dict:
     if series["status"] != "evaluated":
         raise ValueError("selected warehouse/SKU has insufficient demand history")
     prediction = series["models"][model]
-    # Mean forecasts are rational values over integer observations. Round the
-    # exact aggregate rather than a sum of already-rounded daily floats.
+    # Round exact mean and smoothing aggregates rather than daily floats.
     if model in ("historical_mean", "trailing_mean"):
         units = selected.daily_units if model == "historical_mean" else selected.daily_units[-config["window"]:]
         exact_demand = Fraction(sum(units) * config["horizon"], len(units))
         demand = float(exact_demand)
         rounded_demand = math.ceil(exact_demand)
+    elif model == "exponential_smoothing":
+        demand, rounded_demand = _smoothing_total(
+            selected.daily_units, config["alpha"], config["horizon"])
     else:
         demand = math.fsum(prediction["future_prediction_units"])
         rounded_demand = math.ceil(demand)
