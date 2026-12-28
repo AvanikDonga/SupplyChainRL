@@ -81,6 +81,7 @@ docs/procurement.md
 docs/public-release-plan.md
 docs/recovery-optimization.md
 docs/release-review.md
+docs/replenishment-planning.md
 docs/research-audit.md
 docs/research-study.md
 docs/risk-analysis.md
@@ -93,6 +94,7 @@ examples/demand-history.csv
 examples/demand-seasonal.csv
 examples/portfolio.csv
 examples/procurement.json
+examples/replenishment.json
 examples/warehouse-transfer.json
 pyproject.toml
 release/source-files.txt
@@ -135,6 +137,7 @@ src/portfolio_csv.py
 src/portfolio_optimization.py
 src/procurement.py
 src/recovery_optimization.py
+src/replenishment_planning.py
 src/research_study.py
 src/risk_analysis.py
 src/rust_bridge.py
@@ -168,6 +171,7 @@ tests/test_portfolio_optimization.py
 tests/test_procurement.py
 tests/test_recovery_optimization.py
 tests/test_release_snapshot.py
+tests/test_replenishment_planning.py
 tests/test_research_study.py
 tests/test_risk_analysis.py
 tests/test_rust_bridge_contract.py

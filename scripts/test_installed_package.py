@@ -52,6 +52,19 @@ def main():
         assert procurement["ordered_units"] == 100
         assert procurement["purchase_cost_cents"] == 800
         assert procurement["unmet_units"] == 0
+        replenishment_config = {
+            "warehouse_id": "A", "sku_id": "X", "model": "seasonal_naive",
+            "horizon": 2, "window": 2, "period": 2, "alpha": 0.3,
+            "on_hand_units": 0, "confirmed_inbound_units": 0, "buffer_units": 2,
+            "deadline_days": 2, "shortage_cost_cents": 10,
+            "suppliers": [{"supplier_id": "S", "capacity": 5, "unit_cost_cents": 1,
+                           "fixed_order_cost_cents": 0, "lead_time_days": 1}],
+        }
+        (root / "replenishment.json").write_text(json.dumps(replenishment_config), encoding="utf-8")
+        replenishment = json.loads(cli("sc-replenishment", "--history", "seasonal.csv",
+                                      "--input", "replenishment.json", cwd=root))
+        assert replenishment["replenishment"]["net_requirement_units"] == 3
+        assert replenishment["procurement"]["ordered_units"] == 3
         optimization = json.loads(cli("sc-optimize", "--target-max", "10",
                                       "--target-step", "5", "--episodes", "3",
                                       "--service-target", "0", cwd=root))
