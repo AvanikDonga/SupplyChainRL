@@ -73,6 +73,7 @@ docs/forecast-procurement-walkthrough.md
 docs/installation.md
 docs/inventory-simulator.md
 docs/multi-period-inventory.md
+docs/multi-sku-inventory.md
 docs/multi-warehouse-optimization.md
 docs/native-benchmark.md
 docs/native-replay.md
@@ -97,6 +98,7 @@ dotnet/RiskReport/RiskReport.csproj
 examples/demand-history.csv
 examples/demand-seasonal.csv
 examples/multi-period-inventory.json
+examples/multi-sku-inventory.json
 examples/portfolio.csv
 examples/procurement.json
 examples/replenishment.json
@@ -134,6 +136,7 @@ src/inventory.py
 src/learned_stress.py
 src/multi_period_inventory.py
 src/multi_seed.py
+src/multi_sku_inventory.py
 src/native_replay.py
 src/network_optimization.py
 src/order_data.py
@@ -169,6 +172,7 @@ tests/test_inventory.py
 tests/test_learned_stress.py
 tests/test_multi_period_inventory.py
 tests/test_multi_seed.py
+tests/test_multi_sku_inventory.py
 tests/test_native_replay.py
 tests/test_network_optimization.py
 tests/test_optional_integrations.py

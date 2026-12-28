@@ -68,6 +68,15 @@ def main():
         (root / "stochastic.json").write_text(json.dumps(stochastic), encoding="utf-8")
         sampled = json.loads(cli("sc-inventory-stochastic", "--input", "stochastic.json", cwd=root))
         assert sampled["replay"] == replay
+        multi_sku = {"seed": 42, "daily_budget_cents": 9, "episode_budget_cents": 9,
+                     "skus": [{"sku_id": "A", "config": schedule["config"],
+                               "demand": stochastic["demand"], "lead_time": stochastic["lead_time"]}],
+                     "orders": [{"A": 2}]}
+        (root / "multi-sku.json").write_text(json.dumps(multi_sku), encoding="utf-8")
+        portfolio_replay = json.loads(cli("sc-inventory-multi-sku", "--input", "multi-sku.json", cwd=root))
+        assert portfolio_replay["summary"]["purchase_spend_cents"] == 9
+        assert portfolio_replay["summary"]["remaining_episode_budget_cents"] == 0
+        assert portfolio_replay["days"][0]["items"]["A"] == replay["days"][0]
         replenishment_config = {
             "warehouse_id": "A", "sku_id": "X", "model": "seasonal_naive",
             "horizon": 2, "window": 2, "period": 2, "alpha": 0.3,

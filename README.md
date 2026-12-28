@@ -101,6 +101,12 @@ Generate reproducible daily demand and supplier lead-time scenarios using
 weighted discrete distributions. See the [stochastic inventory guide](docs/stochastic-inventory.md)
 for matched-scenario replay and online policy timing.
 
+## Budget-constrained multi-SKU scenarios (development preview)
+
+Simulate synchronized stochastic inventory across multiple SKUs with shared
+daily and episode purchasing caps. See the [multi-SKU guide](docs/multi-sku-inventory.md)
+for budget accounting, validation and the online policy interface.
+
 ## Benchmark the native kernel
 
 Use the [native benchmark](docs/native-benchmark.md) to compare Python
