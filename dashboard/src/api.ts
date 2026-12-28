@@ -229,7 +229,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
         message = path === "/demand-forecast"
           ? "Check the daily demand CSV and forecasting settings."
           : path === "/replenishment-plan"
-          ? "Check the demand history and replenishment configuration."
+          ? Array.isArray(body.detail) && body.detail.some((error: unknown) =>
+            typeof error === "object" && error !== null && "type" in error && error.type === "json_invalid")
+            ? "Invalid or ambiguous replenishment JSON."
+            : "Check the demand history and replenishment configuration."
           : path === "/procurement-optimize"
           ? Array.isArray(body.detail) && body.detail.some((error: unknown) =>
             typeof error === "object" && error !== null && "type" in error && error.type === "json_invalid")
@@ -268,8 +271,8 @@ export const api = {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parameters),
   }),
-  planReplenishment: (csv_text: string, config: unknown) => request<{report: ReplenishmentReport}>("/replenishment-plan", {
-    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({csv_text, config}),
+  planReplenishment: (json: string) => request<{report: ReplenishmentReport}>("/replenishment-plan", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:json,
   }),
   optimizeProcurement: (json: string) => request<{report: ProcurementReport}>("/procurement-optimize", {
     method:"POST", headers:{"Content-Type":"application/json"}, body:json,

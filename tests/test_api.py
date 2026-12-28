@@ -132,7 +132,12 @@ class ApiTests(unittest.TestCase):
         ]
         with TestClient(create_app(self.path)) as client:
             for update in invalid:
-                response = client.post("/api/v1/replenishment-plan", json={**payload, **update})
+                # Explicit UTF-8 encoding keeps the multibyte CSV case under
+                # the encoded body limit across supported HTTPX versions.
+                body = json.dumps({**payload, **update}, ensure_ascii=False).encode("utf-8")
+                self.assertLessEqual(len(body), 16 * 1024)
+                response = client.post("/api/v1/replenishment-plan", content=body,
+                                       headers={"Content-Type": "application/json"})
                 self.assertEqual(response.status_code, 422, response.text)
                 self.assertNotIn("PRIVATE MARKER", response.text)
             with patch("src.api.plan_replenishment", side_effect=RuntimeError("private path")):

@@ -216,8 +216,11 @@ costs. The last successful report remains available and is labeled after
 changes or failed requests. Input edits clear obsolete errors. Download
 the exact JSON report without saving it in the experiment registry.
 
-The editor limits CSV text to 10,000 UTF-8 bytes, configuration text to
-16,384 UTF-8 bytes and the combined encoded request to 16,384 bytes.
+Submission limits are 10,000 UTF-8 bytes for CSV text, 16,384 UTF-8 bytes for
+configuration text and 16,384 bytes for the complete encoded request.
+The editors show UTF-8 byte counters; their character caps count UTF-16 code
+units. Configuration JSON is sent verbatim so duplicate keys are rejected by
+the API rather than silently overwritten.
 Use the CLI for larger inputs. See the [replenishment guide](replenishment-planning.md):
 the aggregate target shortfall is not a daily stockout guarantee, buffer
 is user-selected, and orders are not executed.

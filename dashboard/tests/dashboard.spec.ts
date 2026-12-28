@@ -648,7 +648,8 @@ test("replenishment workspace connects real forecasts, netting and supplier allo
   const csv = page.getByLabel("Planning demand CSV");
   const editor = page.getByLabel("Replenishment configuration (JSON)");
   const csv_text = await csv.inputValue();
-  const config = JSON.parse(await editor.inputValue());
+  const rawConfig = await editor.inputValue();
+  const config = JSON.parse(rawConfig);
   const before = await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
   const response = await request.post("http://127.0.0.1:8000/api/v1/replenishment-plan",{data:{csv_text,config}});
   expect(response.ok()).toBeTruthy();
@@ -672,6 +673,35 @@ test("replenishment workspace connects real forecasts, netting and supplier allo
   await page.getByRole("button",{name:"Calculate replenishment plan"}).click();
   await expect(page.getByTestId("replenishment-net")).toHaveText("0");
   await expect(page.getByTestId("replenishment-ordered")).toHaveText("0");
+  const submit = page.getByRole("button",{name:"Calculate replenishment plan"});
+  for (const duplicate of [
+    rawConfig.replace('"on_hand_units": 20', '"on_hand_units": 200, "on_hand_units": 20'),
+    rawConfig.replace('"capacity": 60', '"capacity": 0, "capacity": 60'),
+  ]) {
+    expect(duplicate).not.toEqual(rawConfig);
+    await editor.fill(duplicate);
+    const rejected = page.waitForResponse(r=>r.url().endsWith("/api/v1/replenishment-plan")&&r.request().method()==="POST");
+    await submit.click();
+    const response = await rejected;
+    expect(response.status()).toBe(422);
+    expect(response.request().postData()).toBe(`{"csv_text":${JSON.stringify(csv_text)},"config":${duplicate}}`);
+    await expect(page.getByRole("alert")).toContainText("Invalid or ambiguous replenishment JSON.");
+    await expect(page.getByRole("alert")).toContainText("Previous report");
+    await expect(page.getByTestId("replenishment-net")).toHaveText("0");
+  }
+  // Padding survives transport and counts toward the actual encoded body.
+  await editor.fill(rawConfig.padEnd(16000," "));
+  let requests = 0;
+  const countRequest = (r:import("@playwright/test").Request) => {
+    if(r.url().endsWith("/api/v1/replenishment-plan") && r.method()==="POST") requests++;
+  };
+  page.on("request",countRequest);
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("Encoded request exceeds 16,384 bytes");
+  await expect(page.getByTestId("replenishment-net")).toHaveText("0");
+  expect(requests).toBe(0);
+  page.off("request",countRequest);
+  await editor.fill(rawConfig);
   await csv.fill("invalid history");
   await page.getByRole("button",{name:"Calculate replenishment plan"}).click();
   await expect(page.getByRole("alert")).toContainText("Previous report");
