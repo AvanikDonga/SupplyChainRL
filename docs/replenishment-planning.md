@@ -32,8 +32,9 @@ must not be counted again as newly recommended orders.
 2. Aggregate the selected model's unscored future point forecasts, then
    round upward once. Historical and trailing means use exact rational
    aggregates of integer observations. Exponential smoothing uses an exact
-   recurrence with the decimal representation of alpha for its aggregate;
-   daily display forecasts remain floating-point. Seasonal naive sums its
+   rounding decision with the decimal representation of alpha: bounded
+   precision intervals settle ordinary cases, with exact decimal arithmetic
+   for ambiguous boundaries. Daily display forecasts remain floating-point. Seasonal naive sums its
    integer observations. Add the
    user-provided buffer to establish a target.
 3. Subtract usable on-hand and confirmed inbound units, flooring the

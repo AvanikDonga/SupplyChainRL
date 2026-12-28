@@ -1,5 +1,8 @@
 """Check forecast, stock netting and exact procurement composition."""
 from datetime import date, timedelta
+from fractions import Fraction
+import math
+import random
 import json
 from pathlib import Path
 import subprocess
@@ -9,7 +12,7 @@ import unittest
 
 from src.demand_forecast import evaluate_history
 from src.procurement import from_json as procurement_from_json
-from src.replenishment_planning import plan_replenishment
+from src.replenishment_planning import _smoothing_total, plan_replenishment
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = json.loads((ROOT / "examples/replenishment.json").read_text())
@@ -84,6 +87,27 @@ class ReplenishmentTests(unittest.TestCase):
                 self.assertEqual(report["forecast"]["point_forecast_total_units"], total)
                 self.assertEqual(report["replenishment"]["rounded_forecast_units"], rounded)
                 self.assertEqual(report["procurement"]["required_units"], rounded)
+
+    def test_smoothing_precision_against_exact_reference(self):
+        rng = random.Random(124)
+        for _ in range(100):
+            units = tuple(rng.randrange(100) for _ in range(rng.randrange(3, 20)))
+            alpha = rng.choice((0.1, 0.3, 0.9999999999999999, 5e-324, 1, 0.001))
+            horizon = rng.randrange(1, 91)
+            weight = Fraction(str(alpha))
+            level = Fraction(units[0])
+            for observation in units[1:]:
+                level = weight * observation + (1 - weight) * level
+            expected = horizon * level
+            self.assertEqual(_smoothing_total(units, alpha, horizon),
+                             (float(expected), math.ceil(expected)))
+
+    def test_smoothing_extreme_precision_and_history_limit(self):
+        # The first two orders cancel: the level is 3 + alpha**3.
+        # Its float is exactly 3, but its upward integer total is 4.
+        self.assertEqual(_smoothing_total((3, 4, 1, 4), 5e-324, 1), (3.0, 4))
+        self.assertEqual(_smoothing_total((1, 2) * 5000, 5e-324, 90), (90.0, 91))
+        self.assertEqual(_smoothing_total((2,) * 10000, 5e-324, 90), (180.0, 180))
 
     def test_unrelated_calendar_boundary_does_not_block_selected_forecast(self):
         history = HISTORY.rstrip() + "\n" + "".join(

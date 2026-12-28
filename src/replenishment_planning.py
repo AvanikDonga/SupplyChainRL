@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from decimal import Context, Decimal, Inexact, ROUND_CEILING, localcontext
 from fractions import Fraction
 import json
 import math
@@ -22,27 +23,57 @@ FIELDS = frozenset(("warehouse_id", "sku_id", "model", "horizon", "window", "per
 
 
 def _smoothing_total(units: tuple[int, ...], alpha: float, horizon: int) -> tuple[float, int]:
-    """Compute the exact aggregate using the decimal representation of alpha."""
-    weight = Fraction(str(alpha))
+    """Return a correctly rounded display total and exact upward integer total."""
+    decimal_alpha = Decimal(str(alpha))
+    weight = Fraction(decimal_alpha)
     a, b = weight.numerator, weight.denominator
     q = b - a
+    places = max(0, -decimal_alpha.as_tuple().exponent)
 
-    def transform(start: int, end: int) -> tuple[int, int, int]:
-        # A block maps a level x to (offset + decay * x) / denominator.
-        # Combine balanced blocks to avoid repeatedly growing huge fractions
-        # for long histories or very small positive smoothing weights.
-        if end - start == 1:
-            return a * units[start], q, b
-        middle = (start + end) // 2
-        left_offset, left_decay, left_den = transform(start, middle)
-        right_offset, right_decay, right_den = transform(middle, end)
-        return (right_offset * left_den + right_decay * left_offset,
-                right_decay * left_decay, left_den * right_den)
+    # Enclose the recurrence with directed fixed-point arithmetic. The scale
+    # is independent of history length; retry at higher precision only when
+    # the bounds disagree about the displayed total or its ceiling.
+    for digits in (max(32, places + 24), max(128, 2 * places + 48)):
+        scale = 10 ** digits
+        low = high = units[0] * scale
+        strict_low = False
+        for observed in units[1:]:
+            contribution = a * observed * scale
+            low, remainder = divmod(contribution + q * low, b)
+            strict_low = bool(remainder) or (q != 0 and strict_low)
+            high = (contribution + q * high + b - 1) // b
+        low *= horizon
+        high *= horizon
+        lower_ceiling = (low + scale - 1) // scale
+        if strict_low and low % scale == 0:
+            lower_ceiling += 1
+        upper_ceiling = (high + scale - 1) // scale
+        if lower_ceiling == upper_ceiling and low / scale == high / scale:
+            return low / scale, lower_ceiling
 
-    offset, decay, denominator = transform(1, len(units))
-    numerator = horizon * (offset + decay * units[0])
-    quotient, remainder = divmod(numerator, denominator)
-    return numerator / denominator, quotient + bool(remainder)
+    # Rare ambiguous boundaries require exact arithmetic. Decimal's balanced
+    # block products avoid the very large Python integer divisions of the
+    # direct rational recurrence. Each observation adds at most 'places'
+    # decimal digits; allow extra digits for the bounded demand and horizon.
+    # Trap any accidental rounding rather than silently misclassify a tie.
+    precision = max(32, places * len(units) + 16)
+    exact_context = Context(prec=precision, Emin=-precision, Emax=precision,
+                            traps=[Inexact])
+    with localcontext(exact_context):
+        decay = 1 - decimal_alpha
+
+        def transform(start: int, end: int) -> tuple[Decimal, Decimal]:
+            # A block maps x to offset + block_decay * x.
+            if end - start == 1:
+                return decimal_alpha * units[start], decay
+            middle = (start + end) // 2
+            left_offset, left_decay = transform(start, middle)
+            right_offset, right_decay = transform(middle, end)
+            return right_offset + right_decay * left_offset, right_decay * left_decay
+
+        offset, block_decay = transform(1, len(units))
+        total = horizon * (offset + block_decay * units[0])
+        return float(total), int(total.to_integral_value(rounding=ROUND_CEILING))
 
 
 def plan_replenishment(csv_text: str, config: dict) -> dict:
