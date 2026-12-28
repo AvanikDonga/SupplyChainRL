@@ -48,12 +48,15 @@ export function ReplenishmentWorkspace({online,connecting,reconnect,onBusy}: {
     if(!config || typeof config!=="object" || Array.isArray(config)) {
       setError("Enter a planning configuration object.");return;
     }
-    if(bytes(JSON.stringify({csv_text:csv,config}))>16384) {
+    // Keep the editor JSON verbatim: JSON.parse only checks syntax and shape.
+    // Re-serializing the object would erase duplicates before server validation.
+    const body = `{"csv_text":${JSON.stringify(csv)},"config":${input}}`;
+    if(bytes(body)>16384) {
       setError("Encoded request exceeds 16,384 bytes. Use a smaller history or the CLI.");return;
     }
     locked.current=true;setBusy(true);onBusy(true);
     try {
-      const result=await api.planReplenishment(csv,config);
+      const result=await api.planReplenishment(body);
       setReport(result.report);setSubmitted({csv,input});
     } catch(e) {setError(e instanceof Error ? e.message : "Replenishment planning failed.");}
     finally {locked.current=false;setBusy(false);onBusy(false);}

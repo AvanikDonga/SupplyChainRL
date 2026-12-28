@@ -1,6 +1,8 @@
+import asyncio
 import importlib.util
 import json
 import os
+import sys
 from pathlib import Path
 import tempfile
 from threading import Event, Thread
@@ -65,6 +67,9 @@ DISRUPTION = {
 RECOVERY = {**DISRUPTION, "boosts": [5, 10], "recovery_periods": [2, 4]}
 
 PROCUREMENT = json.loads((Path(__file__).resolve().parents[1] / "examples/procurement.json").read_text())
+PROCUREMENT_JSON_ERROR = {"detail": [{"loc": ["body"],
+                                      "msg": "Invalid or ambiguous procurement JSON.",
+                                      "type": "json_invalid"}]}
 
 REPLENISHMENT = json.loads((Path(__file__).resolve().parents[1] / "examples/replenishment.json").read_text())
 REPLENISHMENT_CSV = (Path(__file__).resolve().parents[1] / "examples/demand-seasonal.csv").read_text()
@@ -127,7 +132,12 @@ class ApiTests(unittest.TestCase):
         ]
         with TestClient(create_app(self.path)) as client:
             for update in invalid:
-                response = client.post("/api/v1/replenishment-plan", json={**payload, **update})
+                # Explicit UTF-8 encoding keeps the multibyte CSV case under
+                # the encoded body limit across supported HTTPX versions.
+                body = json.dumps({**payload, **update}, ensure_ascii=False).encode("utf-8")
+                self.assertLessEqual(len(body), 16 * 1024)
+                response = client.post("/api/v1/replenishment-plan", content=body,
+                                       headers={"Content-Type": "application/json"})
                 self.assertEqual(response.status_code, 422, response.text)
                 self.assertNotIn("PRIVATE MARKER", response.text)
             with patch("src.api.plan_replenishment", side_effect=RuntimeError("private path")):
@@ -135,6 +145,81 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 503)
                 self.assertNotIn("private path", response.text)
             self.assertEqual(client.post("/api/v1/replenishment-plan", json=payload).status_code, 200)
+
+    def test_replenishment_rejects_duplicate_and_malformed_raw_json(self):
+        raw = json.dumps({"csv_text": REPLENISHMENT_CSV, "config": REPLENISHMENT})
+        variants = [
+            raw.replace('"csv_text":', '"csv_text": "PRIVATE MARKER", "csv_text":', 1),
+            raw.replace('"config":', '"config": {}, "config":', 1),
+            raw.replace('"capacity": 60', '"capacity": 0, "capacity": 60', 1),
+            raw.replace('"buffer_units": 15', r'"buffer_units": 0, "buffer_\u0075nits": 15', 1),
+            '{"csv_text": "PRIVATE MARKER",',
+        ]
+        expected = {"detail": [{"loc": ["body"], "msg": "Invalid or ambiguous replenishment JSON.",
+                                "type": "json_invalid"}]}
+        with TestClient(create_app(self.path)) as client:
+            with patch("src.api.plan_replenishment") as plan:
+                for body in variants:
+                    self.assertNotEqual(body, raw)
+                    response = client.post("/api/v1/replenishment-plan", content=body,
+                                           headers={"Content-Type": "application/json"})
+                    self.assertEqual(response.status_code, 422, response.text)
+                    self.assertEqual(response.json(), expected)
+                    self.assertNotIn("PRIVATE MARKER", response.text)
+                plan.assert_not_called()
+            self.assertEqual(client.post("/api/v1/replenishment-plan", content=raw,
+                                         headers={"Content-Type": "application/json"}).status_code, 200)
+            schema = client.get("/openapi.json").json()
+            body_schema = schema["paths"]["/api/v1/replenishment-plan"]["post"]["requestBody"]["content"]
+            self.assertEqual(body_schema["application/json"]["schema"]["$ref"],
+                             "#/components/schemas/ReplenishmentRequest")
+
+    def test_replenishment_encoded_body_limit(self):
+        raw = json.dumps({"csv_text": REPLENISHMENT_CSV, "config": REPLENISHMENT}).encode()
+        limit = 16 * 1024
+        at_limit = raw + b" " * (limit - len(raw))
+        oversized = at_limit + b" "
+        headers = {"Content-Type": "application/json"}
+        with TestClient(create_app(self.path)) as client:
+            self.assertEqual(client.post("/api/v1/replenishment-plan", content=at_limit,
+                                         headers=headers).status_code, 200)
+            with patch("src.api.plan_replenishment") as plan:
+                for body in (oversized, iter((oversized[:8192], oversized[8192:]))):
+                    response = client.post("/api/v1/replenishment-plan", content=body, headers=headers)
+                    self.assertEqual(response.status_code, 413, response.text)
+                    self.assertEqual(response.json(), {"detail": "Request body exceeds 16 KiB."})
+                plan.assert_not_called()
+            self.assertEqual(client.post("/api/v1/replenishment-plan", content=raw,
+                                         headers=headers).status_code, 200)
+
+    def test_replenishment_stops_reading_oversized_asgi_stream(self):
+        # Exercise separate ASGI messages rather than a test client that may
+        # coalesce streamed content into one receive message.
+        messages = iter((
+            {"type": "http.request", "body": b" " * 8192, "more_body": True},
+            {"type": "http.request", "body": b" " * 8193, "more_body": True},
+        ))
+        received = []
+        sent = []
+
+        async def receive():
+            message = next(messages)
+            received.append(message)
+            return message
+
+        async def send(message):
+            sent.append(message)
+
+        scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+                 "method": "POST", "scheme": "http", "path": "/api/v1/replenishment-plan",
+                 "root_path": "", "query_string": b"", "headers": [(b"content-type", b"application/json")],
+                 "client": ("127.0.0.1", 12345), "server": ("127.0.0.1", 8000)}
+        with patch("src.api.plan_replenishment") as plan:
+            asyncio.run(create_app(self.path)(scope, receive, send))
+            plan.assert_not_called()
+        self.assertEqual(len(received), 2)
+        self.assertEqual(sent[0]["status"], 413)
+        self.assertEqual(json.loads(sent[1]["body"]), {"detail": "Request body exceeds 16 KiB."})
 
     def test_replenishment_shares_simulation_lock(self):
         entered, release = Event(), Event()
@@ -170,6 +255,55 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(response.json(), {"report": procurement_from_json(config)})
             self.assertEqual(client.get("/api/v1/runs").json(), [])
 
+    def test_procurement_rejects_duplicate_raw_json_keys(self):
+        raw = json.dumps(PROCUREMENT)
+        duplicates = [
+            raw.replace('"required_units": 100', '"required_units": 100, "required_units": 0'),
+            raw.replace('"capacity": 60', '"capacity": 60, "capacity": 0'),
+            raw.replace('"required_units": 100', r'"required_units": 100, "required_\u0075nits": 0'),
+        ]
+        with TestClient(create_app(self.path)) as client:
+            with patch("src.api.procurement_from_json") as optimize:
+                for body in duplicates:
+                    self.assertNotEqual(body, raw)
+                    response = client.post("/api/v1/procurement-optimize", content=body,
+                                           headers={"Content-Type": "application/json"})
+                    self.assertEqual(response.status_code, 422, response.text)
+                    self.assertEqual(response.json(), PROCUREMENT_JSON_ERROR)
+                optimize.assert_not_called()
+            response = client.post("/api/v1/procurement-optimize", content=raw,
+                                   headers={"Content-Type": "application/json"})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json(), {"report": procurement_from_json(PROCUREMENT)})
+
+    def test_procurement_malformed_body_returns_422_before_model_validation(self):
+        raw = json.dumps(PROCUREMENT).encode("utf-8")
+        digit_limit = getattr(sys, "get_int_max_str_digits", lambda: 0)()
+        invalid_bodies = [
+            (b'{"sku_id":"PRIVATE MARKER\xff"}', True),
+            (b"[" * 10000 + b"0" + b"]" * 10000, True),
+            (raw.replace(b'"required_units": 100', b'"required_units": ' + b"9" * 10000),
+             0 < digit_limit < 10000),
+            (b'{"sku_id": "PRIVATE MARKER",', True),
+        ]
+        with TestClient(create_app(self.path)) as client:
+            with patch("src.api.procurement_from_json") as optimize:
+                for body, raw_rejection in invalid_bodies:
+                    with self.subTest(size=len(body)):
+                        response = client.post("/api/v1/procurement-optimize", content=body,
+                                               headers={"Content-Type": "application/json"})
+                        self.assertEqual(response.status_code, 422, response.text)
+                        self.assertNotIn("PRIVATE MARKER", response.text)
+                        self.assertIsInstance(response.json()["detail"], list)
+                        if raw_rejection:
+                            self.assertEqual(response.json(), PROCUREMENT_JSON_ERROR)
+                optimize.assert_not_called()
+            schema = client.get("/openapi.json").json()
+            body_schema = schema["paths"]["/api/v1/procurement-optimize"]["post"]["requestBody"]["content"]
+            self.assertEqual(body_schema["application/json"]["schema"]["$ref"],
+                             "#/components/schemas/ProcurementRequest")
+            self.assertEqual(client.post("/api/v1/procurement-optimize", json=PROCUREMENT).status_code, 200)
+
     def test_procurement_rejects_invalid_and_excessive_work(self):
         supplier = PROCUREMENT["suppliers"][0]
         oversized = [{**supplier, "supplier_id": f"S{i}", "capacity": 2000}
@@ -188,10 +322,16 @@ class ApiTests(unittest.TestCase):
                 response = client.post("/api/v1/procurement-optimize", json={**PROCUREMENT, **update})
                 self.assertEqual(response.status_code, 422, response.text)
                 self.assertNotIn("PRIVATE MARKER", response.text)
+                self.assertIsInstance(response.json()["detail"], list)
+                for error in response.json()["detail"]:
+                    self.assertEqual(set(error), {"loc", "msg", "type"})
             with patch("src.api.procurement_from_json", side_effect=OSError("private path")):
-                response = client.post("/api/v1/procurement-optimize", json=PROCUREMENT)
+                with self.assertLogs("src.api", level="ERROR") as logs:
+                    response = client.post("/api/v1/procurement-optimize", json=PROCUREMENT)
                 self.assertEqual(response.status_code, 503)
                 self.assertNotIn("private path", response.text)
+                self.assertIsInstance(logs.records[0].exc_info[1], OSError)
+                self.assertIn("Procurement optimization failed", logs.records[0].getMessage())
             self.assertEqual(client.post("/api/v1/procurement-optimize", json=PROCUREMENT).status_code, 200)
 
     def test_procurement_shares_simulation_lock(self):

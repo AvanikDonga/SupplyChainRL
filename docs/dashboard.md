@@ -191,7 +191,9 @@ in integer cents. Late suppliers remain visible but are excluded from orders.
 The example orders 60 units from North and 40 from South for 800 cents; the
 cheaper Overseas supplier misses the five-day deadline. Unmet units may be
 optimal under the configured penalty. These are modeled, not realized,
-costs. The editor bounds UTF-8 input and the encoded request to 16,384 bytes.
+costs. Submission is blocked when the JSON input (sent unchanged to the API)
+exceeds 16,384 UTF-8 bytes; the editor displays an explanation. The API
+rejects duplicate JSON object keys, including nested supplier keys.
 Edit inputs or load the example to clear old validation errors; the last
 successful report is retained and marked when settings change. Export
 the exact JSON report without storing it in the experiment registry.
@@ -214,8 +216,11 @@ costs. The last successful report remains available and is labeled after
 changes or failed requests. Input edits clear obsolete errors. Download
 the exact JSON report without saving it in the experiment registry.
 
-The editor limits CSV text to 10,000 UTF-8 bytes, configuration text to
-16,384 UTF-8 bytes and the combined encoded request to 16,384 bytes.
+Submission limits are 10,000 UTF-8 bytes for CSV text, 16,384 UTF-8 bytes for
+configuration text and 16,384 bytes for the complete encoded request.
+The editors show UTF-8 byte counters; their character caps count UTF-16 code
+units. Configuration JSON is sent verbatim so duplicate keys are rejected by
+the API rather than silently overwritten.
 Use the CLI for larger inputs. See the [replenishment guide](replenishment-planning.md):
 the aggregate target shortfall is not a daily stockout guarantee, buffer
 is user-selected, and orders are not executed.
