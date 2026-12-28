@@ -151,6 +151,15 @@ def demo() -> dict:
                                  Supplier("Overseas", 100, 2, 0, 7)])
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -165,9 +174,13 @@ def main() -> None:
                 data = file.read(MAX_INPUT_BYTES + 1)
             if len(data) > MAX_INPUT_BYTES:
                 raise ValueError("input exceeds 1 MB")
-            report = from_json(json.loads(data))
-    except (ValueError, OSError, RecursionError):
-        parser.error("invalid procurement JSON, input size, or search limits")
+            report = from_json(json.loads(data, object_pairs_hook=_unique_object))
+    except RecursionError:
+        parser.error("procurement JSON nesting is too deep")
+    except OSError as exc:
+        parser.error(f"unable to read procurement input: {exc.strerror or exc}")
+    except ValueError as exc:
+        parser.error(str(exc))
     print(json.dumps(report, indent=2, allow_nan=False))
 
 

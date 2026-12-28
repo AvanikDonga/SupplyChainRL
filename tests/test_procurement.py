@@ -1,12 +1,16 @@
+from contextlib import redirect_stderr
+import io
 import itertools
 import json
 from pathlib import Path
 import random
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
-from src.procurement import Supplier, demo, from_json, optimize_procurement
+from src.procurement import Supplier, demo, from_json, main, optimize_procurement
 
 FIXTURE = Path(__file__).resolve().parents[1] / "examples/procurement.json"
 
@@ -23,6 +27,53 @@ class ProcurementTests(unittest.TestCase):
         output = subprocess.check_output([sys.executable, "-m", "src.procurement",
                                           "--input", str(FIXTURE)], text=True)
         self.assertEqual(json.loads(output), result)
+
+    def test_cli_rejects_duplicate_json_keys(self):
+        valid = FIXTURE.read_text()
+        duplicates = (
+            valid.replace('"required_units": 100', '"required_units": 100, "required_units": 0'),
+            valid.replace('"supplier_id": "North"', '"supplier_id": "North", "supplier_id": "Other"'),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "scenario.json"
+            for text in duplicates:
+                with self.subTest(text=text):
+                    path.write_text(text)
+                    result = subprocess.run([sys.executable, "-m", "src.procurement",
+                                             "--input", str(path)], text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("duplicate JSON object key", result.stderr)
+                    self.assertEqual(result.stdout, "")
+
+    def test_cli_reports_specific_input_errors(self):
+        config = json.loads(FIXTURE.read_text())
+        config["suppliers"] = [config["suppliers"][0]] * 2
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "scenario.json"
+            command = [sys.executable, "-m", "src.procurement", "--input", str(path)]
+            missing = subprocess.run(command, text=True, capture_output=True)
+            self.assertEqual(missing.returncode, 2)
+            self.assertIn("unable to read procurement input:", missing.stderr)
+            for data, message in (
+                (json.dumps(config), "supplier IDs must be unique"),
+                ("{", "Expecting property name"),
+            ):
+                with self.subTest(message=message):
+                    path.write_text(data)
+                    result = subprocess.run(command, text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn(message, result.stderr)
+                    self.assertEqual(result.stdout, "")
+
+    def test_cli_recursion_error_has_specific_message(self):
+        # Decoder recursion limits differ across Python versions.
+        stderr = io.StringIO()
+        with patch.object(sys, "argv", ["procurement", "--input", str(FIXTURE)]), \
+                patch("src.procurement.json.loads", side_effect=RecursionError), redirect_stderr(stderr):
+            with self.assertRaises(SystemExit) as exc:
+                main()
+        self.assertEqual(exc.exception.code, 2)
+        self.assertIn("procurement JSON nesting is too deep", stderr.getvalue())
 
     def test_fixed_fee_beats_cheapest_unit_greedy(self):
         result = optimize_procurement("X", 5, 2, 100,
