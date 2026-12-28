@@ -10,9 +10,10 @@ import subprocess
 from threading import Lock
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Path as PathParam, Query, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Path as PathParam, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
@@ -30,7 +31,9 @@ from .echelon_disruption import from_json as disruption_from_json
 from .recovery_optimization import from_json as recovery_from_json
 from .demand_forecast import MAX_HORIZON, MAX_WINDOW, evaluate_history
 
-from .procurement import MAX_SUPPLIERS, MAX_UNITS, from_json as procurement_from_json
+from .procurement import (
+    MAX_SUPPLIERS, MAX_UNITS, decode_procurement_json, from_json as procurement_from_json,
+)
 
 MAX_FORECAST_CSV_BYTES = 10_000
 
@@ -223,6 +226,26 @@ class ProcurementRequest(BaseModel):
     deadline_days: int = Field(ge=0, le=365)
     shortage_cost_cents: int = Field(ge=0, le=LIMIT)
     suppliers: list[ProcurementSupplierRequest] = Field(min_length=1, max_length=MAX_SUPPLIERS)
+
+
+class ProcurementJSONRoute(APIRoute):
+    """Validate the raw procurement document before FastAPI decodes its body."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def validate_then_handle(request: Request):
+            # Request.body() is cached on this request. Keep the typed route's
+            # normal model validation and OpenAPI schema after the strict check.
+            try:
+                decode_procurement_json(await request.body())
+            except (ValueError, RecursionError) as exc:
+                raise HTTPException(status_code=422, detail=[{
+                    "loc": ["body"], "msg": "Invalid or ambiguous procurement JSON.", "type": "json_invalid",
+                }]) from exc
+            return await handler(request)
+
+        return validate_then_handle
 
 
 class DemandForecastRequest(BaseModel):
@@ -449,7 +472,9 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
         finally:
             simulation_lock.release()
 
-    @app.post("/api/v1/procurement-optimize")
+    procurement_router = APIRouter(route_class=ProcurementJSONRoute)
+
+    @procurement_router.post("/api/v1/procurement-optimize")
     def procurement_optimize(request: ProcurementRequest):
         """Recommend bounded single-deadline orders without executing or saving them."""
         if not simulation_lock.acquire(blocking=False):
@@ -459,14 +484,19 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
                 report = procurement_from_json(request.model_dump())
             except ValueError as exc:
                 raise HTTPException(
-                    status_code=422, detail="Invalid procurement configuration or search limits."
+                    status_code=422, detail=[{
+                        "loc": ["body"], "msg": "Invalid procurement configuration or search limits.",
+                        "type": "procurement_configuration_invalid",
+                    }]
                 ) from exc
             except (RuntimeError, OSError) as exc:
-                LOG.error("Procurement optimization failed")
+                LOG.error("Procurement optimization failed", exc_info=exc)
                 raise HTTPException(status_code=503, detail="Optimization failed.") from exc
             return {"report": report}
         finally:
             simulation_lock.release()
+
+    app.include_router(procurement_router)
 
     @app.post("/api/v1/demand-forecast")
     def demand_forecast(request: DemandForecastRequest):

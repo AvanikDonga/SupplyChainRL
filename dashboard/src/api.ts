@@ -215,7 +215,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
         message = path === "/demand-forecast"
           ? "Check the daily demand CSV and forecasting settings."
           : path === "/procurement-optimize"
-          ? "Check the procurement configuration and supplier fields."
+          ? Array.isArray(body.detail) && body.detail.some((error: unknown) =>
+            typeof error === "object" && error !== null && "type" in error && error.type === "json_invalid")
+            ? "Invalid or ambiguous procurement JSON."
+            : "Check the procurement configuration and supplier fields."
           : path === "/stock-transfers"
           ? "Check the stock transfer configuration: sites, lanes and their fields."
           : Array.isArray(body.detail) && body.detail.some((error: unknown) =>
@@ -249,8 +252,8 @@ export const api = {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parameters),
   }),
-  optimizeProcurement: (parameters: unknown) => request<{report: ProcurementReport}>("/procurement-optimize", {
-    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(parameters),
+  optimizeProcurement: (json: string) => request<{report: ProcurementReport}>("/procurement-optimize", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:json,
   }),
   optimizeTransfers: (parameters: unknown) => request<{ report: TransferReport }>("/stock-transfers", {
     method: "POST", headers: { "Content-Type": "application/json" },

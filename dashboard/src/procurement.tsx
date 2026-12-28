@@ -36,12 +36,10 @@ export function ProcurementWorkspace({online, connecting, reconnect, onBusy}: {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
       setError("Enter a procurement configuration object."); return;
     }
-    if (new TextEncoder().encode(JSON.stringify(payload)).length > 16384) {
-      setError("Encoded request exceeds 16,384 bytes."); return;
-    }
     locked.current = true; setBusy(true); onBusy(true);
     try {
-      const result = await api.optimizeProcurement(payload);
+      // Send the original JSON, so the API can reject ambiguous duplicate keys.
+      const result = await api.optimizeProcurement(input);
       setReport(result.report); setSubmitted(input);
     } catch(e) {setError(e instanceof Error ? e.message : "Procurement optimization failed.");}
     finally {locked.current = false; setBusy(false); onBusy(false);}
@@ -64,6 +62,7 @@ export function ProcurementWorkspace({online, connecting, reconnect, onBusy}: {
         <label>Procurement configuration (JSON)<textarea required rows={23} maxLength={16384} spellCheck={false}
           value={input} onChange={e => edit(e.target.value)}/></label>
         <p className={oversized ? "small risk-text" : "small muted"}>{new TextEncoder().encode(input).length.toLocaleString("en-US")} / 16,384 UTF-8 bytes.</p>
+        {oversized && <p role="alert" className="small risk-text">Input exceeds 16,384 UTF-8 bytes. Shorten it to optimize.</p>}
         <p className="small muted">One SKU, one deadline, 1–12 suppliers. Costs are integer cents; quantities are whole units.</p>
       </div>
       <button type="submit" className="primary" disabled={oversized}>{busy ? "Allocating…" : "Optimize procurement"}</button>

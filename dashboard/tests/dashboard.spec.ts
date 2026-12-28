@@ -619,6 +619,13 @@ test("procurement workspace matches real allocation and retains reports on error
   await page.getByRole("button",{name:"Optimize procurement",exact:true}).click();
   await expect(page.getByTestId("procurement-unmet")).toHaveText("100");
   await expect(page.getByTestId("procurement-ordered")).toHaveText("0");
+  await editor.fill(raw.replace(/"required_units"\s*:\s*100/, '"required_units": 100, "required_units": 0'));
+  await page.getByRole("button",{name:"Optimize procurement",exact:true}).click();
+  await expect(page.getByRole("alert")).toContainText("Invalid or ambiguous procurement JSON");
+  await expect(page.getByTestId("procurement-unmet")).toHaveText("100");
+  await editor.fill("界".repeat(6000));
+  await expect(page.getByRole("alert")).toContainText("Input exceeds 16,384 UTF-8 bytes");
+  await expect(page.getByRole("button",{name:"Optimize procurement",exact:true})).toBeDisabled();
   await editor.fill("{}");
   await page.getByRole("button",{name:"Optimize procurement",exact:true}).click();
   await expect(page.getByRole("alert")).toContainText("Previous report");
