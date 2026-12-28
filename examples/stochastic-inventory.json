@@ -1,0 +1,16 @@
+{
+  "config": {
+    "horizon": 5,
+    "initial_stock": 4,
+    "max_order": 10,
+    "holding": 2,
+    "shortage": 15,
+    "unit_order": 4,
+    "fixed_order": 3,
+    "initial_receipts": [{"due_day": 3, "units": 3}]
+  },
+  "demand": [{"value": 2, "weight": 1}, {"value": 4, "weight": 2}, {"value": 7, "weight": 1}],
+  "lead_time": [{"value": 1, "weight": 2}, {"value": 3, "weight": 1}],
+  "seed": 42,
+  "orders": [5, 4, 0, 3, 0]
+}

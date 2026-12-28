@@ -95,6 +95,12 @@ Replay daily demand, dated initial receipts and orders with different lead times
 See the [deterministic schedule guide](docs/multi-period-inventory.md) for the
 synthetic example, accounting contract and Python interface.
 
+## Stochastic inventory scenarios (development preview)
+
+Generate reproducible daily demand and supplier lead-time scenarios using
+weighted discrete distributions. See the [stochastic inventory guide](docs/stochastic-inventory.md)
+for matched-scenario replay and online policy timing.
+
 ## Benchmark the native kernel
 
 Use the [native benchmark](docs/native-benchmark.md) to compare Python

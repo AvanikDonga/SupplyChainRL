@@ -61,6 +61,13 @@ def main():
         assert replay["summary"]["fill_rate"] == 0.5
         assert replay["summary"]["total_cost_cents"] == 12
         assert replay["terminal_receipts"] == [{"due_day": 2, "units": 2}]
+        stochastic = {"config": schedule["config"],
+                      "demand": [{"value": 2, "weight": 1}],
+                      "lead_time": [{"value": 1, "weight": 1}],
+                      "seed": 42, "orders": [2]}
+        (root / "stochastic.json").write_text(json.dumps(stochastic), encoding="utf-8")
+        sampled = json.loads(cli("sc-inventory-stochastic", "--input", "stochastic.json", cwd=root))
+        assert sampled["replay"] == replay
         replenishment_config = {
             "warehouse_id": "A", "sku_id": "X", "model": "seasonal_naive",
             "horizon": 2, "window": 2, "period": 2, "alpha": 0.3,

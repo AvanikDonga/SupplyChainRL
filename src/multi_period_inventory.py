@@ -136,17 +136,22 @@ def _object(value: object, keys: set[str], name: str) -> dict:
     return value
 
 
-def simulate_schedule(data: object) -> dict:
-    """Replay a complete explicit schedule and return daily and aggregate accounting."""
-    data = _object(data, {"config", "schedule"}, "input")
-    config = _object(data["config"], {
+def config_from_json(data: object) -> ScheduleConfig:
+    """Parse the shared strict inventory configuration contract."""
+    config = _object(data, {
         "horizon", "initial_stock", "max_order", "holding", "shortage",
         "unit_order", "fixed_order", "initial_receipts"}, "config")
     receipts = config["initial_receipts"]
     if not isinstance(receipts, list) or len(receipts) > MAX_HORIZON:
         raise ValueError("initial_receipts must be a list of at most 366 receipts")
-    c = ScheduleConfig(**{**config, "initial_receipts": tuple(
+    return ScheduleConfig(**{**config, "initial_receipts": tuple(
         Receipt(**_object(r, {"due_day", "units"}, "receipt")) for r in receipts)})
+
+
+def simulate_schedule(data: object) -> dict:
+    """Replay a complete explicit schedule and return daily and aggregate accounting."""
+    data = _object(data, {"config", "schedule"}, "input")
+    c = config_from_json(data["config"])
     schedule = data["schedule"]
     if not isinstance(schedule, list) or len(schedule) != c.horizon:
         raise ValueError("schedule length must equal horizon")
