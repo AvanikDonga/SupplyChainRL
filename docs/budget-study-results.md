@@ -10,9 +10,10 @@ These are synthetic results, not performance guarantees for real procurement.
 - [Compact episode metrics](benchmarks/2026-12-28-budget/episodes.csv)
 - [Recorded dependencies](benchmarks/2026-12-28-budget/dependencies.txt)
 
-The downloaded ZIP hashes matched the workflow artifact digests. Both
-manifests have the same canonical input hash, source revision and dependency
-list; baseline episodes are identical. The archive retains 120 unique
+The downloaded ZIP hashes matched the workflow artifact digests. Both original ZIPs contain matching input hashes in their manifests, matching
+source-commit.txt files and matching dependency lists; baseline episodes are
+identical. The archived results.json records the source_commit and
+dependencies_sha256, and dependencies.txt preserves the dependency list. The archive retains 120 unique
 baseline episodes and 560 learned-policy episodes (160 preview, 400 research).
 It includes selected episode metrics and the original aggregate statistics,
 not full daily trajectories, checkpoints or every column from the original

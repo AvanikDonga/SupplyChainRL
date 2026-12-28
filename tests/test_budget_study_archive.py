@@ -63,19 +63,55 @@ class BudgetStudyArchiveTests(unittest.TestCase):
                 self.assertAlmostEqual(mean(int(r["projected_steps"]) for r in rows),
                                        record["mean_projected_steps"])
 
+        def costs(key):
+            return {int(r["scenario_seed"]): int(r["total_cost_cents"]) for r in groups[key]}
+
+        def paired_delta(left, right):
+            self.assertEqual(set(left), set(right))
+            return mean(left[seed] - right[seed] for seed in left)
+
+        def check_stats(values, record):
+            self.assertEqual(len(values), record["defined_runs"])
+            self.assertAlmostEqual(mean(values), record["mean"])
+            self.assertAlmostEqual(stdev(values), record["sample_std"])
+
+        baseline_costs = {}
         for name, record in self.archive["baselines"].items():
-            check(("shared", name, ""), record, False)
+            key = ("shared", name, "")
+            check(key, record, False)
+            baseline_costs[name] = costs(key)
+        for name, record in self.archive["baselines"].items():
+            self.assertAlmostEqual(paired_delta(baseline_costs[name], baseline_costs["no_order"]),
+                                   record["mean_paired_cost_delta_vs_no_order_cents"])
         for profile, details in self.archive["profiles"].items():
             total_steps = 0
             for algorithm, summary in details["algorithms"].items():
                 self.assertEqual([r["agent_seed"] for r in summary["runs"]], details["agent_seeds"])
                 for run in summary["runs"]:
-                    check((profile, algorithm, str(run["agent_seed"])), run, True)
+                    key = (profile, algorithm, str(run["agent_seed"]))
+                    check(key, run, True)
+                    self.assertEqual(set(run["paired_cost_delta_vs_baselines_cents"]), set(baseline_costs))
+                    for name, reference in baseline_costs.items():
+                        self.assertAlmostEqual(paired_delta(costs(key), reference),
+                                               run["paired_cost_delta_vs_baselines_cents"][name])
                     total_steps += run["actual_timesteps"]
                 for field in ("mean_cost_cents", "mean_purchase_spend_cents",
                               "unit_fill_rate", "mean_projected_steps"):
                     values = [r[field] for r in summary["runs"]]
-                    self.assertAlmostEqual(mean(values), summary[field]["mean"])
-                    self.assertAlmostEqual(stdev(values), summary[field]["sample_std"])
+                    check_stats(values, summary[field])
+                self.assertEqual(set(summary["paired_cost_delta_vs_baselines_cents"]), set(baseline_costs))
+                for name, reference in baseline_costs.items():
+                    values = [paired_delta(costs((profile, algorithm, str(seed))), reference)
+                              for seed in details["agent_seeds"]]
+                    check_stats(values, summary["paired_cost_delta_vs_baselines_cents"][name])
+            comparison = details["paired_agent_seed_cost_comparison"]
+            self.assertEqual([r["agent_seed"] for r in comparison["runs"]], details["agent_seeds"])
+            differences = []
+            for row in comparison["runs"]:
+                seed = str(row["agent_seed"])
+                delta = paired_delta(costs((profile, "ppo", seed)), costs((profile, "dqn", seed)))
+                self.assertAlmostEqual(delta, row["ppo_minus_dqn_mean_cost_cents"])
+                differences.append(delta)
+            check_stats(differences, comparison["ppo_minus_dqn_mean_cost_cents"])
             self.assertEqual(total_steps, details["actual_total_timesteps"])
         self.assertEqual(expected, set(groups))
