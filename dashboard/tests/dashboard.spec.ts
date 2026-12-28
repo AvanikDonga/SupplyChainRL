@@ -1,3 +1,4 @@
+import {parseBudgetReport} from "../src/budget-report";
 import { test, expect } from "@playwright/test";
 
 test("real simulation persists, switches scenarios and exports JSON", async ({ page, request }) => {
@@ -715,4 +716,114 @@ test("replenishment workspace connects real forecasts, netting and supplier allo
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
+});
+
+test("budget workspace compares real baseline policies and imports local training fixtures", async ({page,request}) => {
+  await page.goto("/");
+  await expect(page.getByText("Local API online")).toBeVisible();
+  await page.getByRole("button",{name:"Budget policy comparison",exact:true}).click();
+  const editor=page.getByLabel("Budget policy configuration (JSON)");
+  const raw=await editor.inputValue(), payload=JSON.parse(raw);
+  const endpoint="http://127.0.0.1:8000/api/v1/budget-policy-comparison";
+  const before=await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
+  const response=await request.post(endpoint,{data:payload});
+  expect(response.ok()).toBeTruthy();
+  const {report}=await response.json();
+  const submit=page.getByRole("button",{name:"Compare baseline policies"});
+  await submit.click();
+  await expect(page.getByTestId("budget-cap")).toHaveText("41¢");
+  const cost=new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(report.policies.order_up_to.mean_cost_cents)+"¢";
+  await expect(page.getByTestId("budget-cost-order_up_to")).toHaveText(cost);
+  await page.getByLabel("Policy detail").selectOption("order_up_to");
+  await expect(page.getByRole("heading",{name:"SKU and episode detail"})).toBeVisible();
+  const downloadPromise=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export budget report JSON"}).click();
+  const download=await downloadPromise;
+  expect(download.suggestedFilename()).toBe("budget-policy-comparison.json");
+  const stream=await download.createReadStream();
+  const chunks:Buffer[]=[];
+  for await(const chunk of stream)chunks.push(Buffer.from(chunk));
+  expect(JSON.parse(Buffer.concat(chunks).toString("utf8"))).toEqual(report);
+  await editor.fill(raw.replace('"daily_budget_cents": 20','"daily_budget_cents": 20, "daily_budget_cents": 0'));
+  await expect(page.getByRole("status")).toContainText("Previous report");
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("Invalid or ambiguous budget policy JSON");
+  await expect(page.getByTestId("budget-cap")).toHaveText("41¢");
+  await editor.fill(JSON.stringify({...payload, daily_budget_cents:0, episode_budget_cents:0}));
+  await submit.click();
+  await expect(page.getByTestId("budget-cap")).toHaveText("0¢");
+  // Browser-only fixture: use a heuristic's genuine episode data to test the imported shape,
+  // not as a claim about any trained PPO checkpoint.
+  const {seeds,...input}=payload;
+  const fixture={schema_version:1,scenario_version:1,kind:"budget_inventory_training",
+    algorithm:"ppo",agent_seed:42,train_seeds:[7,8],eval_seeds:seeds,
+    input:{...input,train_seeds:[7,8],eval_seeds:seeds},
+    evaluation:{...report.policies,ppo:report.policies.order_up_to}};
+  let requests=0;
+  page.on("request",r=>{if(r.method()==="POST"&&r.url().includes("/api/"))requests++;});
+  const file=page.getByLabel("Training results JSON");
+  const upload=async(data:unknown)=>file.setInputFiles({name:"results.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data))});
+  expect(parseBudgetReport(fixture).policies).toHaveLength(4);
+  // Keep all original episode accounting valid while making the claimed daily
+  // cap incompatible with the existing positive purchases.
+  for(const cap of [0,1]){
+    const impossible={...fixture,input:{...fixture.input,daily_budget_cents:cap}};
+    expect(()=>parseBudgetReport(impossible)).toThrow("Invalid or unsupported budget report");
+  }
+  const badComponent=structuredClone(fixture);
+  badComponent.evaluation.ppo.episodes[0].per_sku.A.holding_cost_cents+=1;
+  expect(()=>parseBudgetReport(badComponent)).toThrow("Invalid or unsupported budget report");
+  const mixedHorizon=structuredClone(fixture);
+  mixedHorizon.input.skus[0].config.horizon=5;
+  expect(()=>parseBudgetReport(mixedHorizon)).toThrow("Invalid or unsupported budget report");
+  await upload(fixture);
+  await expect(page.getByTestId("budget-source")).toContainText("Imported PPO");
+  await expect(page.getByTestId("budget-cost-ppo")).toHaveText(cost);
+  await page.getByLabel("Policy detail").selectOption("ppo");
+  expect(requests).toBe(0);
+  const invalid=JSON.parse(JSON.stringify(fixture));
+  invalid.evaluation.ppo.episodes[0].remaining_episode_budget_cents=-1;
+  await upload(invalid);
+  await expect(page.getByRole("alert")).toContainText("Invalid or unsupported budget report");
+  await expect(page.getByTestId("budget-cost-ppo")).toHaveText(cost);
+  await upload({kind:"budget_inventory_benchmark"});
+  await expect(page.getByRole("alert")).toContainText("Invalid or unsupported budget report");
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
+});
+
+test("budget report keeps precision for large integer costs and paired deltas", async ({request}) => {
+  const payload={daily_budget_cents:0,episode_budget_cents:0,targets:{A:0},
+    seeds:Array.from({length:20},(_,i)=>i),
+    skus:[{sku_id:"A",config:{horizon:201,initial_stock:0,max_order:0,holding:0,
+      shortage:999983,unit_order:0,fixed_order:0,initial_receipts:[]},
+      demand:[{value:999979,weight:1}],lead_time:[{value:1,weight:1}]}]};
+  const response=await request.post("http://127.0.0.1:8000/api/v1/budget-policy-comparison",{data:payload});
+  expect(response.ok()).toBeTruthy();
+  const {report}=await response.json();
+  const expected=201*999979*999983;
+  expect(expected).toBe(200992362071757);
+  expect(parseBudgetReport(report).policies.every(policy=>policy.meanCost===expected)).toBeTruthy();
+  // Expand the deterministic episode into a synthetic, matched 100-seed fixture.
+  // Each cost is safe, but the sum exceeds the safe integer range, exercising
+  // exact accumulation separately from the smaller real API regression above.
+  const fixture=structuredClone(report);
+  fixture.seeds=Array.from({length:100},(_,i)=>i);
+  for(const name of Object.keys(fixture.policies)){
+    const episode=fixture.policies[name].episodes[0];
+    fixture.policies[name].episodes=fixture.seeds.map((seed:number)=>({...structuredClone(episode),seed}));
+  }
+  expect(Number.isSafeInteger(expected)).toBeTruthy();
+  expect(BigInt(expected)*BigInt(fixture.seeds.length)>BigInt(Number.MAX_SAFE_INTEGER)).toBeTruthy();
+  expect(parseBudgetReport(fixture).policies.every(policy=>policy.meanCost===expected)).toBeTruthy();
+  // Zero the cost components of one policy to exercise a large negative paired
+  // difference whose sum also exceeds the safe integer range.
+  for(const row of fixture.policies.order_up_to.episodes){
+    row.total_cost_cents=0;row.shortage_cost_cents=0;
+    row.per_sku.A.total_cost_cents=0;row.per_sku.A.shortage_cost_cents=0;
+  }
+  const policy=parseBudgetReport(fixture).policies.find(p=>p.name==="order_up_to")!;
+  expect(policy.meanCost).toBe(0);
+  expect(policy.delta).toBe(-expected);
 });

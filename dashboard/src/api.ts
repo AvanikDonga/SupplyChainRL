@@ -252,6 +252,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 export const api = {
+  compareBudgetPolicies: (json: string) => request<{report: unknown}>("/budget-policy-comparison", {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: json,
+  }),
   health: () => request<Health>("/health"),
   forecastDemand: (parameters: ForecastRequest) => request<{report: ForecastReport}>("/demand-forecast", {
     method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(parameters),

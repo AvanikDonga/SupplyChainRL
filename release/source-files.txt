@@ -17,6 +17,8 @@ dashboard/package-lock.json
 dashboard/package.json
 dashboard/playwright.config.ts
 dashboard/src/api.ts
+dashboard/src/budget-policy.tsx
+dashboard/src/budget-report.ts
 dashboard/src/disruption.tsx
 dashboard/src/echelon.tsx
 dashboard/src/forecast.tsx

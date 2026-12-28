@@ -114,6 +114,7 @@ matched stochastic SKU scenarios. See the [policy baseline guide](docs/budget-po
 The optional [budget-aware DQN/PPO trainer](docs/budget-rl.md) uses the same simulator,
 shared purchasing constraints and held-out baseline scenarios. The [multi-seed benchmark](docs/budget-rl.md#repeatable-multi-seed-benchmark)
 compares both learned policies over repeated training runs on fixed test scenarios.
+The local [dashboard](docs/dashboard.md#budget-policy-comparison-development-preview) runs the fixed policies and visualizes individual saved DQN/PPO reports.
 
 ## Benchmark the native kernel
 

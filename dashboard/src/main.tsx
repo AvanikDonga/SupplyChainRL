@@ -13,6 +13,7 @@ import { RecoveryWorkspace } from "./recovery";
 import { ForecastWorkspace } from "./forecast";
 import { ProcurementWorkspace } from "./procurement";
 import { ReplenishmentWorkspace } from "./replenishment";
+import { BudgetPolicyWorkspace } from "./budget-policy";
 import "./styles.css";
 
 const defaults: RiskRequest = { episodes: 200, seed: 200000, bootstrap_samples: 200,
@@ -31,7 +32,7 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : "
 const policyColor = (name: string) => name === "no_order" ? "neutral" : name.startsWith("buffered") ? "accent" : "blue";
 
 function App() {
-  const [mode, setMode] = useState<"risk" | "optimize" | "portfolio" | "echelon" | "disruption" | "recovery" | "network" | "transfers" | "forecast" | "procurement" | "replenishment">("risk");
+  const [mode, setMode] = useState<"risk" | "optimize" | "portfolio" | "echelon" | "disruption" | "recovery" | "network" | "transfers" | "forecast" | "procurement" | "replenishment" | "budget">("risk");
   const [optimizing, setOptimizing] = useState(false);
   const [settings, setSettings] = useState(defaults);
   const [health, setHealth] = useState<Health | null>(null);
@@ -133,6 +134,8 @@ function App() {
         onClick={() => setMode("procurement")}>Procurement optimization</button>
       <button type="button" aria-pressed={mode === "replenishment"} disabled={!!busy || optimizing}
         onClick={() => setMode("replenishment")}>Replenishment planning</button>
+      <button type="button" aria-pressed={mode === "budget"} disabled={!!busy || optimizing}
+        onClick={() => setMode("budget")}>Budget policy comparison</button>
     </nav>
     {mode === "optimize" ? <OptimizationWorkspace online={!!health} connecting={busy === "connect"}
       reconnect={() => void connect()} onBusy={setOptimizing}/> : mode === "portfolio" ? <PortfolioWorkspace online={!!health}
@@ -144,6 +147,7 @@ function App() {
       connecting={busy === "connect"} reconnect={() => void connect()} onBusy={setOptimizing}/> : mode === "forecast" ? <ForecastWorkspace online={!!health}
       connecting={busy === "connect"} reconnect={() => void connect()} onBusy={setOptimizing}/> : mode === "procurement" ? <ProcurementWorkspace online={!!health}
       connecting={busy === "connect"} reconnect={() => void connect()} onBusy={setOptimizing}/> : mode === "replenishment" ? <ReplenishmentWorkspace online={!!health}
+      connecting={busy === "connect"} reconnect={() => void connect()} onBusy={setOptimizing}/> : mode === "budget" ? <BudgetPolicyWorkspace online={!!health}
       connecting={busy === "connect"} reconnect={() => void connect()} onBusy={setOptimizing}/> : <div className="workspace">
       <aside className="sidebar">
         <section className="control-panel">
