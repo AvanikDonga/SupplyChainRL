@@ -640,3 +640,79 @@ test("procurement workspace matches real allocation and retains reports on error
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
 });
+
+test("replenishment workspace connects real forecasts, netting and supplier allocation", async ({page,request}) => {
+  await page.goto("/");
+  await expect(page.getByText("Local API online")).toBeVisible();
+  await page.getByRole("button",{name:"Replenishment planning",exact:true}).click();
+  const csv = page.getByLabel("Planning demand CSV");
+  const editor = page.getByLabel("Replenishment configuration (JSON)");
+  const csv_text = await csv.inputValue();
+  const rawConfig = await editor.inputValue();
+  const config = JSON.parse(rawConfig);
+  const before = await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
+  const response = await request.post("http://127.0.0.1:8000/api/v1/replenishment-plan",{data:{csv_text,config}});
+  expect(response.ok()).toBeTruthy();
+  const {report} = await response.json();
+  await page.getByRole("button",{name:"Calculate replenishment plan"}).click();
+  await expect(page.getByTestId("replenishment-net")).toHaveText(String(report.replenishment.net_requirement_units));
+  await expect(page.getByTestId("replenishment-ordered")).toHaveText("80");
+  await expect(page.getByTestId("replenishment-cost")).toHaveText("620¢");
+  await expect(page.getByRole("heading",{name:"Future daily point forecasts"})).toBeVisible();
+  await expect(page.getByRole("row").filter({hasText:"Overseas"})).toContainText("Late");
+  const downloadPromise=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export replenishment JSON"}).click();
+  const download=await downloadPromise;
+  expect(download.suggestedFilename()).toBe("replenishment-plan.json");
+  const stream=await download.createReadStream();
+  const chunks:Buffer[]=[];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  expect(JSON.parse(Buffer.concat(chunks).toString("utf8"))).toEqual(report);
+  await editor.fill(JSON.stringify({...config,on_hand_units:200}));
+  await expect(page.getByRole("status")).toContainText("Previous report");
+  await page.getByRole("button",{name:"Calculate replenishment plan"}).click();
+  await expect(page.getByTestId("replenishment-net")).toHaveText("0");
+  await expect(page.getByTestId("replenishment-ordered")).toHaveText("0");
+  const submit = page.getByRole("button",{name:"Calculate replenishment plan"});
+  for (const duplicate of [
+    rawConfig.replace('"on_hand_units": 20', '"on_hand_units": 200, "on_hand_units": 20'),
+    rawConfig.replace('"capacity": 60', '"capacity": 0, "capacity": 60'),
+  ]) {
+    expect(duplicate).not.toEqual(rawConfig);
+    await editor.fill(duplicate);
+    const rejected = page.waitForResponse(r=>r.url().endsWith("/api/v1/replenishment-plan")&&r.request().method()==="POST");
+    await submit.click();
+    const response = await rejected;
+    expect(response.status()).toBe(422);
+    expect(response.request().postData()).toBe(`{"csv_text":${JSON.stringify(csv_text)},"config":${duplicate}}`);
+    await expect(page.getByRole("alert")).toContainText("Invalid or ambiguous replenishment JSON.");
+    await expect(page.getByRole("alert")).toContainText("Previous report");
+    await expect(page.getByTestId("replenishment-net")).toHaveText("0");
+  }
+  // Padding survives transport and counts toward the actual encoded body.
+  await editor.fill(rawConfig.padEnd(16000," "));
+  let requests = 0;
+  const countRequest = (r:import("@playwright/test").Request) => {
+    if(r.url().endsWith("/api/v1/replenishment-plan") && r.method()==="POST") requests++;
+  };
+  page.on("request",countRequest);
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("Encoded request exceeds 16,384 bytes");
+  await expect(page.getByTestId("replenishment-net")).toHaveText("0");
+  expect(requests).toBe(0);
+  page.off("request",countRequest);
+  await editor.fill(rawConfig);
+  await csv.fill("invalid history");
+  await page.getByRole("button",{name:"Calculate replenishment plan"}).click();
+  await expect(page.getByRole("alert")).toContainText("Previous report");
+  await expect(page.getByTestId("replenishment-net")).toHaveText("0");
+  await page.getByRole("button",{name:"Load example"}).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("Previous report");
+  await page.getByRole("button",{name:"Calculate replenishment plan"}).click();
+  await expect(page.getByTestId("replenishment-net")).toHaveText("80");
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
+});

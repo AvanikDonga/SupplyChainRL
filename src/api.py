@@ -34,8 +34,10 @@ from .demand_forecast import MAX_HORIZON, MAX_WINDOW, evaluate_history
 from .procurement import (
     MAX_SUPPLIERS, MAX_UNITS, decode_procurement_json, from_json as procurement_from_json,
 )
+from .replenishment_planning import plan_replenishment
 
 MAX_FORECAST_CSV_BYTES = 10_000
+MAX_REPLENISHMENT_BODY_BYTES = 16 * 1024
 
 LOG = logging.getLogger(__name__)
 RunId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")]
@@ -246,6 +248,66 @@ class ProcurementJSONRoute(APIRoute):
             return await handler(request)
 
         return validate_then_handle
+
+
+class ReplenishmentJSONRoute(APIRoute):
+    """Bound and validate the encoded request before typed model parsing."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def validate_then_handle(request: Request):
+            buffer = bytearray()
+            async for chunk in request.stream():
+                if len(buffer) + len(chunk) > MAX_REPLENISHMENT_BODY_BYTES:
+                    raise HTTPException(status_code=413, detail="Request body exceeds 16 KiB.")
+                buffer.extend(chunk)
+            body = bytes(buffer)
+            try:
+                decode_procurement_json(body)
+            except (ValueError, RecursionError) as exc:
+                raise HTTPException(status_code=422, detail=[{
+                    "loc": ["body"], "msg": "Invalid or ambiguous replenishment JSON.", "type": "json_invalid",
+                }]) from exc
+
+            # The original receive stream has been consumed. Replay only the
+            # bounded, checked body through a fresh public Starlette Request,
+            # so FastAPI still performs strict typed validation and documents it.
+            sent = False
+
+            async def receive():
+                nonlocal sent
+                if not sent:
+                    sent = True
+                    return {"type": "http.request", "body": body, "more_body": False}
+                return await request.receive()
+
+            return await handler(Request(request.scope, receive=receive))
+
+        return validate_then_handle
+
+
+class ReplenishmentConfigRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    warehouse_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+    sku_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+    model: Literal["historical_mean", "trailing_mean", "exponential_smoothing", "seasonal_naive"]
+    horizon: int = Field(ge=1, le=MAX_HORIZON)
+    window: int = Field(ge=1, le=MAX_WINDOW)
+    period: int = Field(ge=1, le=MAX_WINDOW)
+    alpha: float = Field(gt=0, le=1, allow_inf_nan=False)
+    on_hand_units: int = Field(ge=0, le=LIMIT)
+    confirmed_inbound_units: int = Field(ge=0, le=LIMIT)
+    buffer_units: int = Field(ge=0, le=LIMIT)
+    deadline_days: int = Field(ge=0, le=MAX_HORIZON)
+    shortage_cost_cents: int = Field(ge=0, le=LIMIT)
+    suppliers: list[ProcurementSupplierRequest] = Field(min_length=1, max_length=MAX_SUPPLIERS)
+
+
+class ReplenishmentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    csv_text: str = Field(min_length=1, max_length=MAX_FORECAST_CSV_BYTES)
+    config: ReplenishmentConfigRequest
 
 
 class DemandForecastRequest(BaseModel):
@@ -497,6 +559,32 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
             simulation_lock.release()
 
     app.include_router(procurement_router)
+
+    replenishment_router = APIRouter(route_class=ReplenishmentJSONRoute)
+
+    @replenishment_router.post("/api/v1/replenishment-plan")
+    def replenishment_plan(request: ReplenishmentRequest):
+        """Connect a validated demand history to a non-persisting aggregate plan."""
+        if not simulation_lock.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another simulation is running.")
+        try:
+            try:
+                if len(request.csv_text.encode("utf-8")) > MAX_FORECAST_CSV_BYTES:
+                    raise ValueError("CSV too large")
+                report = plan_replenishment(request.csv_text, request.config.model_dump())
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Invalid replenishment history, configuration or search limits. Check selected series, history length and net requirement."
+                ) from exc
+            except (RuntimeError, OSError) as exc:
+                LOG.error("Replenishment planning failed")
+                raise HTTPException(status_code=503, detail="Planning failed.") from exc
+            return {"report": report}
+        finally:
+            simulation_lock.release()
+
+    app.include_router(replenishment_router)
 
     @app.post("/api/v1/demand-forecast")
     def demand_forecast(request: DemandForecastRequest):

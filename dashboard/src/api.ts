@@ -29,6 +29,20 @@ export type ForecastReport = {schema_version: number; kind: "daily_demand_foreca
   horizon_days: number; trailing_window_days: number; seasonal_period_days: number; smoothing_alpha: number;
   series_count: number; evaluated_series_count: number; insufficient_history_count: number; series: ForecastSeries[]};
 
+export type ReplenishmentConfig = Omit<ProcurementRequest, "required_units"> & {
+  warehouse_id: string; model: ForecastModel; horizon: number; window: number;
+  period: number; alpha: number; on_hand_units: number; confirmed_inbound_units: number; buffer_units: number;
+};
+export type ReplenishmentReport = {
+  schema_version: number; kind: "forecast_replenishment_procurement"; warehouse_id: string; sku_id: string;
+  forecast: {model: ForecastModel; origin_date: string; horizon_days: number; window: number;
+    period: number; alpha: number; training_end: string; holdout_metrics: ForecastMetrics;
+    future_dates: string[]; future_prediction_units: number[]; point_forecast_total_units: number};
+  replenishment: {rounded_forecast_units: number; buffer_units: number; target_units: number;
+    on_hand_units: number; confirmed_inbound_units: number; available_units: number; net_requirement_units: number;
+    target_shortfall_after_orders_units: number};
+  procurement: ProcurementReport;
+};
 export type InventoryConfig = {
   horizon: number; initial_stock: number; max_order: number; max_demand: number;
   lead_time: number; supplier_fill_prob: number; holding: number; shortage: number;
@@ -214,6 +228,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       else if (response.status === 422) {
         message = path === "/demand-forecast"
           ? "Check the daily demand CSV and forecasting settings."
+          : path === "/replenishment-plan"
+          ? Array.isArray(body.detail) && body.detail.some((error: unknown) =>
+            typeof error === "object" && error !== null && "type" in error && error.type === "json_invalid")
+            ? "Invalid or ambiguous replenishment JSON."
+            : "Check the demand history and replenishment configuration."
           : path === "/procurement-optimize"
           ? Array.isArray(body.detail) && body.detail.some((error: unknown) =>
             typeof error === "object" && error !== null && "type" in error && error.type === "json_invalid")
@@ -251,6 +270,9 @@ export const api = {
   optimizeNetwork: (parameters: NetworkRequest) => request<{ report: NetworkReport }>("/network-optimize", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parameters),
+  }),
+  planReplenishment: (json: string) => request<{report: ReplenishmentReport}>("/replenishment-plan", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:json,
   }),
   optimizeProcurement: (json: string) => request<{report: ProcurementReport}>("/procurement-optimize", {
     method:"POST", headers:{"Content-Type":"application/json"}, body:json,

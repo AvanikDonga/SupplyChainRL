@@ -210,3 +210,8 @@ dt { color: var(--muted); } dd { margin: 0; font-weight: 600; text-align: right;
 @media (max-width:700px) { .forecast-workspace fieldset > h2, .forecast-input { grid-column:1 / -1; } }
 .procurement-workspace .bar-label { overflow-wrap:anywhere; }
 @media (max-width:700px) { .procurement-workspace fieldset > h2 { grid-column:1 / -1; } }
+.replenishment-netting { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 12px; }
+.replenishment-netting dt { overflow-wrap:anywhere; }
+.replenishment-workspace .bar-label { overflow-wrap:anywhere; }
+.replenishment-workspace .table-panel { margin-bottom:14px; }
+@media (max-width:700px) { .replenishment-workspace fieldset > h2 { grid-column:1 / -1; } }
