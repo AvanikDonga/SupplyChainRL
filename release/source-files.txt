@@ -3,6 +3,7 @@
 .github/ISSUE_TEMPLATE/bug_report.yml
 .github/ISSUE_TEMPLATE/research_feedback.yml
 .github/pull_request_template.md
+.github/workflows/budget-research-study.yml
 .github/workflows/research-study.yml
 .github/workflows/validation.yml
 .gitignore
@@ -134,6 +135,7 @@ src/benchmark_replay.py
 src/budget_policy_eval.py
 src/budget_rl.py
 src/budget_rl_benchmark.py
+src/budget_rl_study.py
 src/checkpoint_selection.py
 src/correlated_risk.py
 src/demand_forecast.py
@@ -175,6 +177,7 @@ tests/test_benchmark_optimization.py
 tests/test_budget_policy_eval.py
 tests/test_budget_rl.py
 tests/test_budget_rl_benchmark.py
+tests/test_budget_rl_study.py
 tests/test_checkpoint_selection.py
 tests/test_correlated_risk.py
 tests/test_demand_forecast.py

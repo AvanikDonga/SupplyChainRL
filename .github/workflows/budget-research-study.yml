@@ -1,0 +1,54 @@
+name: Budget-constrained inventory RL study
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Fixed CPU training budget"
+        required: true
+        type: choice
+        options:
+          - preview
+          - research
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: budget-research-study-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU training dependencies
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-training.txt
+      - name: Run fixed synthetic budget study
+        env:
+          STUDY_PROFILE: ${{ inputs.profile }}
+        run: |
+          python -m src.budget_rl_study --profile "$STUDY_PROFILE" --output runs/budget-study
+          python -m pip freeze > runs/budget-study/dependencies.txt
+          printf '%s\n' "$GITHUB_SHA" > runs/budget-study/source-commit.txt
+      - name: Upload synthetic study metrics and provenance only
+        uses: actions/upload-artifact@v4
+        with:
+          name: budget-study-${{ inputs.profile }}-${{ github.run_id }}
+          path: |
+            runs/budget-study/summary.json
+            runs/budget-study/manifest.json
+            runs/budget-study/dqn/*/results.json
+            runs/budget-study/ppo/*/results.json
+            runs/budget-study/dependencies.txt
+            runs/budget-study/source-commit.txt
+          if-no-files-found: error
+          retention-days: 14

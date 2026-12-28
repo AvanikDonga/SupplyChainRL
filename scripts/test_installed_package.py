@@ -32,8 +32,11 @@ def main():
         for name in ("sc-fillrate", "sc-orders", "sc-policy", "sc-risk",
                      "sc-registry", "sc-train", "sc-study", "sc-optimize",
                      "sc-portfolio", "sc-portfolio-csv", "sc-network", "sc-inventory-train",
-                     "sc-inventory-benchmark"):
+                     "sc-inventory-benchmark", "sc-inventory-study"):
             cli(name, "--help", cwd=root)
+        plan = json.loads(cli("sc-inventory-study", "--profile", "preview", "--plan-only", cwd=root))
+        assert plan["requested_total_timesteps"] == 4096
+        assert len(plan["input"]["skus"]) == 3
         (root / "demand.csv").write_text(
             "date,warehouse_id,sku_id,demand_units\n2026-01-01,A,X,0\n2026-01-02,A,X,8\n",
             encoding="utf-8")
