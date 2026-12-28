@@ -805,9 +805,20 @@ test("budget report keeps precision for large integer costs and paired deltas", 
   const expected=201*999979*999983;
   expect(expected).toBe(200992362071757);
   expect(parseBudgetReport(report).policies.every(policy=>policy.meanCost===expected)).toBeTruthy();
-  // Synthetic accounting fixture: retain matched demand, but zero the cost
-  // components of one policy to exercise a large negative paired difference.
+  // Expand the deterministic episode into a synthetic, matched 100-seed fixture.
+  // Each cost is safe, but the sum exceeds the safe integer range, exercising
+  // exact accumulation separately from the smaller real API regression above.
   const fixture=structuredClone(report);
+  fixture.seeds=Array.from({length:100},(_,i)=>i);
+  for(const name of Object.keys(fixture.policies)){
+    const episode=fixture.policies[name].episodes[0];
+    fixture.policies[name].episodes=fixture.seeds.map((seed:number)=>({...structuredClone(episode),seed}));
+  }
+  expect(Number.isSafeInteger(expected)).toBeTruthy();
+  expect(BigInt(expected)*BigInt(fixture.seeds.length)>BigInt(Number.MAX_SAFE_INTEGER)).toBeTruthy();
+  expect(parseBudgetReport(fixture).policies.every(policy=>policy.meanCost===expected)).toBeTruthy();
+  // Zero the cost components of one policy to exercise a large negative paired
+  // difference whose sum also exceeds the safe integer range.
   for(const row of fixture.policies.order_up_to.episodes){
     row.total_cost_cents=0;row.shortage_cost_cents=0;
     row.per_sku.A.total_cost_cents=0;row.per_sku.A.shortage_cost_cents=0;

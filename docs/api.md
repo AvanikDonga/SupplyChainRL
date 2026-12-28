@@ -267,5 +267,6 @@ The request must use `Content-Type: application/json`; the raw body is limited t
 simulation-work limit and shared simulation lock apply. Returns
 `{"report": ...}` with the same paired episodes and metrics as the CLI.
 Unsupported media types return 415, invalid bodies/configuration 422, larger bodies 413,
-and concurrent simulations 429. Results are not persisted. The endpoint does not train or
-load RL models, and does not execute purchases.
+and concurrent simulations 429. Execution failures return 503 with the redacted
+message `Comparison failed.`. Results are not persisted. The endpoint does not
+train or load RL models, and does not execute purchases.
