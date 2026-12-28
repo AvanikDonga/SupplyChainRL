@@ -111,6 +111,8 @@ for budget accounting, validation and the online policy interface.
 
 Compare no-order, order-up-to and shortage-priority inventory heuristics on
 matched stochastic SKU scenarios. See the [policy baseline guide](docs/budget-policy-baselines.md).
+The optional [budget-aware DQN/PPO trainer](docs/budget-rl.md) uses the same simulator,
+shared purchasing constraints and held-out baseline scenarios.
 
 ## Benchmark the native kernel
 

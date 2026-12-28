@@ -101,7 +101,9 @@ jobs:
       - name: Verify DQN and PPO training and checkpoint reload
         env:
           REQUIRE_TRAINING: '1'
-        run: python -m unittest discover -s tests -p test_training_smoke.py -v
+        run: |
+          python -m unittest discover -s tests -p test_training_smoke.py -v
+          python -m unittest discover -s tests -p test_budget_rl.py -v
 
   dotnet-report:
     runs-on: ubuntu-latest

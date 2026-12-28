@@ -31,7 +31,7 @@ def main():
         # Every entry point must be importable without the optional extras.
         for name in ("sc-fillrate", "sc-orders", "sc-policy", "sc-risk",
                      "sc-registry", "sc-train", "sc-study", "sc-optimize",
-                     "sc-portfolio", "sc-portfolio-csv", "sc-network"):
+                     "sc-portfolio", "sc-portfolio-csv", "sc-network", "sc-inventory-train"):
             cli(name, "--help", cwd=root)
         (root / "demand.csv").write_text(
             "date,warehouse_id,sku_id,demand_units\n2026-01-01,A,X,0\n2026-01-02,A,X,8\n",

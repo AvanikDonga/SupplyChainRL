@@ -87,5 +87,6 @@ while not env.done:
     day = env.step(policy(env.observation()))
 ```
 
-RL integration, target selection, broader scenario benchmarks, and dashboard
+The [budget-aware RL trainer](budget-rl.md) compares learned policies against
+these baselines. Target selection, broader scenario benchmarks and dashboard
 integration remain separate work.
