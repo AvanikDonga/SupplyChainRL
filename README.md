@@ -45,7 +45,7 @@ sc-registry --db experiments.sqlite3 list
 The core package has no third-party runtime dependencies. Optional
 `.[gym]`, `.[training]` and `.[api]` extras install the corresponding Python
 integrations. See [installation](docs/installation.md) for isolated builds,
-CLI commands and optional native/web components. Version 0.3.0 is a source-installable preview; no package-registry publication is claimed.
+CLI commands and optional native/web components. Version 0.4.0 is a source-installable preview; no package-registry publication is claimed.
 
 ## Start here
 
@@ -67,21 +67,23 @@ python -m src.order_demo --input /tmp/fillrate-orders.csv
 
 The point-in-time pipeline validates timestamps and quantities, excludes outcomes not available at the forecast cutoff, freezes historical pair features and records scoring coverage. Pending and cold-start outcomes are counted separately. See [data contract](docs/data-contract.md) for schema and limitations.
 
-## Daily demand history (development preview)
+## Daily demand history (research preview)
 
-Validate and summarize a local warehouse/SKU demand CSV without filling missing days or treating sales as actual demand. See the [daily demand history contract](docs/demand-history.md) for the synthetic example and CLI. This development feature is not included in the v0.3.0 release.
+Validate and summarize a local warehouse/SKU demand CSV without filling missing days or treating sales as actual demand. See the [daily demand history contract](docs/demand-history.md) for the synthetic example and CLI.
 
-## Demand forecasting (development preview)
+## Demand forecasting (research preview)
 
-Compare four fixed-origin forecasting baselines using historical demand and a chronological holdout. The [forecasting guide](docs/demand-forecast.md) includes a seasonal synthetic example, evaluation metrics, and future point forecasts. This development feature is not included in the v0.3.0 release.
+Compare four fixed-origin forecasting baselines using historical demand and a chronological holdout. The [forecasting guide](docs/demand-forecast.md) includes a seasonal synthetic example, evaluation metrics, and future point forecasts.
 
-## Forecast-driven replenishment planning (development preview)
+## Forecast-driven replenishment planning (research preview)
 
-Connect an explicitly selected demand forecast, a usable stock snapshot, confirmed inbound quantity and a user-defined buffer to the exact supplier allocator. The [replenishment planning guide](docs/replenishment-planning.md) includes the aggregate net-requirement calculation and synthetic end-to-end example. This development feature is not included in the v0.3.0 release.
+Connect an explicitly selected demand forecast, a usable stock snapshot, confirmed inbound quantity and a user-defined buffer to the exact supplier allocator. The [replenishment planning guide](docs/replenishment-planning.md) includes the aggregate net-requirement calculation and synthetic end-to-end example.
 
-## Multi-supplier procurement (development preview)
+Follow the [end-to-end v0.4.0 walkthrough](docs/forecast-procurement-walkthrough.md) to reproduce the documented output using the installed CLI, local API or dashboard. The example is synthetic and does not establish daily stock availability or operational savings.
 
-Allocate a net single-SKU requirement across capacity- and deadline-constrained suppliers, accounting for unit prices, fixed order fees and unmet demand. See the [procurement guide](docs/procurement.md) for the exact bounded optimizer and synthetic demo. This development feature is not included in the v0.3.0 release.
+## Multi-supplier procurement (research preview)
+
+Allocate a net single-SKU requirement across capacity- and deadline-constrained suppliers, accounting for unit prices, fixed order fees and unmet demand. See the [procurement guide](docs/procurement.md) for the exact bounded optimizer and synthetic demo.
 
 ## Inventory simulation (Python + Rust)
 
@@ -358,6 +360,8 @@ dotnet run --project dotnet/RiskReport/RiskReport.csproj -- risk.json
 - `src/experiment_registry.py` and `src/schema.sql` — transactional experiment persistence and policy queries.
 - `src/policy_optimization.py` — service-constrained target search.
 - `src/portfolio_optimization.py` and `src/portfolio_csv.py` — multi-SKU planning and CSV interchange.
+- `src/demand_history.py`, `src/demand_forecast.py` — validated daily demand and chronological forecast comparisons.
+- `src/procurement.py`, `src/replenishment_planning.py` — bounded supplier allocation and aggregate forecast-driven netting.
 - `src/api.py` — local FastAPI simulation and experiment interface.
 - `dashboard/` — TypeScript/React analytics UI and browser integration tests.
 - `compose.yaml` and `docker/` — local container deployment and reverse proxy.
@@ -396,6 +400,9 @@ dotnet run --project dotnet/RiskReport/RiskReport.csproj -- risk.json
 - [x] Implement warehouse-network allocation and direct single-SKU transfer recommendations
 - [x] Implement two-echelon planning, supplier disruption comparison and temporary recovery policy search
 - [x] Expose the network, transfer, echelon, disruption and recovery workflows in the local API and dashboard
+- [x] Validate and summarize daily demand history; evaluate four fixed-origin forecasting baselines
+- [x] Implement exact single-SKU multi-supplier procurement and aggregate forecast-driven replenishment
+- [x] Expose forecast, procurement and integrated planning in the local API and dashboard
 - [ ] Calibrate demand, costs, service floors and supplier dependencies using authorized data
 - [ ] Study multi-SKU transfers with shared lane capacity and nonzero transit times
 - [ ] Gather reproducibility reports and practical feedback

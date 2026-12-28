@@ -1,4 +1,4 @@
-# Daily demand history (development preview)
+# Daily demand history (v0.4.0 research preview)
 
 Use a local UTF-8 CSV to validate observed demand before fitting future
 forecasting models. This is a descriptive summary, not a forecast or an
@@ -13,8 +13,10 @@ inventory recommendation. It is distinct from supplier fulfillment data.
 
 Each warehouse/SKU pair must have exactly one observation per calendar day
 between its first and last dates. Order is irrelevant; duplicate days,
-missing days, unknown columns and malformed values are rejected. Supply
-explicit zero observations only for days with known zero demand. Different
+missing interior days, unknown columns and malformed values are rejected.
+The validator cannot detect omissions at the first or last day without an
+expected date range; verify boundaries independently. Supply explicit zero
+observations only for days with known zero demand. Different
 pairs may have different date ranges; no cross-series alignment or
 imputation is performed. The input is limited to 1 MB, 10,000 observations
 and 256 warehouse/SKU pairs.
@@ -25,7 +27,7 @@ From a source checkout:
 python -m src.demand_history --input examples/demand-history.csv
 ```
 
-After installing the current development package:
+After installing the source package:
 
 ```bash
 sc-demand-history --input examples/demand-history.csv

@@ -42,12 +42,17 @@ Continue to protect main, run the full CI suite, keep synthetic examples
 reproducible, and publish versioned source releases only from tested commits.
 The v0.2.0 preview adds service-constrained single- and multi-SKU planning,
 native performance benchmarking, API/dashboard integration and CSV exchange.
-The v0.3.0 candidate extends the research scope to correlated supplier risk,
+The v0.3.0 preview extends the research scope to correlated supplier risk,
 warehouse networks, direct single-SKU stock transfers, two-echelon planning,
 supplier disruption and temporary recovery buffers. Start with the
 [warehouse planning walkthrough](warehouse-planning-walkthrough.md) to
 reproduce a complete synthetic example using the installed CLI or checkout.
-See the [changelog](../CHANGELOG.md) for model boundaries.
+The v0.4.0 release candidate adds daily demand CSV validation, chronological
+baseline comparisons, single-deadline multi-supplier procurement and
+aggregate forecast-driven replenishment in the CLI, local API and dashboard.
+Follow the [forecast-to-procurement walkthrough](forecast-procurement-walkthrough.md)
+for a reproducible synthetic example. See the [changelog](../CHANGELOG.md)
+for model boundaries.
 
 Subsequent development should prioritize real user feedback and reproducible
 experiments: shared multi-SKU shipping limits, nonzero transfer lead times,
