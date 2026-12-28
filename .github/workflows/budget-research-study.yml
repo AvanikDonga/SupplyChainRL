@@ -11,6 +11,23 @@ on:
           - preview
           - research
         default: preview
+      action_variant:
+        description: "Full request catalog or statically affordable subset"
+        required: true
+        type: choice
+        options:
+          - full
+          - affordable
+        default: full
+      evaluation_set:
+        description: "Original or disjoint catalog experiment scenario pool"
+        required: true
+        type: choice
+        options:
+          - original
+          - catalog_validation
+          - catalog_test
+        default: original
 
 permissions:
   contents: read
@@ -23,6 +40,10 @@ jobs:
   study:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      STUDY_PROFILE: ${{ inputs.profile }}
+      ACTION_VARIANT: ${{ inputs.action_variant }}
+      EVALUATION_SET: ${{ inputs.evaluation_set }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,21 +51,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Validate study settings before installing training dependencies
+        run: |
+          python -m src.budget_rl_study --profile "$STUDY_PROFILE" \
+            --action-variant "$ACTION_VARIANT" --evaluation-set "$EVALUATION_SET" --plan-only
       - name: Install CPU training dependencies
         run: |
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -r requirements-training.txt
       - name: Run fixed synthetic budget study
-        env:
-          STUDY_PROFILE: ${{ inputs.profile }}
         run: |
-          python -m src.budget_rl_study --profile "$STUDY_PROFILE" --output runs/budget-study
+          python -m src.budget_rl_study --profile "$STUDY_PROFILE" \
+            --action-variant "$ACTION_VARIANT" --evaluation-set "$EVALUATION_SET" --output runs/budget-study
           python -m pip freeze > runs/budget-study/dependencies.txt
           printf '%s\n' "$GITHUB_SHA" > runs/budget-study/source-commit.txt
       - name: Upload synthetic study metrics and provenance only
         uses: actions/upload-artifact@v4
         with:
-          name: budget-study-${{ inputs.profile }}-${{ github.run_id }}
+          name: budget-study-${{ inputs.profile }}-${{ inputs.action_variant }}-${{ inputs.evaluation_set }}-${{ github.run_id }}
           path: |
             runs/budget-study/summary.json
             runs/budget-study/manifest.json

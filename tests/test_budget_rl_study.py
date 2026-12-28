@@ -1,13 +1,15 @@
 """Check the research profile and run manifest without training dependencies."""
 import hashlib
 import json
+import importlib.util
+import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from src.budget_policy_eval import compare_baselines
-from src.budget_rl import action_catalog, project_action
+from src.budget_rl import action_catalog, project_action, train_and_evaluate
 from src.budget_rl_study import run_study, study_input, study_plan
 from src.multi_sku_inventory import MultiSKUInventory, skus_from_json
 
@@ -27,6 +29,71 @@ class BudgetStudyTests(unittest.TestCase):
         self.assertEqual(study_input()["skus"][0]["config"]["horizon"], 30)
         with self.assertRaises(ValueError):
             study_plan("other")
+
+    def test_controlled_variants_and_disjoint_evaluation_splits(self):
+        original = study_plan("preview")
+        self.assertEqual(original["input_sha256"],
+                         "d7eba5276017f8526f9355d339c690df505f35777ac5712449e47af20312556c")
+        pools = []
+        for split in ("catalog_validation", "catalog_test"):
+            full = study_plan("preview", evaluation_set=split)
+            affordable = study_plan("preview", action_variant="affordable", evaluation_set=split)
+            self.assertEqual(full["action_catalog_size"], 27)
+            self.assertEqual(affordable["action_catalog_size"], 11)
+            self.assertNotEqual(full["input_sha256"], affordable["input_sha256"])
+            self.assertEqual({k: v for k, v in full["input"].items() if k != "actions"},
+                             {k: v for k, v in affordable["input"].items() if k != "actions"})
+            self.assertEqual(full["agent_seeds"], affordable["agent_seeds"])
+            self.assertEqual(full["requested_total_timesteps"], affordable["requested_total_timesteps"])
+            pools.append(set(full["input"]["eval_seeds"]))
+        pools.extend([set(original["input"]["eval_seeds"]), set(original["input"]["train_seeds"])])
+        for i, pool in enumerate(pools):
+            for other in pools[i + 1:]:
+                self.assertFalse(pool & other)
+        with self.assertRaisesRegex(ValueError, "fresh evaluation set"):
+            study_plan("preview", action_variant="affordable")
+        for settings in ({"action_variant": "unknown"}, {"evaluation_set": "unknown"}):
+            with self.assertRaises(ValueError):
+                study_plan("preview", **settings)
+
+    def test_filtered_catalog_keeps_dynamic_projection(self):
+        data = study_input(action_variant="affordable", evaluation_set="catalog_validation")
+        skus = skus_from_json(data["skus"])
+        catalog = action_catalog(skus, data["actions"])
+        caps = dict(daily_budget_cents=data["daily_budget_cents"],
+                    episode_budget_cents=data["episode_budget_cents"])
+        core = MultiSKUInventory(skus, **caps, seed=data["train_seeds"][0])
+        self.assertIn((0, 0, 0), catalog)
+        for request in catalog:
+            self.assertEqual(tuple(project_action(skus, core.observation(), request).values()), request)
+        changed = False
+        total = 0
+        while not core.done:
+            request = catalog[-1]
+            orders = project_action(skus, core.observation(), request)
+            changed |= tuple(orders.values()) != request
+            day = core.step(orders)
+            total += day.purchase_spend_cents
+            self.assertLessEqual(day.purchase_spend_cents, caps["daily_budget_cents"])
+            self.assertLessEqual(total, caps["episode_budget_cents"])
+        self.assertTrue(changed)
+
+    @unittest.skipUnless(os.getenv("REQUIRE_TRAINING") == "1"
+                         or importlib.util.find_spec("stable_baselines3") is not None,
+                         "SB3 optional")
+    def test_affordable_catalog_training_smoke(self):
+        data = study_input(action_variant="affordable", evaluation_set="catalog_validation")
+        data["train_seeds"] = data["train_seeds"][:2]
+        data["eval_seeds"] = data["eval_seeds"][:2]
+        with tempfile.TemporaryDirectory() as root:
+            for algorithm in ("dqn", "ppo"):
+                with self.subTest(algorithm=algorithm):
+                    report = train_and_evaluate(data, Path(root) / algorithm,
+                                                algorithm=algorithm, timesteps=128)
+                    self.assertEqual(len(report["action_catalog"]), 11)
+                    self.assertEqual(report["eval_seeds"], data["eval_seeds"])
+                    for row in report["evaluation"][algorithm]["episodes"]:
+                        self.assertLessEqual(row["purchase_spend_cents"], data["episode_budget_cents"])
 
     def test_scenario_budget_and_baselines(self):
         data = study_input()
@@ -48,6 +115,25 @@ class BudgetStudyTests(unittest.TestCase):
             self.assertEqual(policy["total_demand"], report["policies"]["no_order"]["total_demand"])
             for row in policy["episodes"]:
                 self.assertLessEqual(row["purchase_spend_cents"], caps["episode_budget_cents"])
+
+    def test_variant_manifest_records_exact_input(self):
+        settings = dict(action_variant="affordable", evaluation_set="catalog_validation")
+        plan = study_plan("preview", **settings)
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "variant"
+            def benchmark_stub(data, directory, *, agent_seeds, timesteps):
+                self.assertEqual(data, plan["input"])
+                self.assertEqual(agent_seeds, (42, 43))
+                self.assertEqual(timesteps, 1024)
+                directory.mkdir()
+                (directory / "summary.json").write_text("{}")
+                return {"algorithms": {"dqn": {"runs": [{"actual_timesteps": 1024}] * 2},
+                                       "ppo": {"runs": [{"actual_timesteps": 1024}] * 2}}}
+            with patch("src.budget_rl_study.benchmark", side_effect=benchmark_stub):
+                manifest = run_study("preview", output, **settings)
+            self.assertEqual(json.loads((output / "manifest.json").read_text()), manifest)
+            self.assertEqual({k: manifest[k] for k in plan}, plan)
+            self.assertEqual(manifest["actual_total_timesteps"], 4096)
 
     def test_manifest_only_after_success(self):
         with tempfile.TemporaryDirectory() as root:

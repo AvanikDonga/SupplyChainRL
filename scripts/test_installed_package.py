@@ -37,6 +37,13 @@ def main():
         plan = json.loads(cli("sc-inventory-study", "--profile", "preview", "--plan-only", cwd=root))
         assert plan["requested_total_timesteps"] == 4096
         assert len(plan["input"]["skus"]) == 3
+        affordable = json.loads(cli("sc-inventory-study", "--profile", "preview",
+                                    "--action-variant", "affordable", "--evaluation-set",
+                                    "catalog_validation", "--plan-only", cwd=root))
+        assert affordable["action_catalog_size"] == 11
+        assert affordable["evaluation_set"] == "catalog_validation"
+        assert set(affordable["input"]["eval_seeds"]).isdisjoint(plan["input"]["eval_seeds"])
+
         (root / "demand.csv").write_text(
             "date,warehouse_id,sku_id,demand_units\n2026-01-01,A,X,0\n2026-01-02,A,X,8\n",
             encoding="utf-8")
