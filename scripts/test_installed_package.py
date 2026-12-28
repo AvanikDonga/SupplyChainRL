@@ -77,6 +77,14 @@ def main():
         assert portfolio_replay["summary"]["purchase_spend_cents"] == 9
         assert portfolio_replay["summary"]["remaining_episode_budget_cents"] == 0
         assert portfolio_replay["days"][0]["items"]["A"] == replay["days"][0]
+        comparison_input = {key: multi_sku[key] for key in (
+            "skus", "daily_budget_cents", "episode_budget_cents")}
+        comparison_input.update(targets={"A": 3}, seeds=[42, 43])
+        (root / "comparison.json").write_text(json.dumps(comparison_input), encoding="utf-8")
+        baselines = json.loads(cli("sc-inventory-baselines", "--input", "comparison.json", cwd=root))
+        assert baselines["policies"]["no_order"]["mean_purchase_spend_cents"] == 0
+        assert baselines["policies"]["order_up_to"]["mean_purchase_spend_cents"] == 9
+        assert baselines["policies"]["shortage_priority"]["episodes"] == baselines["policies"]["order_up_to"]["episodes"]
         replenishment_config = {
             "warehouse_id": "A", "sku_id": "X", "model": "seasonal_naive",
             "horizon": 2, "window": 2, "period": 2, "alpha": 0.3,

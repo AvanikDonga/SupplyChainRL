@@ -74,6 +74,7 @@ sc-procurement --demo
 sc-inventory-schedule --input examples/multi-period-inventory.json
 sc-inventory-stochastic --input examples/stochastic-inventory.json
 sc-inventory-multi-sku --input examples/multi-sku-inventory.json
+sc-inventory-baselines --input examples/budget-policy-comparison.json
 sc-replenishment --history examples/demand-seasonal.csv --input examples/replenishment.json
 ```
 
