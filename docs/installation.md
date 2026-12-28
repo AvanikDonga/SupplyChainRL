@@ -77,6 +77,7 @@ sc-inventory-multi-sku --input examples/multi-sku-inventory.json
 sc-inventory-baselines --input examples/budget-policy-comparison.json
 sc-inventory-train --help  # training itself requires the training extra
 sc-inventory-benchmark --help
+sc-inventory-study --profile preview --plan-only
 sc-replenishment --history examples/demand-seasonal.csv --input examples/replenishment.json
 ```
 

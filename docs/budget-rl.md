@@ -65,3 +65,41 @@ Open `summary.json` in the local [budget dashboard](dashboard.md#budget-policy-c
 to compare agent-seed variability and fixed policy outcomes without uploading
 the file. The dashboard does not train or load models; it reads aggregate
 run rows and cannot verify learned episode outcomes from the summary alone.
+
+
+## Fixed research study (30-day synthetic scenario)
+
+The **Budget-constrained inventory RL study** workflow is manual-only. It
+trains on the same fixed 30-day three-SKU synthetic scenario in two bounded
+CPU profiles. Each SKU has independent weighted daily demand and varied
+lead times, holding/shortage costs, fixed purchase fees, and some initial
+stock or receipts. The daily purchasing cap is 6,000 cents; the episode cap
+is 112,000 cents. The explicit catalog has 27 joint requests.
+
+| Profile | Agent seeds per algorithm | Steps per run | Total requested steps |
+|---|---:|---:|---:|
+| preview | 2 | 1,024 | 4,096 |
+| research | 5 | 8,192 | 81,920 |
+
+Both profiles use the same 32 training and 40 disjoint evaluation scenarios,
+and identical baseline targets. The larger profile is not an independent
+test of a model selected from the preview; do not use these evaluation
+results for tuning or infer real-world service guarantees. Inspect the
+exact scenario and settings without optional dependencies or training:
+
+```bash
+sc-inventory-study --profile preview --plan-only
+# After installing training dependencies:
+sc-inventory-study --profile preview --output /tmp/budget-study-preview
+# Source equivalent: python -m src.budget_rl_study --profile preview --output /tmp/budget-study-preview
+```
+
+A successful run produces a manifest with the canonical input SHA-256,
+profile, agent/scenario seeds, requested and actual steps and summary path.
+The benchmark summary and each run's results.json can be opened in the
+dashboard. Checkpoints remain local. The manually dispatched GitHub workflow
+uploads only the synthetic JSON metrics and manifest, dependency versions
+and exact source commit, retained for 14 days. No training is initiated
+by pull requests or pushes through this workflow; existing small CI smoke
+tests remain separate. No full-profile performance measurements are claimed
+until the study actually runs.
