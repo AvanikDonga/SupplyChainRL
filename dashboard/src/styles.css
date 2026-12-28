@@ -208,3 +208,5 @@ dt { color: var(--muted); } dd { margin: 0; font-weight: 600; text-align: right;
 .forecast-bar .bar-track { margin:0; }
 .forecast-daily { min-width:440px; }
 @media (max-width:700px) { .forecast-workspace fieldset > h2, .forecast-input { grid-column:1 / -1; } }
+.procurement-workspace .bar-label { overflow-wrap:anywhere; }
+@media (max-width:700px) { .procurement-workspace fieldset > h2 { grid-column:1 / -1; } }
