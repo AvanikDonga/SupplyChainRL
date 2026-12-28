@@ -1,3 +1,4 @@
+from dataclasses import replace
 import importlib.util
 import json
 import os
@@ -5,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from src.budget_rl import action_catalog, project_action, train_and_evaluate
+from src.budget_rl import action_catalog, affordable_action_catalog, project_action, train_and_evaluate
 from src.multi_sku_inventory import MultiSKUInventory, skus_from_json
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/budget-rl-training.json"
@@ -29,6 +30,24 @@ class BudgetRLTests(unittest.TestCase):
                         [{"A": False, "B": 0}]):
             with self.subTest(actions=actions), self.assertRaises(ValueError):
                 action_catalog(self.skus, actions)
+
+    def test_affordable_catalog_uses_both_caps_and_fixed_fees(self):
+        requests = self.data["actions"]
+        self.assertEqual(affordable_action_catalog(self.skus, requests, **self.budgets),
+                         ((0, 0), (0, 2), (2, 0), (2, 2), (4, 0), (6, 0)))
+        self.assertEqual(affordable_action_catalog(self.skus[::-1], requests,
+                                                  daily_budget_cents=20, episode_budget_cents=8),
+                         ((0, 0), (2, 0)))
+        free_a = replace(self.skus[0], config=replace(self.skus[0].config, fixed_order=0, unit_order=0))
+        self.assertEqual(affordable_action_catalog((free_a, self.skus[1]), requests,
+                                                  daily_budget_cents=0, episode_budget_cents=0),
+                         ((0, 0), (2, 0), (4, 0), (6, 0)))
+        for bad in (-1, True):
+            with self.assertRaises(ValueError):
+                affordable_action_catalog(self.skus, requests,
+                                          daily_budget_cents=bad, episode_budget_cents=41)
+        with self.assertRaises(ValueError):
+            affordable_action_catalog(self.skus, [{"A": 1, "B": 1}], **self.budgets)
 
     def test_projection_and_exact_budget(self):
         core = MultiSKUInventory(self.skus, **self.budgets, seed=1)

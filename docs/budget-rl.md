@@ -106,3 +106,44 @@ until the study actually runs.
 
 See the [archived 28 December 2026 results](budget-study-results.md) for measured
 cost, service level, and action projection diagnostics from both profiles.
+
+## Controlled affordable action catalog experiment
+
+The opt-in `affordable` variant filters joint requests whose total purchase
+cost, including fixed fees only for positive orders, exceeds the smaller of
+the configured daily cap and initial episode cap. It preserves the original
+order of retained actions and the zero-order request. For the fixed study,
+this reduces the catalog from 27 to 11 actions. It is a static filter, not
+state-dependent masking: remaining budget and inventory-position limits can
+still require projection during an episode. The subset also removes some
+projected orders that were reachable with the original catalog; therefore
+the policy classes differ. Lower projection frequency or cost is a hypothesis,
+not a guaranteed improvement.
+
+The default `full` variant with `original` evaluation set preserves the exact
+historical input hash. The new variant refuses to run on the original set,
+which has already been examined. Two disjoint new pools each contain 40
+evaluation seeds: `catalog_validation` starts at 2,400,000 and
+`catalog_test` starts at 2,500,000. Neither overlaps the original evaluation
+pool or the existing 32 training seeds. Training uses the same scenario pool,
+agent seeds, simulator, reward, hyperparameters and step profile for both
+catalogs. The only differing input between variants on a given pool is the
+explicit action list.
+
+First run both variants at the same profile on the validation pool:
+
+```bash
+sc-inventory-study --profile preview --action-variant full --evaluation-set catalog_validation --output runs/full-validation
+sc-inventory-study --profile preview --action-variant affordable --evaluation-set catalog_validation --output runs/affordable-validation
+```
+
+Freeze the catalogs and training settings before running both variants on
+`catalog_test`; use the same research profile for both if a larger comparison
+is desired. Do not choose hyperparameters or a winning seed on the test pool.
+The manual workflow exposes the same choices. An affordable run with the
+original pool fails before training dependencies are installed. The plan
+and manifest identify the variant, split, catalog size and exact input hash;
+individual reports retain the action catalog. Compare matched-seed costs,
+fill rates, projection frequency and per-SKU allocation in the run reports.
+This change does not introduce a distinct checkpoint-selection procedure or
+claim empirical improvement before the new experiment is run.

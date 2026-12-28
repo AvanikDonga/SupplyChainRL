@@ -9,7 +9,7 @@ from statistics import mean
 from .budget_policy_eval import MAX_EPISODES, compare_baselines, baseline_policies
 from .inventory import LIMIT, bounded
 from .multi_period_inventory import _object
-from .multi_sku_inventory import MAX_SKUS, BudgetSKU, PortfolioState, MultiSKUInventory, skus_from_json, _totals
+from .multi_sku_inventory import MAX_BUDGET, MAX_SKUS, BudgetSKU, PortfolioState, MultiSKUInventory, skus_from_json, _totals
 from .procurement import MAX_INPUT_BYTES, decode_procurement_json
 from .stochastic_inventory import MAX_SEED
 
@@ -36,6 +36,23 @@ def action_catalog(skus: tuple[BudgetSKU, ...], requests: object) -> tuple[tuple
     if len(set(rows)) != len(rows) or tuple(0 for _ in ordered) not in rows:
         raise ValueError("actions must be unique and include a zero-order action")
     return tuple(rows)
+
+
+def affordable_action_catalog(skus: tuple[BudgetSKU, ...], requests: object, *,
+                              daily_budget_cents: int, episode_budget_cents: int) -> tuple[tuple[int, ...], ...]:
+    """Remove requests that cannot ever execute in full under the initial caps.
+
+    Preserve the original catalog order and zero request. Dynamic remaining
+    budget and inventory-position constraints are still handled by projection.
+    """
+    catalog = action_catalog(skus, requests)
+    bounded(daily_budget_cents, "daily_budget_cents", 0, MAX_BUDGET)
+    bounded(episode_budget_cents, "episode_budget_cents", 0, MAX_BUDGET)
+    cap = min(daily_budget_cents, episode_budget_cents)
+    ordered = sorted(skus, key=lambda sku: sku.sku_id)
+    return tuple(row for row in catalog if sum(
+        units * sku.config.unit_order + (sku.config.fixed_order if units else 0)
+        for sku, units in zip(ordered, row)) <= cap)
 
 
 def project_action(skus: tuple[BudgetSKU, ...], state: PortfolioState,
