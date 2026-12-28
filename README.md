@@ -75,6 +75,10 @@ Validate and summarize a local warehouse/SKU demand CSV without filling missing 
 
 Compare four fixed-origin forecasting baselines using historical demand and a chronological holdout. The [forecasting guide](docs/demand-forecast.md) includes a seasonal synthetic example, evaluation metrics, and future point forecasts. This development feature is not included in the v0.3.0 release.
 
+## Multi-supplier procurement (development preview)
+
+Allocate a net single-SKU requirement across capacity- and deadline-constrained suppliers, accounting for unit prices, fixed order fees and unmet demand. See the [procurement guide](docs/procurement.md) for the exact bounded optimizer and synthetic demo. This development feature is not included in the v0.3.0 release.
+
 ## Inventory simulation (Python + Rust)
 
 See [inventory simulator](docs/inventory-simulator.md) for the synthetic inventory model, optional Gymnasium adapter, Rust batch settlement kernel, cross-language validation and limitations. The Python core is executable without extra packages; the native and Gymnasium checks require their toolchains.
