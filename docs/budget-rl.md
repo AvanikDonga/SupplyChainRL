@@ -103,3 +103,6 @@ and exact source commit, retained for 14 days. No training is initiated
 by pull requests or pushes through this workflow; existing small CI smoke
 tests remain separate. No full-profile performance measurements are claimed
 until the study actually runs.
+
+See the [archived 28 December 2026 results](budget-study-results.md) for measured
+cost, service level, and action projection diagnostics from both profiles.

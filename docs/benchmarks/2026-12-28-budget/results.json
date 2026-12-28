@@ -1,0 +1,825 @@
+{
+  "schema_version": 1,
+  "source_commit": "f741a33a36b1c8394d39cb6f60cdef61a392b12c",
+  "profiles": {
+    "preview": {
+      "workflow_run_id": 52343099281,
+      "artifact_id": 18069148439,
+      "artifact_sha256": "3562c8085fed4980720cb1e9c3b7cb6125d99617656fbe23c74ae59fb1a45851",
+      "agent_seeds": [
+        42,
+        43
+      ],
+      "requested_timesteps_per_run": 1024,
+      "actual_total_timesteps": 4096,
+      "algorithms": {
+        "dqn": {
+          "runs": [
+            {
+              "agent_seed": 42,
+              "report": "dqn/42/results.json",
+              "actual_timesteps": 1024,
+              "mean_cost_cents": 290045.25,
+              "mean_purchase_spend_cents": 111900,
+              "unit_fill_rate": 0.757503478433711,
+              "mean_projected_steps": 3,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -169321.25,
+                "order_up_to": 16078.75,
+                "shortage_priority": 16559.125
+              }
+            },
+            {
+              "agent_seed": 43,
+              "report": "dqn/43/results.json",
+              "actual_timesteps": 1024,
+              "mean_cost_cents": 337579,
+              "mean_purchase_spend_cents": 111755,
+              "unit_fill_rate": 0.5286556681905519,
+              "mean_projected_steps": 30,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -121787.5,
+                "order_up_to": 63612.5,
+                "shortage_priority": 64092.875
+              }
+            }
+          ],
+          "mean_cost_cents": {
+            "mean": 313812.125,
+            "sample_std": 33611.436960226056,
+            "defined_runs": 2
+          },
+          "mean_purchase_spend_cents": {
+            "mean": 111827.5,
+            "sample_std": 102.5304832720494,
+            "defined_runs": 2
+          },
+          "unit_fill_rate": {
+            "mean": 0.6430795733121315,
+            "sample_std": 0.16181983848263007,
+            "defined_runs": 2
+          },
+          "mean_projected_steps": {
+            "mean": 16.5,
+            "sample_std": 19.091883092036785,
+            "defined_runs": 2
+          },
+          "paired_cost_delta_vs_baselines_cents": {
+            "no_order": {
+              "mean": -145554.375,
+              "sample_std": 33611.436960226056,
+              "defined_runs": 2
+            },
+            "order_up_to": {
+              "mean": 39845.625,
+              "sample_std": 33611.436960226056,
+              "defined_runs": 2
+            },
+            "shortage_priority": {
+              "mean": 40326.0,
+              "sample_std": 33611.436960226056,
+              "defined_runs": 2
+            }
+          }
+        },
+        "ppo": {
+          "runs": [
+            {
+              "agent_seed": 42,
+              "report": "ppo/42/results.json",
+              "actual_timesteps": 1024,
+              "mean_cost_cents": 347672.125,
+              "mean_purchase_spend_cents": 111637.5,
+              "unit_fill_rate": 0.6020671834625323,
+              "mean_projected_steps": 30,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -111694.375,
+                "order_up_to": 73705.625,
+                "shortage_priority": 74186
+              }
+            },
+            {
+              "agent_seed": 43,
+              "report": "ppo/43/results.json",
+              "actual_timesteps": 1024,
+              "mean_cost_cents": 374665.625,
+              "mean_purchase_spend_cents": 111627.5,
+              "unit_fill_rate": 0.6173060359106871,
+              "mean_projected_steps": 13.95,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -84700.875,
+                "order_up_to": 100699.125,
+                "shortage_priority": 101179.5
+              }
+            }
+          ],
+          "mean_cost_cents": {
+            "mean": 361168.875,
+            "sample_std": 19087.28689795907,
+            "defined_runs": 2
+          },
+          "mean_purchase_spend_cents": {
+            "mean": 111632.5,
+            "sample_std": 7.0710678118654755,
+            "defined_runs": 2
+          },
+          "unit_fill_rate": {
+            "mean": 0.6096866096866097,
+            "sample_std": 0.010775495903591491,
+            "defined_runs": 2
+          },
+          "mean_projected_steps": {
+            "mean": 21.975,
+            "sample_std": 11.349063838044088,
+            "defined_runs": 2
+          },
+          "paired_cost_delta_vs_baselines_cents": {
+            "no_order": {
+              "mean": -98197.625,
+              "sample_std": 19087.28689795907,
+              "defined_runs": 2
+            },
+            "order_up_to": {
+              "mean": 87202.375,
+              "sample_std": 19087.28689795907,
+              "defined_runs": 2
+            },
+            "shortage_priority": {
+              "mean": 87682.75,
+              "sample_std": 19087.28689795907,
+              "defined_runs": 2
+            }
+          }
+        }
+      },
+      "paired_agent_seed_cost_comparison": {
+        "runs": [
+          {
+            "agent_seed": 42,
+            "ppo_minus_dqn_mean_cost_cents": 57626.875
+          },
+          {
+            "agent_seed": 43,
+            "ppo_minus_dqn_mean_cost_cents": 37086.625
+          }
+        ],
+        "ppo_minus_dqn_mean_cost_cents": {
+          "mean": 47356.75,
+          "sample_std": 14524.150062266983,
+          "defined_runs": 2
+        }
+      }
+    },
+    "research": {
+      "workflow_run_id": 52344238123,
+      "artifact_id": 18071680326,
+      "artifact_sha256": "d94a33d6dd28c1fe613c003579e21181667c53f9c5829aa0941990d5cca2350e",
+      "agent_seeds": [
+        42,
+        43,
+        44,
+        45,
+        46
+      ],
+      "requested_timesteps_per_run": 8192,
+      "actual_total_timesteps": 81920,
+      "algorithms": {
+        "dqn": {
+          "runs": [
+            {
+              "agent_seed": 42,
+              "report": "dqn/42/results.json",
+              "actual_timesteps": 8192,
+              "mean_cost_cents": 342095.75,
+              "mean_purchase_spend_cents": 111650,
+              "unit_fill_rate": 0.4496124031007752,
+              "mean_projected_steps": 30,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -117270.75,
+                "order_up_to": 68129.25,
+                "shortage_priority": 68609.625
+              }
+            },
+            {
+              "agent_seed": 43,
+              "report": "dqn/43/results.json",
+              "actual_timesteps": 8192,
+              "mean_cost_cents": 372148.25,
+              "mean_purchase_spend_cents": 111900,
+              "unit_fill_rate": 0.4472934472934473,
+              "mean_projected_steps": 30,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -87218.25,
+                "order_up_to": 98181.75,
+                "shortage_priority": 98662.125
+              }
+            },
+            {
+              "agent_seed": 44,
+              "report": "dqn/44/results.json",
+              "actual_timesteps": 8192,
+              "mean_cost_cents": 322388.5,
+              "mean_purchase_spend_cents": 111700,
+              "unit_fill_rate": 0.6273106738223018,
+              "mean_projected_steps": 6,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -136978,
+                "order_up_to": 48422,
+                "shortage_priority": 48902.375
+              }
+            },
+            {
+              "agent_seed": 45,
+              "report": "dqn/45/results.json",
+              "actual_timesteps": 8192,
+              "mean_cost_cents": 329823,
+              "mean_purchase_spend_cents": 111850,
+              "unit_fill_rate": 0.7453123964751872,
+              "mean_projected_steps": 30,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -129543.5,
+                "order_up_to": 55856.5,
+                "shortage_priority": 56336.875
+              }
+            },
+            {
+              "agent_seed": 46,
+              "report": "dqn/46/results.json",
+              "actual_timesteps": 8192,
+              "mean_cost_cents": 372148.25,
+              "mean_purchase_spend_cents": 111900,
+              "unit_fill_rate": 0.4472934472934473,
+              "mean_projected_steps": 30,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -87218.25,
+                "order_up_to": 98181.75,
+                "shortage_priority": 98662.125
+              }
+            }
+          ],
+          "mean_cost_cents": {
+            "mean": 347720.75,
+            "sample_std": 23383.212368198045,
+            "defined_runs": 5
+          },
+          "mean_purchase_spend_cents": {
+            "mean": 111800,
+            "sample_std": 117.26039399558574,
+            "defined_runs": 5
+          },
+          "unit_fill_rate": {
+            "mean": 0.5433644735970318,
+            "sample_std": 0.13700242972247395,
+            "defined_runs": 5
+          },
+          "mean_projected_steps": {
+            "mean": 25.2,
+            "sample_std": 10.73312629199899,
+            "defined_runs": 5
+          },
+          "paired_cost_delta_vs_baselines_cents": {
+            "no_order": {
+              "mean": -111645.75,
+              "sample_std": 23383.212368198045,
+              "defined_runs": 5
+            },
+            "order_up_to": {
+              "mean": 73754.25,
+              "sample_std": 23383.212368198045,
+              "defined_runs": 5
+            },
+            "shortage_priority": {
+              "mean": 74234.625,
+              "sample_std": 23383.212368198045,
+              "defined_runs": 5
+            }
+          }
+        },
+        "ppo": {
+          "runs": [
+            {
+              "agent_seed": 42,
+              "report": "ppo/42/results.json",
+              "actual_timesteps": 8192,
+              "mean_cost_cents": 311978.75,
+              "mean_purchase_spend_cents": 111838.75,
+              "unit_fill_rate": 0.6349301000463791,
+              "mean_projected_steps": 23.875,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -147387.75,
+                "order_up_to": 38012.25,
+                "shortage_priority": 38492.625
+              }
+            },
+            {
+              "agent_seed": 43,
+              "report": "ppo/43/results.json",
+              "actual_timesteps": 8192,
+              "mean_cost_cents": 303564,
+              "mean_purchase_spend_cents": 111850,
+              "unit_fill_rate": 0.7765189160537997,
+              "mean_projected_steps": 30,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -155802.5,
+                "order_up_to": 29597.5,
+                "shortage_priority": 30077.875
+              }
+            },
+            {
+              "agent_seed": 44,
+              "report": "ppo/44/results.json",
+              "actual_timesteps": 8192,
+              "mean_cost_cents": 356417.75,
+              "mean_purchase_spend_cents": 111900,
+              "unit_fill_rate": 0.6499039289736964,
+              "mean_projected_steps": 30,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -102948.75,
+                "order_up_to": 82451.25,
+                "shortage_priority": 82931.625
+              }
+            },
+            {
+              "agent_seed": 45,
+              "report": "ppo/45/results.json",
+              "actual_timesteps": 8192,
+              "mean_cost_cents": 290045.25,
+              "mean_purchase_spend_cents": 111900,
+              "unit_fill_rate": 0.757503478433711,
+              "mean_projected_steps": 3,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -169321.25,
+                "order_up_to": 16078.75,
+                "shortage_priority": 16559.125
+              }
+            },
+            {
+              "agent_seed": 46,
+              "report": "ppo/46/results.json",
+              "actual_timesteps": 8192,
+              "mean_cost_cents": 319105.875,
+              "mean_purchase_spend_cents": 111877.5,
+              "unit_fill_rate": 0.7602862254025045,
+              "mean_projected_steps": 30,
+              "paired_cost_delta_vs_baselines_cents": {
+                "no_order": -140260.625,
+                "order_up_to": 45139.375,
+                "shortage_priority": 45619.75
+              }
+            }
+          ],
+          "mean_cost_cents": {
+            "mean": 316222.325,
+            "sample_std": 24937.258408228237,
+            "defined_runs": 5
+          },
+          "mean_purchase_spend_cents": {
+            "mean": 111873.25,
+            "sample_std": 28.19574435974337,
+            "defined_runs": 5
+          },
+          "unit_fill_rate": {
+            "mean": 0.7158285297820182,
+            "sample_std": 0.06761512396692734,
+            "defined_runs": 5
+          },
+          "mean_projected_steps": {
+            "mean": 23.375,
+            "sample_std": 11.694683621201559,
+            "defined_runs": 5
+          },
+          "paired_cost_delta_vs_baselines_cents": {
+            "no_order": {
+              "mean": -143144.175,
+              "sample_std": 24937.258408228237,
+              "defined_runs": 5
+            },
+            "order_up_to": {
+              "mean": 42255.825,
+              "sample_std": 24937.258408228237,
+              "defined_runs": 5
+            },
+            "shortage_priority": {
+              "mean": 42736.2,
+              "sample_std": 24937.258408228237,
+              "defined_runs": 5
+            }
+          }
+        }
+      },
+      "paired_agent_seed_cost_comparison": {
+        "runs": [
+          {
+            "agent_seed": 42,
+            "ppo_minus_dqn_mean_cost_cents": -30117.0
+          },
+          {
+            "agent_seed": 43,
+            "ppo_minus_dqn_mean_cost_cents": -68584.25
+          },
+          {
+            "agent_seed": 44,
+            "ppo_minus_dqn_mean_cost_cents": 34029.25
+          },
+          {
+            "agent_seed": 45,
+            "ppo_minus_dqn_mean_cost_cents": -39777.75
+          },
+          {
+            "agent_seed": 46,
+            "ppo_minus_dqn_mean_cost_cents": -53042.375
+          }
+        ],
+        "ppo_minus_dqn_mean_cost_cents": {
+          "mean": -31498.425,
+          "sample_std": 39382.20393123333,
+          "defined_runs": 5
+        }
+      }
+    }
+  },
+  "input": {
+    "daily_budget_cents": 6000,
+    "episode_budget_cents": 112000,
+    "skus": [
+      {
+        "sku_id": "A",
+        "config": {
+          "horizon": 30,
+          "initial_stock": 12,
+          "max_order": 12,
+          "holding": 15,
+          "shortage": 900,
+          "unit_order": 300,
+          "fixed_order": 100,
+          "initial_receipts": []
+        },
+        "demand": [
+          {
+            "value": 3,
+            "weight": 1
+          },
+          {
+            "value": 6,
+            "weight": 2
+          },
+          {
+            "value": 10,
+            "weight": 1
+          }
+        ],
+        "lead_time": [
+          {
+            "value": 1,
+            "weight": 2
+          },
+          {
+            "value": 2,
+            "weight": 3
+          },
+          {
+            "value": 4,
+            "weight": 1
+          }
+        ]
+      },
+      {
+        "sku_id": "B",
+        "config": {
+          "horizon": 30,
+          "initial_stock": 8,
+          "max_order": 8,
+          "holding": 25,
+          "shortage": 1500,
+          "unit_order": 500,
+          "fixed_order": 150,
+          "initial_receipts": [
+            {
+              "due_day": 2,
+              "units": 3
+            }
+          ]
+        },
+        "demand": [
+          {
+            "value": 1,
+            "weight": 1
+          },
+          {
+            "value": 4,
+            "weight": 2
+          },
+          {
+            "value": 7,
+            "weight": 1
+          }
+        ],
+        "lead_time": [
+          {
+            "value": 1,
+            "weight": 2
+          },
+          {
+            "value": 3,
+            "weight": 3
+          },
+          {
+            "value": 5,
+            "weight": 1
+          }
+        ]
+      },
+      {
+        "sku_id": "C",
+        "config": {
+          "horizon": 30,
+          "initial_stock": 6,
+          "max_order": 6,
+          "holding": 35,
+          "shortage": 2200,
+          "unit_order": 800,
+          "fixed_order": 200,
+          "initial_receipts": []
+        },
+        "demand": [
+          {
+            "value": 0,
+            "weight": 1
+          },
+          {
+            "value": 2,
+            "weight": 2
+          },
+          {
+            "value": 5,
+            "weight": 1
+          }
+        ],
+        "lead_time": [
+          {
+            "value": 2,
+            "weight": 2
+          },
+          {
+            "value": 3,
+            "weight": 3
+          },
+          {
+            "value": 6,
+            "weight": 1
+          }
+        ]
+      }
+    ],
+    "targets": {
+      "A": 20,
+      "B": 16,
+      "C": 12
+    },
+    "actions": [
+      {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      {
+        "A": 0,
+        "B": 0,
+        "C": 3
+      },
+      {
+        "A": 0,
+        "B": 0,
+        "C": 6
+      },
+      {
+        "A": 0,
+        "B": 4,
+        "C": 0
+      },
+      {
+        "A": 0,
+        "B": 4,
+        "C": 3
+      },
+      {
+        "A": 0,
+        "B": 4,
+        "C": 6
+      },
+      {
+        "A": 0,
+        "B": 8,
+        "C": 0
+      },
+      {
+        "A": 0,
+        "B": 8,
+        "C": 3
+      },
+      {
+        "A": 0,
+        "B": 8,
+        "C": 6
+      },
+      {
+        "A": 6,
+        "B": 0,
+        "C": 0
+      },
+      {
+        "A": 6,
+        "B": 0,
+        "C": 3
+      },
+      {
+        "A": 6,
+        "B": 0,
+        "C": 6
+      },
+      {
+        "A": 6,
+        "B": 4,
+        "C": 0
+      },
+      {
+        "A": 6,
+        "B": 4,
+        "C": 3
+      },
+      {
+        "A": 6,
+        "B": 4,
+        "C": 6
+      },
+      {
+        "A": 6,
+        "B": 8,
+        "C": 0
+      },
+      {
+        "A": 6,
+        "B": 8,
+        "C": 3
+      },
+      {
+        "A": 6,
+        "B": 8,
+        "C": 6
+      },
+      {
+        "A": 12,
+        "B": 0,
+        "C": 0
+      },
+      {
+        "A": 12,
+        "B": 0,
+        "C": 3
+      },
+      {
+        "A": 12,
+        "B": 0,
+        "C": 6
+      },
+      {
+        "A": 12,
+        "B": 4,
+        "C": 0
+      },
+      {
+        "A": 12,
+        "B": 4,
+        "C": 3
+      },
+      {
+        "A": 12,
+        "B": 4,
+        "C": 6
+      },
+      {
+        "A": 12,
+        "B": 8,
+        "C": 0
+      },
+      {
+        "A": 12,
+        "B": 8,
+        "C": 3
+      },
+      {
+        "A": 12,
+        "B": 8,
+        "C": 6
+      }
+    ],
+    "train_seeds": [
+      7000,
+      7001,
+      7002,
+      7003,
+      7004,
+      7005,
+      7006,
+      7007,
+      7008,
+      7009,
+      7010,
+      7011,
+      7012,
+      7013,
+      7014,
+      7015,
+      7016,
+      7017,
+      7018,
+      7019,
+      7020,
+      7021,
+      7022,
+      7023,
+      7024,
+      7025,
+      7026,
+      7027,
+      7028,
+      7029,
+      7030,
+      7031
+    ],
+    "eval_seeds": [
+      100000,
+      100001,
+      100002,
+      100003,
+      100004,
+      100005,
+      100006,
+      100007,
+      100008,
+      100009,
+      100010,
+      100011,
+      100012,
+      100013,
+      100014,
+      100015,
+      100016,
+      100017,
+      100018,
+      100019,
+      100020,
+      100021,
+      100022,
+      100023,
+      100024,
+      100025,
+      100026,
+      100027,
+      100028,
+      100029,
+      100030,
+      100031,
+      100032,
+      100033,
+      100034,
+      100035,
+      100036,
+      100037,
+      100038,
+      100039
+    ]
+  },
+  "input_sha256": "d7eba5276017f8526f9355d339c690df505f35777ac5712449e47af20312556c",
+  "baselines": {
+    "no_order": {
+      "mean_cost_cents": 459366.5,
+      "mean_purchase_spend_cents": 0,
+      "total_demand": 15093,
+      "total_served": 1160,
+      "total_lost": 13933,
+      "unit_fill_rate": 0.07685682104286755,
+      "mean_paired_cost_delta_vs_no_order_cents": 0
+    },
+    "order_up_to": {
+      "mean_cost_cents": 273966.5,
+      "mean_purchase_spend_cents": 111843.75,
+      "total_demand": 15093,
+      "total_served": 10434,
+      "total_lost": 4659,
+      "unit_fill_rate": 0.6913138541045518,
+      "mean_paired_cost_delta_vs_no_order_cents": -185400
+    },
+    "shortage_priority": {
+      "mean_cost_cents": 273486.125,
+      "mean_purchase_spend_cents": 111855,
+      "total_demand": 15093,
+      "total_served": 10177,
+      "total_lost": 4916,
+      "unit_fill_rate": 0.674286092890744,
+      "mean_paired_cost_delta_vs_no_order_cents": -185880.375
+    }
+  },
+  "episodes_csv_sha256": "7e9210ef0be0df8a0ff2524f1bf10c445b5bf7bae1854c709e7a2fbd74e8ddff",
+  "dependencies_sha256": "77b191509d0d0e00823724046c7ad45ec5c663e7419b9fa921d630cf329ab0a5"
+}

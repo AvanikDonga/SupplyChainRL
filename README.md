@@ -115,7 +115,7 @@ The optional [budget-aware DQN/PPO trainer](docs/budget-rl.md) uses the same sim
 shared purchasing constraints and held-out baseline scenarios. The [multi-seed benchmark](docs/budget-rl.md#repeatable-multi-seed-benchmark)
 compares both learned policies over repeated training runs on fixed test scenarios.
 The local [dashboard](docs/dashboard.md#budget-policy-comparison-development-preview) runs the fixed policies and visualizes individual saved DQN/PPO reports and multi-seed benchmark summaries.
-A manual [fixed research study](docs/budget-rl.md#fixed-research-study-30-day-synthetic-scenario) provides bounded CPU profiles on a longer three-SKU scenario.
+A manual [fixed research study](docs/budget-rl.md#fixed-research-study-30-day-synthetic-scenario) provides bounded CPU profiles on a longer three-SKU scenario. See the [measured budget study results](docs/budget-study-results.md).
 
 ## Benchmark the native kernel
 

@@ -63,8 +63,12 @@ docs/benchmarks/2026-12-18-normalization/normalized-stress-summary.csv
 docs/benchmarks/2026-12-18-normalization/normalized-training-summary.json
 docs/benchmarks/2026-12-22-optimization/results.json
 docs/benchmarks/2026-12-22-optimization/scaling.svg
+docs/benchmarks/2026-12-28-budget/dependencies.txt
+docs/benchmarks/2026-12-28-budget/episodes.csv
+docs/benchmarks/2026-12-28-budget/results.json
 docs/budget-policy-baselines.md
 docs/budget-rl.md
+docs/budget-study-results.md
 docs/checkpoint-selection-study.md
 docs/correlated-supplier-risk.md
 docs/dashboard.md
@@ -178,6 +182,7 @@ tests/test_budget_policy_eval.py
 tests/test_budget_rl.py
 tests/test_budget_rl_benchmark.py
 tests/test_budget_rl_study.py
+tests/test_budget_study_archive.py
 tests/test_checkpoint_selection.py
 tests/test_correlated_risk.py
 tests/test_demand_forecast.py
