@@ -191,7 +191,9 @@ in integer cents. Late suppliers remain visible but are excluded from orders.
 The example orders 60 units from North and 40 from South for 800 cents; the
 cheaper Overseas supplier misses the five-day deadline. Unmet units may be
 optimal under the configured penalty. These are modeled, not realized,
-costs. The editor bounds UTF-8 input and the encoded request to 16,384 bytes.
+costs. Submission is blocked when the JSON input (sent unchanged to the API)
+exceeds 16,384 UTF-8 bytes; the editor displays an explanation. The API
+rejects duplicate JSON object keys, including nested supplier keys.
 Edit inputs or load the example to clear old validation errors; the last
 successful report is retained and marked when settings change. Export
 the exact JSON report without storing it in the experiment registry.

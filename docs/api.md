@@ -226,13 +226,16 @@ POST `/api/v1/procurement-optimize` accepts the same strict JSON object as the
 [procurement CLI](procurement.md): one SKU, required units, deadline,
 shortage penalty and 1–12 suppliers with capacities, integer-cent costs and
 deterministic lead times. All fields are required. The exact bounded core
-rejects duplicate suppliers and oversized work. An optimum with unmet units
+rejects duplicate suppliers and oversized work; the endpoint also rejects
+duplicate JSON object keys at every nesting level. An optimum with unmet units
 is a successful HTTP 200 result, not a validation failure.
 
 The response wraps the CLI report as `{"report": ...}`. Invalid configuration
-returns 422; concurrent simulation returns 429; internal optimization errors
-return 503 without exposing raw values. The endpoint shares the simulation
-lock, never places orders and does not persist reports. The Compose proxy
+returns 422 with a `detail` list of validation errors (`loc`, `msg`, `type`);
+malformed and duplicate-key JSON use `json_invalid`. Concurrent simulation
+returns 429; internal optimization errors return 503 without exposing raw
+values. The endpoint shares the simulation lock, never places orders and does
+not persist reports. The Compose proxy
 limits requests to 16 KiB. Trusted local use only.
 
 ## Forecast-driven replenishment (development preview)
