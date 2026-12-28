@@ -10,9 +10,10 @@ import subprocess
 from threading import Lock
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Query, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Path as PathParam, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
@@ -225,6 +226,24 @@ class ProcurementRequest(BaseModel):
     deadline_days: int = Field(ge=0, le=365)
     shortage_cost_cents: int = Field(ge=0, le=LIMIT)
     suppliers: list[ProcurementSupplierRequest] = Field(min_length=1, max_length=MAX_SUPPLIERS)
+
+
+class ProcurementJSONRoute(APIRoute):
+    """Validate the raw procurement document before FastAPI decodes its body."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def validate_then_handle(request: Request):
+            # Request.body() is cached on this request. Keep the typed route's
+            # normal model validation and OpenAPI schema after the strict check.
+            try:
+                decode_procurement_json(await request.body())
+            except (ValueError, RecursionError) as exc:
+                raise HTTPException(status_code=422, detail="Invalid or ambiguous procurement JSON.") from exc
+            return await handler(request)
+
+        return validate_then_handle
 
 
 class DemandForecastRequest(BaseModel):
@@ -451,15 +470,9 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
         finally:
             simulation_lock.release()
 
-    async def verify_procurement_json(request: Request) -> None:
-        # FastAPI validates the decoded model; check the original document too,
-        # because its standard decoder would otherwise discard duplicate keys.
-        try:
-            decode_procurement_json(await request.body())
-        except (ValueError, RecursionError) as exc:
-            raise HTTPException(status_code=422, detail="Invalid or ambiguous procurement JSON.") from exc
+    procurement_router = APIRouter(route_class=ProcurementJSONRoute)
 
-    @app.post("/api/v1/procurement-optimize", dependencies=[Depends(verify_procurement_json)])
+    @procurement_router.post("/api/v1/procurement-optimize")
     def procurement_optimize(request: ProcurementRequest):
         """Recommend bounded single-deadline orders without executing or saving them."""
         if not simulation_lock.acquire(blocking=False):
@@ -477,6 +490,8 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
             return {"report": report}
         finally:
             simulation_lock.release()
+
+    app.include_router(procurement_router)
 
     @app.post("/api/v1/demand-forecast")
     def demand_forecast(request: DemandForecastRequest):

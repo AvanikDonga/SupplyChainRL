@@ -126,6 +126,29 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.json(), {"report": procurement_from_json(PROCUREMENT)})
 
+    def test_procurement_malformed_body_returns_422_before_model_validation(self):
+        raw = json.dumps(PROCUREMENT).encode("utf-8")
+        invalid_bodies = [
+            b'{"sku_id":"PRIVATE MARKER\xff"}',
+            b"[" * 2000 + b"0" + b"]" * 2000,
+            raw.replace(b'"required_units": 100', b'"required_units": ' + b"9" * 10000),
+            b'{"sku_id": "PRIVATE MARKER",',
+        ]
+        with TestClient(create_app(self.path)) as client:
+            with patch("src.api.procurement_from_json") as optimize:
+                for body in invalid_bodies:
+                    with self.subTest(size=len(body)):
+                        response = client.post("/api/v1/procurement-optimize", content=body,
+                                               headers={"Content-Type": "application/json"})
+                        self.assertEqual(response.status_code, 422, response.text)
+                        self.assertNotIn("PRIVATE MARKER", response.text)
+                optimize.assert_not_called()
+            schema = client.get("/openapi.json").json()
+            body_schema = schema["paths"]["/api/v1/procurement-optimize"]["post"]["requestBody"]["content"]
+            self.assertEqual(body_schema["application/json"]["schema"]["$ref"],
+                             "#/components/schemas/ProcurementRequest")
+            self.assertEqual(client.post("/api/v1/procurement-optimize", json=PROCUREMENT).status_code, 200)
+
     def test_procurement_rejects_invalid_and_excessive_work(self):
         supplier = PROCUREMENT["suppliers"][0]
         oversized = [{**supplier, "supplier_id": f"S{i}", "capacity": 2000}
