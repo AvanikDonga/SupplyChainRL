@@ -160,6 +160,11 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict:
     return result
 
 
+def decode_procurement_json(data: str | bytes) -> object:
+    """Decode a JSON document without silently overwriting duplicate keys."""
+    return json.loads(data, object_pairs_hook=_unique_object)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -174,7 +179,7 @@ def main() -> None:
                 data = file.read(MAX_INPUT_BYTES + 1)
             if len(data) > MAX_INPUT_BYTES:
                 raise ValueError("input exceeds 1 MB")
-            report = from_json(json.loads(data, object_pairs_hook=_unique_object))
+            report = from_json(decode_procurement_json(data))
     except RecursionError:
         parser.error("procurement JSON nesting is too deep")
     except OSError as exc:

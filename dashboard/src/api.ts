@@ -249,8 +249,8 @@ export const api = {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(parameters),
   }),
-  optimizeProcurement: (parameters: unknown) => request<{report: ProcurementReport}>("/procurement-optimize", {
-    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(parameters),
+  optimizeProcurement: (json: string) => request<{report: ProcurementReport}>("/procurement-optimize", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:json,
   }),
   optimizeTransfers: (parameters: unknown) => request<{ report: TransferReport }>("/stock-transfers", {
     method: "POST", headers: { "Content-Type": "application/json" },

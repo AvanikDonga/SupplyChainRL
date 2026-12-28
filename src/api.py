@@ -10,7 +10,7 @@ import subprocess
 from threading import Lock
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Path as PathParam, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -30,7 +30,9 @@ from .echelon_disruption import from_json as disruption_from_json
 from .recovery_optimization import from_json as recovery_from_json
 from .demand_forecast import MAX_HORIZON, MAX_WINDOW, evaluate_history
 
-from .procurement import MAX_SUPPLIERS, MAX_UNITS, from_json as procurement_from_json
+from .procurement import (
+    MAX_SUPPLIERS, MAX_UNITS, decode_procurement_json, from_json as procurement_from_json,
+)
 
 MAX_FORECAST_CSV_BYTES = 10_000
 
@@ -449,7 +451,15 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
         finally:
             simulation_lock.release()
 
-    @app.post("/api/v1/procurement-optimize")
+    async def verify_procurement_json(request: Request) -> None:
+        # FastAPI validates the decoded model; check the original document too,
+        # because its standard decoder would otherwise discard duplicate keys.
+        try:
+            decode_procurement_json(await request.body())
+        except (ValueError, RecursionError) as exc:
+            raise HTTPException(status_code=422, detail="Invalid or ambiguous procurement JSON.") from exc
+
+    @app.post("/api/v1/procurement-optimize", dependencies=[Depends(verify_procurement_json)])
     def procurement_optimize(request: ProcurementRequest):
         """Recommend bounded single-deadline orders without executing or saving them."""
         if not simulation_lock.acquire(blocking=False):
@@ -462,7 +472,7 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
                     status_code=422, detail="Invalid procurement configuration or search limits."
                 ) from exc
             except (RuntimeError, OSError) as exc:
-                LOG.error("Procurement optimization failed")
+                LOG.error("Procurement optimization failed", exc_info=exc)
                 raise HTTPException(status_code=503, detail="Optimization failed.") from exc
             return {"report": report}
         finally:

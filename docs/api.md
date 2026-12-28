@@ -225,7 +225,8 @@ POST `/api/v1/procurement-optimize` accepts the same strict JSON object as the
 [procurement CLI](procurement.md): one SKU, required units, deadline,
 shortage penalty and 1–12 suppliers with capacities, integer-cent costs and
 deterministic lead times. All fields are required. The exact bounded core
-rejects duplicate suppliers and oversized work. An optimum with unmet units
+rejects duplicate suppliers and oversized work; the endpoint also rejects
+duplicate JSON object keys at every nesting level. An optimum with unmet units
 is a successful HTTP 200 result, not a validation failure.
 
 The response wraps the CLI report as `{"report": ...}`. Invalid configuration
