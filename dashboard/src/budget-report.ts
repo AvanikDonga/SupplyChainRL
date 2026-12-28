@@ -24,6 +24,13 @@ function array(value: unknown, max: number): unknown[] {
   return value;
 }
 const rate = (served: number, demand: number) => demand ? served / demand : null;
+// Exact integer accumulation, then a single floating-point conversion of
+// the quotient and fractional remainder. Negative paired deltas are supported.
+function integerMean(values: number[]): number {
+  const sum = values.reduce((total,value)=>total+BigInt(value),0n);
+  const divisor = BigInt(values.length);
+  return Number(sum/divisor)+Number(sum%divisor)/values.length;
+}
 function units(row: Record<string, unknown>) {
   const demand = count(row.demand), served = count(row.served), lost = count(row.lost);
   if (served > demand || demand - served !== lost) return invalid();
@@ -108,13 +115,12 @@ export function parseBudgetReport(value: unknown): BudgetReport {
     const demand = skuTotals.reduce((sum,sku)=>sum+sku.demand,0);
     const served = skuTotals.reduce((sum,sku)=>sum+sku.served,0);
     if (!Number.isSafeInteger(demand)) return invalid();
-    // Divide before summation to avoid overflowing safe integer totals for high-cost cases.
-    const average = (field:"cost"|"spend") => episodes.reduce((sum,row)=>sum+row[field]/seeds.length,0);
+    const average = (field:"cost"|"spend") => integerMean(episodes.map(row=>row[field]));
     const meanSpend = average("spend");
     const policy:BudgetPolicy = {
       name, meanCost:average("cost"), meanSpend, fill:rate(served,demand),
       budgetUsed:episodeBudget ? Math.min(1,meanSpend/episodeBudget) : null,
-      delta:reference ? episodes.reduce((sum,row,i)=>sum+(row.cost-reference!.episodes[i].cost)/seeds.length,0) : 0,
+      delta:reference ? integerMean(episodes.map((row,i)=>row.cost-reference!.episodes[i].cost)) : 0,
       skus:skuTotals.map(sku=>({...sku,fill:rate(sku.served,sku.demand)})), episodes,
     };
     reference ??= policy;

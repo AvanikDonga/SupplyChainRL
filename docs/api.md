@@ -263,9 +263,9 @@ Use the CLI for larger histories; trusted local use only.
 POST `/api/v1/budget-policy-comparison` accepts the exact JSON contract used by
 [budget-policy baselines](budget-policy-baselines.md), including SKU
 configurations, targets, both purchasing caps and explicit evaluation seeds.
-The raw body is limited to 16 KiB; duplicate keys are rejected. The existing
+The request must use `Content-Type: application/json`; the raw body is limited to 16 KiB and duplicate keys are rejected. The existing
 simulation-work limit and shared simulation lock apply. Returns
 `{"report": ...}` with the same paired episodes and metrics as the CLI.
-Invalid bodies/configuration return 422, larger bodies 413, and concurrent
-simulations 429. Results are not persisted. The endpoint does not train or
+Unsupported media types return 415, invalid bodies/configuration 422, larger bodies 413,
+and concurrent simulations 429. Results are not persisted. The endpoint does not train or
 load RL models, and does not execute purchases.

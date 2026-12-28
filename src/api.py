@@ -635,6 +635,9 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
     })
     async def budget_policy_comparison(request: Request):
         """Compare three fixed policies using a bounded strict JSON request."""
+        media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if media_type != "application/json":
+            raise HTTPException(status_code=415, detail="Content-Type must be application/json.")
         buffer = bytearray()
         async for chunk in request.stream():
             if len(buffer) + len(chunk) > MAX_REPLENISHMENT_BODY_BYTES:

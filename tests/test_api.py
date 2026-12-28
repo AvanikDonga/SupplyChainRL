@@ -974,7 +974,16 @@ class ApiTests(unittest.TestCase):
                 response = client.post(endpoint, content=raw, headers={"Content-Type": "application/json"})
                 self.assertEqual(response.status_code, 422, response.text)
                 self.assertNotIn("/private", response.text)
-            self.assertEqual(client.post(endpoint, content=b" " * 16385).status_code, 413)
+            with patch("src.api.budget_policy_from_json", wraps=budget_policy_from_json) as core:
+                for headers in ({}, {"Content-Type": "text/plain", "Origin": "https://example.invalid"},
+                                {"Content-Type": "application/x-www-form-urlencoded"}):
+                    self.assertEqual(client.post(endpoint, content=json.dumps(payload),
+                                                 headers=headers).status_code, 415)
+                core.assert_not_called()
+            self.assertEqual(client.post(endpoint, content=json.dumps(payload),
+                                         headers={"Content-Type": "Application/JSON; charset=utf-8"}).status_code, 200)
+            self.assertEqual(client.post(endpoint, content=b" " * 16385,
+                                         headers={"Content-Type": "application/json"}).status_code, 413)
             with patch("src.api.budget_policy_from_json", side_effect=OSError("private path")):
                 response = client.post(endpoint, json=payload)
                 self.assertEqual(response.status_code, 503)

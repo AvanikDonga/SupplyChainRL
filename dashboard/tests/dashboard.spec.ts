@@ -792,3 +792,27 @@ test("budget workspace compares real baseline policies and imports local trainin
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
 });
+
+test("budget report keeps precision for large integer costs and paired deltas", async ({request}) => {
+  const payload={daily_budget_cents:0,episode_budget_cents:0,targets:{A:0},
+    seeds:Array.from({length:20},(_,i)=>i),
+    skus:[{sku_id:"A",config:{horizon:201,initial_stock:0,max_order:0,holding:0,
+      shortage:999983,unit_order:0,fixed_order:0,initial_receipts:[]},
+      demand:[{value:999979,weight:1}],lead_time:[{value:1,weight:1}]}]};
+  const response=await request.post("http://127.0.0.1:8000/api/v1/budget-policy-comparison",{data:payload});
+  expect(response.ok()).toBeTruthy();
+  const {report}=await response.json();
+  const expected=201*999979*999983;
+  expect(expected).toBe(200992362071757);
+  expect(parseBudgetReport(report).policies.every(policy=>policy.meanCost===expected)).toBeTruthy();
+  // Synthetic accounting fixture: retain matched demand, but zero the cost
+  // components of one policy to exercise a large negative paired difference.
+  const fixture=structuredClone(report);
+  for(const row of fixture.policies.order_up_to.episodes){
+    row.total_cost_cents=0;row.shortage_cost_cents=0;
+    row.per_sku.A.total_cost_cents=0;row.per_sku.A.shortage_cost_cents=0;
+  }
+  const policy=parseBudgetReport(fixture).policies.find(p=>p.name==="order_up_to")!;
+  expect(policy.meanCost).toBe(0);
+  expect(policy.delta).toBe(-expected);
+});
