@@ -1,0 +1,103 @@
+{
+  "daily_budget_cents": 20,
+  "episode_budget_cents": 41,
+  "skus": [
+    {
+      "sku_id": "A",
+      "config": {
+        "horizon": 4,
+        "initial_stock": 3,
+        "max_order": 6,
+        "holding": 2,
+        "shortage": 12,
+        "unit_order": 3,
+        "fixed_order": 2,
+        "initial_receipts": []
+      },
+      "demand": [
+        {
+          "value": 2,
+          "weight": 1
+        },
+        {
+          "value": 4,
+          "weight": 2
+        }
+      ],
+      "lead_time": [
+        {
+          "value": 1,
+          "weight": 1
+        },
+        {
+          "value": 2,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "sku_id": "B",
+      "config": {
+        "horizon": 4,
+        "initial_stock": 2,
+        "max_order": 4,
+        "holding": 1,
+        "shortage": 20,
+        "unit_order": 5,
+        "fixed_order": 1,
+        "initial_receipts": [
+          {
+            "due_day": 2,
+            "units": 2
+          }
+        ]
+      },
+      "demand": [
+        {
+          "value": 1,
+          "weight": 1
+        },
+        {
+          "value": 3,
+          "weight": 1
+        }
+      ],
+      "lead_time": [
+        {
+          "value": 1,
+          "weight": 1
+        },
+        {
+          "value": 3,
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "targets": {
+    "A": 7,
+    "B": 6
+  },
+  "seeds": [
+    100000,
+    100001,
+    100002,
+    100003,
+    100004,
+    100005,
+    100006,
+    100007,
+    100008,
+    100009,
+    100010,
+    100011,
+    100012,
+    100013,
+    100014,
+    100015,
+    100016,
+    100017,
+    100018,
+    100019
+  ]
+}

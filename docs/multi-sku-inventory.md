@@ -79,5 +79,6 @@ The immutable observation exposes remaining budget and each SKU's inventory
 state, not future demand or lead-time realizations. The policy must use only
 available state and known configuration. `reset()` repeats the same seed and
 restores both inventory and budget; `reset(seed=...)` creates a new episode.
-This research preview supports joint actions, not automatic budget allocation
-or trained policy selection.
+This environment validates joint actions rather than selecting them. See the
+[budget-aware baseline policies](budget-policy-baselines.md) for simple greedy
+order allocation. Trained policy selection remains separate work.

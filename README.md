@@ -107,6 +107,11 @@ Simulate synchronized stochastic inventory across multiple SKUs with shared
 daily and episode purchasing caps. See the [multi-SKU guide](docs/multi-sku-inventory.md)
 for budget accounting, validation and the online policy interface.
 
+## Budget-aware policy comparison (development preview)
+
+Compare no-order, order-up-to and shortage-priority inventory heuristics on
+matched stochastic SKU scenarios. See the [policy baseline guide](docs/budget-policy-baselines.md).
+
 ## Benchmark the native kernel
 
 Use the [native benchmark](docs/native-benchmark.md) to compare Python

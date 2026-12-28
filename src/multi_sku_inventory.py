@@ -131,11 +131,8 @@ def _totals(rows: list[DayResult]) -> dict:
     return {**totals, "fill_rate": totals["served"] / totals["demand"] if totals["demand"] else None}
 
 
-def simulate_multi_sku(data: object) -> dict:
-    """Replay a fixed daily joint order vector under both budget limits."""
-    data = _object(data, {"skus", "seed", "daily_budget_cents",
-                          "episode_budget_cents", "orders"}, "input")
-    entries = data["skus"]
+def skus_from_json(entries: object) -> tuple[BudgetSKU, ...]:
+    """Parse SKU configuration and weighted distributions shared by replay and evaluation."""
     if not isinstance(entries, list) or not 1 <= len(entries) <= MAX_SKUS:
         raise ValueError("skus must be a list of 1–12 entries")
     skus = []
@@ -144,7 +141,15 @@ def simulate_multi_sku(data: object) -> dict:
         skus.append(BudgetSKU(entry["sku_id"], config_from_json(entry["config"]),
                               _distribution(entry["demand"], "demand"),
                               _distribution(entry["lead_time"], "lead_time")))
-    env = MultiSKUInventory(tuple(skus), daily_budget_cents=data["daily_budget_cents"],
+    return tuple(skus)
+
+
+def simulate_multi_sku(data: object) -> dict:
+    """Replay a fixed daily joint order vector under both budget limits."""
+    data = _object(data, {"skus", "seed", "daily_budget_cents",
+                          "episode_budget_cents", "orders"}, "input")
+    skus = skus_from_json(data["skus"])
+    env = MultiSKUInventory(skus, daily_budget_cents=data["daily_budget_cents"],
                             episode_budget_cents=data["episode_budget_cents"], seed=data["seed"])
     orders = data["orders"]
     if not isinstance(orders, list) or len(orders) != skus[0].config.horizon:
