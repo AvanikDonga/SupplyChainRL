@@ -127,12 +127,21 @@ class BudgetPolicyTests(unittest.TestCase):
                          from_json(json.loads(EXAMPLE.read_text())))
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "bad.json"
-            for raw in ['{"seeds": [], "seeds": []}', " " * 1_000_001, "{"]:
-                path.write_text(raw)
-                result = subprocess.run([*cmd, str(path)], capture_output=True, text=True)
-                self.assertEqual(result.returncode, 2)
-                self.assertFalse(result.stdout)
-                self.assertNotIn("Traceback", result.stderr)
+            original = EXAMPLE.read_text()
+            duplicate = original.replace('"seeds": [', '"seeds": [], "seeds": [', 1)
+            self.assertNotEqual(duplicate, original)
+            # A permissive decoder would return the original valid scenario.
+            self.assertEqual(json.loads(duplicate), json.loads(original))
+            for raw, expected in [(duplicate, "duplicate JSON object key"),
+                                  (" " * 1_000_001, "input exceeds 1 MB"),
+                                  ("{", "Expecting property name")]:
+                with self.subTest(expected=expected):
+                    path.write_text(raw)
+                    result = subprocess.run([*cmd, str(path)], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertFalse(result.stdout)
+                    self.assertIn(expected, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
 
 
 if __name__ == "__main__":
