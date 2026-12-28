@@ -35,3 +35,28 @@ cost in cents divided by 100. This is a CPU training smoke/research workflow,
 not an assertion that DQN or PPO outperforms the heuristics or is safe for
 live procurement. Realistic calibration and independent multi-run evaluation
 remain necessary.
+
+## Repeatable multi-seed benchmark
+
+Train both algorithms using the same 2–5 distinct agent seeds and the same
+explicit scenario pools. The benchmark saves each checkpoint and report in
+algorithm/agent-seed subdirectories and writes a summary.json only after all
+runs succeed. Use a fresh output directory; a failed run may leave partial
+artifacts, and should be restarted in a new directory.
+
+```bash
+sc-inventory-benchmark --input examples/budget-rl-training.json --output /tmp/budget-study --agent-seeds 42 43 44 --timesteps 1024
+# Alternatively: python -m src.budget_rl_benchmark with the same arguments.
+```
+
+The summary records mean and sample standard deviation across independent agent
+training seeds for cost, spending, fill rate and projected action steps. Null
+fill rates are excluded and the number of defined runs is reported. Each run
+also has a scenario-paired cost difference against each fixed heuristic; the
+summary compares PPO minus DQN mean cost for the same agent seed. Negative
+cost differences favor the first policy named. Agent-seed pairing does not
+imply that the algorithms consume identical random draws. Variability is
+conditional on the fixed evaluation set, not a confidence interval. Training
+work is capped at 500,000 total steps, accounting for rollout rounding, and
+each individual training run remains subject to its existing limits.
+Do not choose a winning model or tune parameters on the held-out test set.

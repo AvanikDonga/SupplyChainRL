@@ -129,6 +129,7 @@ src/benchmark_optimization.py
 src/benchmark_replay.py
 src/budget_policy_eval.py
 src/budget_rl.py
+src/budget_rl_benchmark.py
 src/checkpoint_selection.py
 src/correlated_risk.py
 src/demand_forecast.py
@@ -169,6 +170,7 @@ tests/test_benchmark_kernel.py
 tests/test_benchmark_optimization.py
 tests/test_budget_policy_eval.py
 tests/test_budget_rl.py
+tests/test_budget_rl_benchmark.py
 tests/test_checkpoint_selection.py
 tests/test_correlated_risk.py
 tests/test_demand_forecast.py
