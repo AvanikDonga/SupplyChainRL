@@ -37,6 +37,7 @@ from .procurement import (
 from .replenishment_planning import plan_replenishment
 
 MAX_FORECAST_CSV_BYTES = 10_000
+MAX_REPLENISHMENT_BODY_BYTES = 16 * 1024
 
 LOG = logging.getLogger(__name__)
 RunId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")]
@@ -245,6 +246,43 @@ class ProcurementJSONRoute(APIRoute):
                     "loc": ["body"], "msg": "Invalid or ambiguous procurement JSON.", "type": "json_invalid",
                 }]) from exc
             return await handler(request)
+
+        return validate_then_handle
+
+
+class ReplenishmentJSONRoute(APIRoute):
+    """Bound and validate the encoded request before typed model parsing."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def validate_then_handle(request: Request):
+            buffer = bytearray()
+            async for chunk in request.stream():
+                if len(buffer) + len(chunk) > MAX_REPLENISHMENT_BODY_BYTES:
+                    raise HTTPException(status_code=413, detail="Request body exceeds 16 KiB.")
+                buffer.extend(chunk)
+            body = bytes(buffer)
+            try:
+                decode_procurement_json(body)
+            except (ValueError, RecursionError) as exc:
+                raise HTTPException(status_code=422, detail=[{
+                    "loc": ["body"], "msg": "Invalid or ambiguous replenishment JSON.", "type": "json_invalid",
+                }]) from exc
+
+            # The original receive stream has been consumed. Replay only the
+            # bounded, checked body through a fresh public Starlette Request,
+            # so FastAPI still performs strict typed validation and documents it.
+            sent = False
+
+            async def receive():
+                nonlocal sent
+                if not sent:
+                    sent = True
+                    return {"type": "http.request", "body": body, "more_body": False}
+                return await request.receive()
+
+            return await handler(Request(request.scope, receive=receive))
 
         return validate_then_handle
 
@@ -522,7 +560,9 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
 
     app.include_router(procurement_router)
 
-    @app.post("/api/v1/replenishment-plan")
+    replenishment_router = APIRouter(route_class=ReplenishmentJSONRoute)
+
+    @replenishment_router.post("/api/v1/replenishment-plan")
     def replenishment_plan(request: ReplenishmentRequest):
         """Connect a validated demand history to a non-persisting aggregate plan."""
         if not simulation_lock.acquire(blocking=False):
@@ -543,6 +583,8 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
             return {"report": report}
         finally:
             simulation_lock.release()
+
+    app.include_router(replenishment_router)
 
     @app.post("/api/v1/demand-forecast")
     def demand_forecast(request: DemandForecastRequest):

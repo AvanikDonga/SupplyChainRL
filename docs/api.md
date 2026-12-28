@@ -250,5 +250,8 @@ It accepts a plan with unmet target units as HTTP 200, while missing or
 insufficient selected history, invalid config or excessive work returns
 422. A busy shared simulation lock returns 429; internal planning errors
 return 503. No plans or orders are persisted or executed. Raw invalid
-input values are not echoed. The Compose proxy caps the encoded request
-at 16 KiB. Use the CLI for larger histories; trusted local use only.
+input values are not echoed. Duplicate JSON keys at any nesting level and
+malformed JSON return 422 with a redacted `json_invalid` error. Both the
+endpoint and Compose proxy cap the encoded request at 16 KiB; oversized
+requests return 413 before typed model parsing, including direct API calls.
+Use the CLI for larger histories; trusted local use only.
