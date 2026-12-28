@@ -71,6 +71,7 @@ From the source checkout after installing the package:
 sc-demand-history --input examples/demand-seasonal.csv
 sc-demand-forecast --input examples/demand-seasonal.csv
 sc-procurement --demo
+sc-inventory-schedule --input examples/multi-period-inventory.json
 sc-replenishment --history examples/demand-seasonal.csv --input examples/replenishment.json
 ```
 
