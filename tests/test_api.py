@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import os
+import sys
 from pathlib import Path
 import tempfile
 from threading import Event, Thread
@@ -64,6 +65,9 @@ DISRUPTION = {
 RECOVERY = {**DISRUPTION, "boosts": [5, 10], "recovery_periods": [2, 4]}
 
 PROCUREMENT = json.loads((Path(__file__).resolve().parents[1] / "examples/procurement.json").read_text())
+PROCUREMENT_JSON_ERROR = {"detail": [{"loc": ["body"],
+                                      "msg": "Invalid or ambiguous procurement JSON.",
+                                      "type": "json_invalid"}]}
 
 SETTINGS = {"episodes": 5, "bootstrap_samples": 10, "seed": 123}
 
@@ -119,7 +123,7 @@ class ApiTests(unittest.TestCase):
                     response = client.post("/api/v1/procurement-optimize", content=body,
                                            headers={"Content-Type": "application/json"})
                     self.assertEqual(response.status_code, 422, response.text)
-                    self.assertEqual(response.json(), {"detail": "Invalid or ambiguous procurement JSON."})
+                    self.assertEqual(response.json(), PROCUREMENT_JSON_ERROR)
                 optimize.assert_not_called()
             response = client.post("/api/v1/procurement-optimize", content=raw,
                                    headers={"Content-Type": "application/json"})
@@ -128,20 +132,25 @@ class ApiTests(unittest.TestCase):
 
     def test_procurement_malformed_body_returns_422_before_model_validation(self):
         raw = json.dumps(PROCUREMENT).encode("utf-8")
+        digit_limit = getattr(sys, "get_int_max_str_digits", lambda: 0)()
         invalid_bodies = [
-            b'{"sku_id":"PRIVATE MARKER\xff"}',
-            b"[" * 2000 + b"0" + b"]" * 2000,
-            raw.replace(b'"required_units": 100', b'"required_units": ' + b"9" * 10000),
-            b'{"sku_id": "PRIVATE MARKER",',
+            (b'{"sku_id":"PRIVATE MARKER\xff"}', True),
+            (b"[" * 10000 + b"0" + b"]" * 10000, True),
+            (raw.replace(b'"required_units": 100', b'"required_units": ' + b"9" * 10000),
+             0 < digit_limit < 10000),
+            (b'{"sku_id": "PRIVATE MARKER",', True),
         ]
         with TestClient(create_app(self.path)) as client:
             with patch("src.api.procurement_from_json") as optimize:
-                for body in invalid_bodies:
+                for body, raw_rejection in invalid_bodies:
                     with self.subTest(size=len(body)):
                         response = client.post("/api/v1/procurement-optimize", content=body,
                                                headers={"Content-Type": "application/json"})
                         self.assertEqual(response.status_code, 422, response.text)
                         self.assertNotIn("PRIVATE MARKER", response.text)
+                        self.assertIsInstance(response.json()["detail"], list)
+                        if raw_rejection:
+                            self.assertEqual(response.json(), PROCUREMENT_JSON_ERROR)
                 optimize.assert_not_called()
             schema = client.get("/openapi.json").json()
             body_schema = schema["paths"]["/api/v1/procurement-optimize"]["post"]["requestBody"]["content"]
@@ -167,6 +176,9 @@ class ApiTests(unittest.TestCase):
                 response = client.post("/api/v1/procurement-optimize", json={**PROCUREMENT, **update})
                 self.assertEqual(response.status_code, 422, response.text)
                 self.assertNotIn("PRIVATE MARKER", response.text)
+                self.assertIsInstance(response.json()["detail"], list)
+                for error in response.json()["detail"]:
+                    self.assertEqual(set(error), {"loc", "msg", "type"})
             with patch("src.api.procurement_from_json", side_effect=OSError("private path")):
                 with self.assertLogs("src.api", level="ERROR") as logs:
                     response = client.post("/api/v1/procurement-optimize", json=PROCUREMENT)

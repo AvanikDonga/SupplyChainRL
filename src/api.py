@@ -240,7 +240,9 @@ class ProcurementJSONRoute(APIRoute):
             try:
                 decode_procurement_json(await request.body())
             except (ValueError, RecursionError) as exc:
-                raise HTTPException(status_code=422, detail="Invalid or ambiguous procurement JSON.") from exc
+                raise HTTPException(status_code=422, detail=[{
+                    "loc": ["body"], "msg": "Invalid or ambiguous procurement JSON.", "type": "json_invalid",
+                }]) from exc
             return await handler(request)
 
         return validate_then_handle
@@ -482,7 +484,10 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
                 report = procurement_from_json(request.model_dump())
             except ValueError as exc:
                 raise HTTPException(
-                    status_code=422, detail="Invalid procurement configuration or search limits."
+                    status_code=422, detail=[{
+                        "loc": ["body"], "msg": "Invalid procurement configuration or search limits.",
+                        "type": "procurement_configuration_invalid",
+                    }]
                 ) from exc
             except (RuntimeError, OSError) as exc:
                 LOG.error("Procurement optimization failed", exc_info=exc)
