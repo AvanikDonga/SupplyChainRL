@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-from .demand_history import MAX_CSV_BYTES, parse_history
+from .demand_history import DemandSeries, MAX_CSV_BYTES, parse_history
 
 MAX_HORIZON = 90
 MAX_WINDOW = 365
@@ -47,6 +47,47 @@ def _metrics(actual: tuple[int, ...], predicted: list[float]) -> dict:
     }
 
 
+def evaluate_series(series: DemandSeries, *, horizon: int = 7, window: int = 7,
+                    period: int = 7, alpha: float = 0.3) -> dict:
+    """Evaluate a single parsed, contiguous series with fixed forecast settings."""
+    _settings(horizon, window, period, alpha)
+    minimum = max(window, period, 2) + horizon
+    observations = series.daily_units
+    last_date = series.start_date + timedelta(days=len(observations) - 1)
+    report = {
+        "warehouse_id": series.warehouse_id,
+        "sku_id": series.sku_id,
+        "observations": len(observations),
+        "first_date": series.start_date.isoformat(),
+        "last_date": last_date.isoformat(),
+    }
+    if len(observations) < minimum:
+        return {**report, "status": "insufficient_history",
+                "required_observations": minimum}
+    if (date.max - last_date).days < horizon:
+        raise ValueError("future forecast dates exceed the supported calendar range")
+    train, actual = observations[:-horizon], observations[-horizon:]
+    backtest = _predictions(train, horizon, window, period, alpha)
+    future = _predictions(observations, horizon, window, period, alpha)
+    return {
+        **report,
+        "status": "evaluated",
+        "training_observations": len(train),
+        "training_end": (last_date - timedelta(days=horizon)).isoformat(),
+        "holdout_dates": [(last_date - timedelta(days=horizon - i - 1)).isoformat()
+                          for i in range(horizon)],
+        "holdout_actual_units": list(actual),
+        "future_dates": [(last_date + timedelta(days=i + 1)).isoformat()
+                         for i in range(horizon)],
+        "models": {
+            model: {"holdout_prediction_units": predicted,
+                    "holdout_metrics": _metrics(actual, predicted),
+                    "future_prediction_units": future[model]}
+            for model, predicted in backtest.items()
+        },
+    }
+
+
 def evaluate_history(text: str, *, horizon: int = 7, window: int = 7,
                      period: int = 7, alpha: float = 0.3) -> dict:
     """Hold out the final horizon in each series; refit all models for future output.
@@ -55,44 +96,8 @@ def evaluate_history(text: str, *, horizon: int = 7, window: int = 7,
     Dates are calendar days, not business-day or holiday calendars.
     """
     _settings(horizon, window, period, alpha)
-    minimum = max(window, period, 2) + horizon
-    reports = []
-    for series in parse_history(text):
-        observations = series.daily_units
-        last_date = series.start_date + timedelta(days=len(observations) - 1)
-        report = {
-            "warehouse_id": series.warehouse_id,
-            "sku_id": series.sku_id,
-            "observations": len(observations),
-            "first_date": series.start_date.isoformat(),
-            "last_date": last_date.isoformat(),
-        }
-        if len(observations) < minimum:
-            reports.append({**report, "status": "insufficient_history",
-                            "required_observations": minimum})
-            continue
-        if (date.max - last_date).days < horizon:
-            raise ValueError("future forecast dates exceed the supported calendar range")
-        train, actual = observations[:-horizon], observations[-horizon:]
-        backtest = _predictions(train, horizon, window, period, alpha)
-        future = _predictions(observations, horizon, window, period, alpha)
-        reports.append({
-            **report,
-            "status": "evaluated",
-            "training_observations": len(train),
-            "training_end": (last_date - timedelta(days=horizon)).isoformat(),
-            "holdout_dates": [(last_date - timedelta(days=horizon - i - 1)).isoformat()
-                              for i in range(horizon)],
-            "holdout_actual_units": list(actual),
-            "future_dates": [(last_date + timedelta(days=i + 1)).isoformat()
-                             for i in range(horizon)],
-            "models": {
-                model: {"holdout_prediction_units": predicted,
-                        "holdout_metrics": _metrics(actual, predicted),
-                        "future_prediction_units": future[model]}
-                for model, predicted in backtest.items()
-            },
-        })
+    reports = [evaluate_series(series, horizon=horizon, window=window, period=period, alpha=alpha)
+               for series in parse_history(text)]
     evaluated = sum(item["status"] == "evaluated" for item in reports)
     return {
         "schema_version": 1,

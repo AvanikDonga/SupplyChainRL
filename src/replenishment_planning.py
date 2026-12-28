@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 import argparse
+from fractions import Fraction
 import json
 import math
 from pathlib import Path
 import re
 
-from .demand_forecast import evaluate_history
-from .demand_history import MAX_CSV_BYTES
+from .demand_forecast import evaluate_series
+from .demand_history import MAX_CSV_BYTES, parse_history
 from .inventory import bounded
-from .procurement import MAX_INPUT_BYTES, MAX_UNITS, from_json as procurement_from_json
+from .procurement import (
+    MAX_INPUT_BYTES, MAX_UNITS, decode_procurement_json, from_json as procurement_from_json,
+)
 
 MODELS = frozenset(("historical_mean", "trailing_mean", "exponential_smoothing", "seasonal_naive"))
 FIELDS = frozenset(("warehouse_id", "sku_id", "model", "horizon", "window", "period", "alpha",
@@ -35,20 +38,28 @@ def plan_replenishment(csv_text: str, config: dict) -> dict:
         raise ValueError("choose one supported forecast model explicitly")
     for field in ("on_hand_units", "confirmed_inbound_units", "buffer_units", "shortage_cost_cents"):
         bounded(config[field], field)
-    # The existing forecast evaluator owns validation of horizon/window/period/alpha.
-    forecast = evaluate_history(csv_text, horizon=config["horizon"], window=config["window"],
-                                period=config["period"], alpha=config["alpha"])
-    bounded(config["deadline_days"], "procurement deadline", 0, forecast["horizon_days"])
-    series = next((item for item in forecast["series"]
-                   if item["warehouse_id"] == config["warehouse_id"]
-                   and item["sku_id"] == config["sku_id"]), None)
-    if series is None:
+    # Validate all CSV rows, but only forecast the selected warehouse/SKU.
+    selected = next((item for item in parse_history(csv_text)
+                     if item.warehouse_id == config["warehouse_id"]
+                     and item.sku_id == config["sku_id"]), None)
+    if selected is None:
         raise ValueError("selected warehouse/SKU is absent from demand history")
+    series = evaluate_series(selected, horizon=config["horizon"], window=config["window"],
+                             period=config["period"], alpha=config["alpha"])
+    bounded(config["deadline_days"], "procurement deadline", 0, config["horizon"])
     if series["status"] != "evaluated":
         raise ValueError("selected warehouse/SKU has insufficient demand history")
     prediction = series["models"][model]
-    demand = math.fsum(prediction["future_prediction_units"])
-    rounded_demand = math.ceil(demand)
+    # Mean forecasts are rational values over integer observations. Round the
+    # exact aggregate rather than a sum of already-rounded daily floats.
+    if model in ("historical_mean", "trailing_mean"):
+        units = selected.daily_units if model == "historical_mean" else selected.daily_units[-config["window"]:]
+        exact_demand = Fraction(sum(units) * config["horizon"], len(units))
+        demand = float(exact_demand)
+        rounded_demand = math.ceil(exact_demand)
+    else:
+        demand = math.fsum(prediction["future_prediction_units"])
+        rounded_demand = math.ceil(demand)
     available = config["on_hand_units"] + config["confirmed_inbound_units"]
     target = rounded_demand + config["buffer_units"]
     requirement = max(0, target - available)
@@ -105,7 +116,7 @@ def main() -> None:
             configuration = file.read(MAX_INPUT_BYTES + 1)
         if len(history) > MAX_CSV_BYTES or len(configuration) > MAX_INPUT_BYTES:
             raise ValueError("input exceeds file size limit")
-        report = plan_replenishment(history.decode("utf-8-sig"), json.loads(configuration))
+        report = plan_replenishment(history.decode("utf-8-sig"), decode_procurement_json(configuration))
     except (ValueError, OSError, RecursionError):
         parser.error("invalid history, planning configuration or model limits")
     print(json.dumps(report, indent=2, allow_nan=False))

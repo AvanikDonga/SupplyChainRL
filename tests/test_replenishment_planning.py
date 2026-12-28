@@ -1,8 +1,10 @@
 """Check forecast, stock netting and exact procurement composition."""
+from datetime import date, timedelta
 import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 from src.demand_forecast import evaluate_history
@@ -41,6 +43,49 @@ class ReplenishmentTests(unittest.TestCase):
         self.assertAlmostEqual(result["forecast"]["point_forecast_total_units"], 8/3)
         self.assertEqual(result["replenishment"]["rounded_forecast_units"], 3)
         self.assertEqual(result["replenishment"]["net_requirement_units"], 3)
+
+    def test_mean_rounding_preserves_exact_integer_and_unit_limit(self):
+        cases = [
+            ("historical_mean", [1] * 14 + [0] * 36, 25, 1, 7),
+            ("trailing_mean", [0] * 25 + [1] * 14 + [0] * 36, 25, 50, 7),
+            ("historical_mean", [133] * 29 + [143], 15, 1, 2000),
+        ]
+        for model, units, horizon, window, expected in cases:
+            with self.subTest(model=model, expected=expected):
+                history = "date,warehouse_id,sku_id,demand_units\n" + "".join(
+                    f"{date(2026, 1, 1) + timedelta(days=i)},North,Widget-A,{units[i]}\n"
+                    for i in range(len(units)))
+                config = {**CONFIG, "model": model, "horizon": horizon, "window": window,
+                          "period": 1, "deadline_days": 5,
+                          "on_hand_units": 0, "confirmed_inbound_units": 0, "buffer_units": 0}
+                report = plan_replenishment(history, config)
+                self.assertEqual(report["forecast"]["point_forecast_total_units"], expected)
+                self.assertEqual(report["replenishment"]["rounded_forecast_units"], expected)
+                self.assertEqual(report["procurement"]["required_units"], expected)
+
+    def test_unrelated_calendar_boundary_does_not_block_selected_forecast(self):
+        history = HISTORY.rstrip() + "\n" + "".join(
+            f"{date.max - timedelta(days=14-i)},Other,Widget-A,1\n" for i in range(15))
+        self.assertEqual(plan_replenishment(history, CONFIG), plan_replenishment(HISTORY, CONFIG))
+        with self.assertRaisesRegex(ValueError, "calendar range"):
+            plan_replenishment(history, {**CONFIG, "warehouse_id": "Other"})
+        with self.assertRaisesRegex(ValueError, "duplicate daily observation"):
+            plan_replenishment(history + "9999-12-31,Other,Widget-A,1\n", CONFIG)
+
+    def test_cli_rejects_duplicate_configuration_keys(self):
+        raw = json.dumps(CONFIG)
+        variants = [raw.replace('"buffer_units": 15', '"buffer_units": 15, "buffer_units": 0'),
+                    raw.replace('"capacity": 60', '"capacity": 60, "capacity": 0')]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            for duplicate in variants:
+                self.assertNotEqual(duplicate, raw)
+                path.write_text(duplicate, encoding="utf-8")
+                result = subprocess.run([sys.executable, "-m", "src.replenishment_planning",
+                                         "--history", str(ROOT / "examples/demand-seasonal.csv"),
+                                         "--input", str(path)], cwd=ROOT, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
 
     def test_no_requirement_when_stock_exceeds_target(self):
         result = plan_replenishment(HISTORY, {**CONFIG, "on_hand_units": 200})

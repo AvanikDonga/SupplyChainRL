@@ -10,7 +10,8 @@ python -m src.replenishment_planning --history examples/demand-seasonal.csv --in
 ```
 
 Use the same arguments with `sc-replenishment` after installing the
-development package. Both files are bounded to 1 MB. The JSON requires
+development package. Both files are bounded to 1 MB. Duplicate JSON object
+keys are rejected at every nesting level. The JSON requires
 warehouse and SKU IDs, one explicit model name (historical_mean,
 trailing_mean, exponential_smoothing or seasonal_naive), horizon, window,
 period, alpha, usable on-hand units at the last observation, confirmed inbound
@@ -24,12 +25,14 @@ must not be counted again as newly recommended orders.
 
 ## Calculation
 
-1. Evaluate the four models on chronological holdout data and refit on all
-   available observations. Select the explicitly named model, not whichever
+1. Validate the entire demand CSV, then evaluate the four models on the
+   selected warehouse/SKU only and refit on all of its observations. Select the explicitly named model, not whichever
    model scores best on the holdout. Absent or insufficient selected history
    is rejected.
-2. Sum that model's unscored future daily point forecasts, using a stable
-   floating-point sum, then round the aggregate upward once. Add the
+2. Aggregate the selected model's unscored future point forecasts, then
+   round upward once. Historical and trailing means use exact rational
+   aggregates of integer observations; other models use a stable floating-point
+   sum. Add the
    user-provided buffer to establish a target.
 3. Subtract usable on-hand and confirmed inbound units, flooring the
    aggregate net requirement at zero. Reject net requirements above 2,000
