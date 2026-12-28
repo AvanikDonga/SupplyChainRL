@@ -30,6 +30,7 @@ can import training reports into this database so they appear in the API.
 | POST | /api/v1/stock-transfers | Recommend direct single-SKU stock transfers |
 | POST | /api/v1/echelon-optimize | Search central depot targets against retailer service floors |
 | POST | /api/v1/echelon-disruption | Compare matched normal and disrupted supplier-capacity scenarios |
+| POST | /api/v1/budget-policy-comparison | Compare fixed multi-SKU policies under shared purchase caps (development preview) |
 | POST | /api/v1/replenishment-plan | Connect a selected demand forecast to aggregate replenishment and procurement (v0.4.0 research preview) |
 | POST | /api/v1/procurement-optimize | Recommend bounded single-SKU supplier allocations (v0.4.0 research preview) |
 | POST | /api/v1/demand-forecast | Compare historical demand baselines (v0.4.0 research preview) |
@@ -255,3 +256,16 @@ malformed JSON return 422 with a redacted `json_invalid` error. Both the
 endpoint and Compose proxy cap the encoded request at 16 KiB; oversized
 requests return 413 before typed model parsing, including direct API calls.
 Use the CLI for larger histories; trusted local use only.
+
+
+## Budget policy comparison (development preview)
+
+POST `/api/v1/budget-policy-comparison` accepts the exact JSON contract used by
+[budget-policy baselines](budget-policy-baselines.md), including SKU
+configurations, targets, both purchasing caps and explicit evaluation seeds.
+The raw body is limited to 16 KiB; duplicate keys are rejected. The existing
+simulation-work limit and shared simulation lock apply. Returns
+`{"report": ...}` with the same paired episodes and metrics as the CLI.
+Invalid bodies/configuration return 422, larger bodies 413, and concurrent
+simulations 429. Results are not persisted. The endpoint does not train or
+load RL models, and does not execute purchases.

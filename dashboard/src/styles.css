@@ -215,3 +215,8 @@ dt { color: var(--muted); } dd { margin: 0; font-weight: 600; text-align: right;
 .replenishment-workspace .bar-label { overflow-wrap:anywhere; }
 .replenishment-workspace .table-panel { margin-bottom:14px; }
 @media (max-width:700px) { .replenishment-workspace fieldset > h2 { grid-column:1 / -1; } }
+.budget-workspace .bar-label { overflow-wrap:anywhere; }
+.budget-workspace .table-panel { margin-bottom:14px; }
+.budget-workspace .budget-detail .table-scroll { margin-top:16px; }
+.budget-workspace .budget-import input[type="file"] { max-width:100%; min-width:0; }
+@media (max-width:700px) { .budget-workspace fieldset > h2, .budget-input { grid-column:1 / -1; } }

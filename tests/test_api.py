@@ -27,6 +27,7 @@ from src.echelon_disruption import from_json as disruption_from_json
 from src.recovery_optimization import from_json as recovery_from_json
 from src.procurement import from_json as procurement_from_json
 from src.replenishment_planning import plan_replenishment
+from src.budget_policy_eval import from_json as budget_policy_from_json
 
 PORTFOLIO = {
     "skus": [{"sku_id": "A", "targets": [10, 20, 30], "service_target": 0.1},
@@ -937,6 +938,59 @@ class ApiTests(unittest.TestCase):
                 self.assertTrue(entered.wait(5))
                 self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
                 self.assertEqual(client.post("/api/v1/echelon-disruption", json=DISRUPTION).status_code, 429)
+            finally:
+                release.set()
+                thread.join(6)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(responses[0].status_code, 200)
+
+    def test_budget_policy_api_parity_and_validation(self):
+        payload = json.loads((Path(__file__).resolve().parents[1] /
+                              "examples/budget-policy-comparison.json").read_text())
+        with TestClient(create_app(self.path)) as client:
+            endpoint = "/api/v1/budget-policy-comparison"
+            response = client.post(endpoint, json=payload)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json(), {"report": budget_policy_from_json(payload)})
+            invalid = [
+                '{"daily_budget_cents":20,"daily_budget_cents":0}',
+                json.dumps({**payload, "seeds": [True]}),
+                json.dumps({**payload, "targets": {"A": 5}}),
+                json.dumps({**payload, "seeds": [1, 1]}),
+                json.dumps({**payload, "unknown": "/private"}),
+            ]
+            for raw in invalid:
+                response = client.post(endpoint, content=raw, headers={"Content-Type": "application/json"})
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertNotIn("/private", response.text)
+            self.assertEqual(client.post(endpoint, content=b" " * 16385).status_code, 413)
+            with patch("src.api.budget_policy_from_json", side_effect=OSError("private path")):
+                response = client.post(endpoint, json=payload)
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private path", response.text)
+            self.assertEqual(client.post(endpoint, json=payload).status_code, 200)
+            self.assertEqual(client.get("/api/v1/runs").json(), [])
+
+    def test_budget_policy_shares_simulation_lock(self):
+        payload = json.loads((Path(__file__).resolve().parents[1] /
+                              "examples/budget-policy-comparison.json").read_text())
+        entered, release = Event(), Event()
+        responses = []
+
+        def delayed(data):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test synchronization failed")
+            return budget_policy_from_json(data)
+
+        with TestClient(create_app(self.path)) as client, patch("src.api.budget_policy_from_json", delayed):
+            thread = Thread(target=lambda: responses.append(
+                client.post("/api/v1/budget-policy-comparison", json=payload)))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(client.post("/api/v1/risk-runs", json=SETTINGS).status_code, 429)
+                self.assertEqual(client.post("/api/v1/budget-policy-comparison", json=payload).status_code, 429)
             finally:
                 release.set()
                 thread.join(6)

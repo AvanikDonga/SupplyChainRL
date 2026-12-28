@@ -224,3 +224,24 @@ the API rather than silently overwritten.
 Use the CLI for larger inputs. See the [replenishment guide](replenishment-planning.md):
 the aggregate target shortfall is not a daily stockout guarantee, buffer
 is user-selected, and orders are not executed.
+
+
+## Budget policy comparison (development preview)
+
+Select **Budget policy comparison** to run the fixed no-order, order-up-to
+and shortage-priority policies on matched seeded multi-SKU scenarios. The
+included example has two synthetic SKUs, daily and episode purchasing caps,
+and 20 scenarios. Edit the JSON to change the assumptions. Results include
+mean total costs, mean purchasing spend as a share of the episode budget,
+pooled unit fill rates, paired cost differences, and detailed SKU and episode
+tables. Undefined fill or utilization rates are shown as a dash.
+
+Use **Training results JSON** to open a local version 1
+[budget RL](budget-rl.md) single-run `results.json` (up to 8 MiB).
+The file stays in the browser; no training or checkpoint loading happens in
+the API. The workspace checks matching scenario and SKU demand, budget and
+cost accounting in the displayed episode fields and reconstructs metrics
+from them. It does not verify model provenance or all report fields.
+Benchmark `summary.json` files are not currently supported; use the per-run
+results files from the multi-seed benchmark. Importing a report does not
+change the simulation inputs. Export the displayed report as JSON.

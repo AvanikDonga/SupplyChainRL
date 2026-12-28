@@ -14,6 +14,7 @@ from fastapi import APIRouter, FastAPI, HTTPException, Path as PathParam, Query,
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
@@ -35,6 +36,7 @@ from .procurement import (
     MAX_SUPPLIERS, MAX_UNITS, decode_procurement_json, from_json as procurement_from_json,
 )
 from .replenishment_planning import plan_replenishment
+from .budget_policy_eval import from_json as budget_policy_from_json
 
 MAX_FORECAST_CSV_BYTES = 10_000
 MAX_REPLENISHMENT_BODY_BYTES = 16 * 1024
@@ -585,6 +587,39 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
             simulation_lock.release()
 
     app.include_router(replenishment_router)
+
+    @app.post("/api/v1/budget-policy-comparison", openapi_extra={
+        "requestBody": {"required": True, "content": {"application/json": {
+            "schema": {"type": "object", "required": ["skus", "targets", "daily_budget_cents",
+                                                      "episode_budget_cents", "seeds"]}}}},
+    })
+    async def budget_policy_comparison(request: Request):
+        """Compare three fixed policies using a bounded strict JSON request."""
+        buffer = bytearray()
+        async for chunk in request.stream():
+            if len(buffer) + len(chunk) > MAX_REPLENISHMENT_BODY_BYTES:
+                raise HTTPException(status_code=413, detail="Request body exceeds 16 KiB.")
+            buffer.extend(chunk)
+        try:
+            data = decode_procurement_json(bytes(buffer))
+        except (ValueError, RecursionError) as exc:
+            raise HTTPException(status_code=422, detail="Invalid or ambiguous budget policy JSON.") from exc
+
+        def compare():
+            if not simulation_lock.acquire(blocking=False):
+                raise HTTPException(status_code=429, detail="Another simulation is running.")
+            try:
+                try:
+                    return {"report": budget_policy_from_json(data)}
+                except (ValueError, RecursionError) as exc:
+                    raise HTTPException(status_code=422, detail="Invalid budget policy configuration or simulation limits.") from exc
+                except (RuntimeError, OSError) as exc:
+                    LOG.error("Budget policy comparison failed")
+                    raise HTTPException(status_code=503, detail="Comparison failed.") from exc
+            finally:
+                simulation_lock.release()
+
+        return await run_in_threadpool(compare)
 
     @app.post("/api/v1/demand-forecast")
     def demand_forecast(request: DemandForecastRequest):

@@ -716,3 +716,65 @@ test("replenishment workspace connects real forecasts, netting and supplier allo
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
 });
+
+test("budget workspace compares real baseline policies and imports local training fixtures", async ({page,request}) => {
+  await page.goto("/");
+  await expect(page.getByText("Local API online")).toBeVisible();
+  await page.getByRole("button",{name:"Budget policy comparison",exact:true}).click();
+  const editor=page.getByLabel("Budget policy configuration (JSON)");
+  const raw=await editor.inputValue(), payload=JSON.parse(raw);
+  const endpoint="http://127.0.0.1:8000/api/v1/budget-policy-comparison";
+  const before=await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json();
+  const response=await request.post(endpoint,{data:payload});
+  expect(response.ok()).toBeTruthy();
+  const {report}=await response.json();
+  const submit=page.getByRole("button",{name:"Compare baseline policies"});
+  await submit.click();
+  await expect(page.getByTestId("budget-cap")).toHaveText("41¢");
+  const cost=new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(report.policies.order_up_to.mean_cost_cents)+"¢";
+  await expect(page.getByTestId("budget-cost-order_up_to")).toHaveText(cost);
+  await page.getByLabel("Policy detail").selectOption("order_up_to");
+  await expect(page.getByRole("heading",{name:"SKU and episode detail"})).toBeVisible();
+  const downloadPromise=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export budget report JSON"}).click();
+  const download=await downloadPromise;
+  expect(download.suggestedFilename()).toBe("budget-policy-comparison.json");
+  const stream=await download.createReadStream();
+  const chunks:Buffer[]=[];
+  for await(const chunk of stream)chunks.push(Buffer.from(chunk));
+  expect(JSON.parse(Buffer.concat(chunks).toString("utf8"))).toEqual(report);
+  await editor.fill(raw.replace('"daily_budget_cents": 20','"daily_budget_cents": 20, "daily_budget_cents": 0'));
+  await expect(page.getByRole("status")).toContainText("Previous report");
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("Invalid or ambiguous budget policy JSON");
+  await expect(page.getByTestId("budget-cap")).toHaveText("41¢");
+  await editor.fill(JSON.stringify({...payload, daily_budget_cents:0, episode_budget_cents:0}));
+  await submit.click();
+  await expect(page.getByTestId("budget-cap")).toHaveText("0¢");
+  // Browser-only fixture: use a heuristic's genuine episode data to test the imported shape,
+  // not as a claim about any trained PPO checkpoint.
+  const {seeds,...input}=payload;
+  const fixture={schema_version:1,scenario_version:1,kind:"budget_inventory_training",
+    algorithm:"ppo",agent_seed:42,train_seeds:[7,8],eval_seeds:seeds,
+    input:{...input,train_seeds:[7,8],eval_seeds:seeds},
+    evaluation:{...report.policies,ppo:report.policies.order_up_to}};
+  let requests=0;
+  page.on("request",r=>{if(r.method()==="POST"&&r.url().includes("/api/"))requests++;});
+  const file=page.getByLabel("Training results JSON");
+  const upload=async(data:unknown)=>file.setInputFiles({name:"results.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data))});
+  await upload(fixture);
+  await expect(page.getByTestId("budget-source")).toContainText("Imported PPO");
+  await expect(page.getByTestId("budget-cost-ppo")).toHaveText(cost);
+  await page.getByLabel("Policy detail").selectOption("ppo");
+  expect(requests).toBe(0);
+  const invalid=JSON.parse(JSON.stringify(fixture));
+  invalid.evaluation.ppo.episodes[0].remaining_episode_budget_cents=-1;
+  await upload(invalid);
+  await expect(page.getByRole("alert")).toContainText("Invalid or unsupported budget report");
+  await expect(page.getByTestId("budget-cost-ppo")).toHaveText(cost);
+  await upload({kind:"budget_inventory_benchmark"});
+  await expect(page.getByRole("alert")).toContainText("Invalid or unsupported budget report");
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(await (await request.get("http://127.0.0.1:8000/api/v1/runs")).json()).toEqual(before);
+});
