@@ -35,7 +35,13 @@ class ScheduleTests(unittest.TestCase):
         summary = report["summary"]
         self.assertEqual(summary["fill_rate"], 0.8)
         self.assertEqual(summary["total_cost_cents"], 139)
-        self.assertEqual(summary["total_cost_cents"], 22 + 60 + 48 + 9)
+        self.assertEqual(summary["holding_cost_cents"], 22)
+        self.assertEqual(summary["shortage_cost_cents"], 60)
+        self.assertEqual(summary["purchase_cost_cents"], 48)
+        self.assertEqual(summary["fixed_order_cost_cents"], 9)
+        self.assertEqual(summary["total_cost_cents"], sum(summary[key] for key in (
+            "holding_cost_cents", "shortage_cost_cents", "purchase_cost_cents",
+            "fixed_order_cost_cents")))
         self.assertEqual(summary["initial_stock"] + summary["received"],
                          summary["served"] + summary["terminal_stock"])
         self.assertEqual(summary["initial_pending_units"] + summary["ordered"],
