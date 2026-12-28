@@ -68,5 +68,6 @@ outside policy inputs when comparing strategies. Do not use the offline
 report (which contains future outcomes) as an online policy input.
 `reset()` replays the existing seed; `reset(seed=...)` sets a new one.
 
-This is a single-location, single-SKU research preview. Shared purchasing
-constraints, policy comparisons and RL integration remain follow-up work.
+This is a single-location, single-SKU research preview. For shared purchasing
+constraints, see the [multi-SKU environment](multi-sku-inventory.md). Policy
+comparisons and RL integration remain follow-up work.

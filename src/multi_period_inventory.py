@@ -55,6 +55,13 @@ class State:
     pending: tuple[Receipt, ...]
 
 
+def validate_order(config: ScheduleConfig, state: State, order_units: int) -> None:
+    """Validate a proposed order without changing state or observing outcomes."""
+    bounded(order_units, "order_units", 0, config.max_order)
+    if state.on_hand + sum(r.units for r in state.pending) + order_units > LIMIT:
+        raise ValueError("inventory position exceeds supported limit")
+
+
 @dataclass(frozen=True)
 class DayResult:
     day: int
@@ -106,11 +113,9 @@ class MultiPeriodInventory:
         if self.done:
             raise RuntimeError("episode finished; reset before stepping again")
         c, s = self.config, self._state
-        bounded(order_units, "order_units", 0, c.max_order)
+        validate_order(c, s, order_units)
         bounded(lead_time, "lead_time", 1, MAX_LEAD_TIME)
         bounded(demand, "demand")
-        if s.on_hand + sum(r.units for r in s.pending) + order_units > LIMIT:
-            raise ValueError("inventory position exceeds supported limit")
         day = s.next_day
         pending = {r.due_day: r.units for r in s.pending}
         received = pending.pop(day, 0)
