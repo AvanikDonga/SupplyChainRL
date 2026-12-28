@@ -42,9 +42,13 @@ illustrative realization, not a performance or accuracy claim.
 
 ## Online policy usage
 
+From an installed development package, use the following Python example.
+When running directly from the repository root without installation, replace
+`rl_supply_chain.` in both imports with `src.`.
+
 ```python
-from src.multi_period_inventory import ScheduleConfig
-from src.stochastic_inventory import Distribution, StochasticInventory
+from rl_supply_chain.multi_period_inventory import ScheduleConfig
+from rl_supply_chain.stochastic_inventory import Distribution, StochasticInventory
 
 config = ScheduleConfig(horizon=5, initial_stock=4, max_order=10,
                         holding=2, shortage=15, unit_order=4, fixed_order=3)
