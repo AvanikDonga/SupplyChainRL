@@ -36,7 +36,10 @@ from .procurement import (
     MAX_SUPPLIERS, MAX_UNITS, decode_procurement_json, from_json as procurement_from_json,
 )
 from .replenishment_planning import plan_replenishment
-from .budget_policy_eval import from_json as budget_policy_from_json
+from .budget_policy_eval import MAX_EPISODES as MAX_BUDGET_EPISODES, from_json as budget_policy_from_json
+from .multi_sku_inventory import MAX_BUDGET, MAX_SKUS as MAX_BUDGET_SKUS
+from .multi_period_inventory import MAX_HORIZON as MAX_SCHEDULE_HORIZON, MAX_LEAD_TIME
+from .stochastic_inventory import MAX_OUTCOMES, MAX_SEED
 
 MAX_FORECAST_CSV_BYTES = 10_000
 MAX_REPLENISHMENT_BODY_BYTES = 16 * 1024
@@ -44,6 +47,44 @@ MAX_REPLENISHMENT_BODY_BYTES = 16 * 1024
 LOG = logging.getLogger(__name__)
 RunId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")]
 RECOVERY_GRID_LIMIT_MESSAGE = "At most 99 uplift-duration combinations (100 policies including the baseline)."
+
+
+def _budget_policy_schema() -> dict:
+    """Document the raw JSON contract; the core remains the validation authority."""
+    def integer(minimum=0, maximum=LIMIT):
+        return {"type": "integer", "minimum": minimum, "maximum": maximum}
+
+    def record(properties):
+        return {"type": "object", "properties": properties,
+                "required": list(properties), "additionalProperties": False}
+
+    def items(schema, minimum, maximum):
+        return {"type": "array", "items": schema, "minItems": minimum, "maxItems": maximum}
+
+    receipt = record({"due_day": integer(1, MAX_SCHEDULE_HORIZON + MAX_LEAD_TIME),
+                      "units": integer(1)})
+    schedule = record({
+        "horizon": integer(1, MAX_SCHEDULE_HORIZON),
+        **{field: integer() for field in ("initial_stock", "max_order", "holding",
+                                         "shortage", "unit_order", "fixed_order")},
+        "initial_receipts": items(receipt, 0, MAX_SCHEDULE_HORIZON),
+    })
+    identifier = {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"}
+    sku = record({
+        "sku_id": identifier,
+        "config": schedule,
+        "demand": items(record({"value": integer(), "weight": integer(1)}), 1, MAX_OUTCOMES),
+        "lead_time": items(record({"value": integer(1, MAX_LEAD_TIME),
+                                    "weight": integer(1)}), 1, MAX_OUTCOMES),
+    })
+    return record({
+        "skus": items(sku, 1, MAX_BUDGET_SKUS),
+        "targets": {"type": "object", "additionalProperties": integer(),
+                    "propertyNames": identifier, "minProperties": 1, "maxProperties": MAX_BUDGET_SKUS},
+        "daily_budget_cents": integer(0, MAX_BUDGET),
+        "episode_budget_cents": integer(0, MAX_BUDGET),
+        "seeds": {**items(integer(0, MAX_SEED), 1, MAX_BUDGET_EPISODES), "uniqueItems": True},
+    })
 
 
 class RiskRequest(BaseModel):
@@ -590,8 +631,7 @@ def create_app(db_path: Path, *, kernel: Path | None = None) -> FastAPI:
 
     @app.post("/api/v1/budget-policy-comparison", openapi_extra={
         "requestBody": {"required": True, "content": {"application/json": {
-            "schema": {"type": "object", "required": ["skus", "targets", "daily_budget_cents",
-                                                      "episode_budget_cents", "seeds"]}}}},
+            "schema": _budget_policy_schema()}}},
     })
     async def budget_policy_comparison(request: Request):
         """Compare three fixed policies using a bounded strict JSON request."""

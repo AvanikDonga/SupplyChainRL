@@ -952,8 +952,19 @@ class ApiTests(unittest.TestCase):
             response = client.post(endpoint, json=payload)
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.json(), {"report": budget_policy_from_json(payload)})
+            schema = client.get("/openapi.json").json()["paths"][endpoint]["post"]["requestBody"]["content"]["application/json"]["schema"]
+            self.assertEqual(set(schema["properties"]), set(payload))
+            sku_schema = schema["properties"]["skus"]["items"]
+            self.assertEqual(set(sku_schema["properties"]), set(payload["skus"][0]))
+            self.assertEqual(set(sku_schema["properties"]["config"]["properties"]),
+                             set(payload["skus"][0]["config"]))
+            duplicate = json.dumps(payload)[:-1] + ', "daily_budget_cents": 0}'
+            # Without the strict duplicate check this otherwise-valid document would succeed.
+            self.assertEqual(client.post(endpoint, json=json.loads(duplicate)).status_code, 200)
+            response = client.post(endpoint, content=duplicate, headers={"Content-Type": "application/json"})
+            self.assertEqual(response.status_code, 422)
+            self.assertIn("Invalid or ambiguous budget policy JSON", response.text)
             invalid = [
-                '{"daily_budget_cents":20,"daily_budget_cents":0}',
                 json.dumps({**payload, "seeds": [True]}),
                 json.dumps({**payload, "targets": {"A": 5}}),
                 json.dumps({**payload, "seeds": [1, 1]}),

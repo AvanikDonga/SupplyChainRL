@@ -239,9 +239,9 @@ tables. Undefined fill or utilization rates are shown as a dash.
 Use **Training results JSON** to open a local version 1
 [budget RL](budget-rl.md) single-run `results.json` (up to 8 MiB).
 The file stays in the browser; no training or checkpoint loading happens in
-the API. The workspace checks matching scenario and SKU demand, budget and
-cost accounting in the displayed episode fields and reconstructs metrics
-from them. It does not verify model provenance or all report fields.
+the API. The workspace checks matching scenario and SKU demand, budget (including the aggregate daily-cap bound for imports) and
+SKU cost-component accounting in the displayed episode fields and reconstructs metrics
+from them. It does not verify individual daily purchase transactions (not present in these reports), model provenance or all report fields.
 Benchmark `summary.json` files are not currently supported; use the per-run
 results files from the multi-seed benchmark. Importing a report does not
 change the simulation inputs. Export the displayed report as JSON.

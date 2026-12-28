@@ -1,3 +1,4 @@
+import {parseBudgetReport} from "../src/budget-report";
 import { test, expect } from "@playwright/test";
 
 test("real simulation persists, switches scenarios and exports JSON", async ({ page, request }) => {
@@ -762,6 +763,19 @@ test("budget workspace compares real baseline policies and imports local trainin
   page.on("request",r=>{if(r.method()==="POST"&&r.url().includes("/api/"))requests++;});
   const file=page.getByLabel("Training results JSON");
   const upload=async(data:unknown)=>file.setInputFiles({name:"results.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data))});
+  expect(parseBudgetReport(fixture).policies).toHaveLength(4);
+  // Keep all original episode accounting valid while making the claimed daily
+  // cap incompatible with the existing positive purchases.
+  for(const cap of [0,1]){
+    const impossible={...fixture,input:{...fixture.input,daily_budget_cents:cap}};
+    expect(()=>parseBudgetReport(impossible)).toThrow("Invalid or unsupported budget report");
+  }
+  const badComponent=structuredClone(fixture);
+  badComponent.evaluation.ppo.episodes[0].per_sku.A.holding_cost_cents+=1;
+  expect(()=>parseBudgetReport(badComponent)).toThrow("Invalid or unsupported budget report");
+  const mixedHorizon=structuredClone(fixture);
+  mixedHorizon.input.skus[0].config.horizon=5;
+  expect(()=>parseBudgetReport(mixedHorizon)).toThrow("Invalid or unsupported budget report");
   await upload(fixture);
   await expect(page.getByTestId("budget-source")).toContainText("Imported PPO");
   await expect(page.getByTestId("budget-cost-ppo")).toHaveText(cost);
