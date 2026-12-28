@@ -13,9 +13,11 @@ sc-demand-history --input examples/demand-seasonal.csv
 ```
 
 The fixture contains 56 contiguous observations: 28 days each for two
-warehouse/SKU pairs (North and South). A single missing or duplicate daily
-observation is rejected rather than treated as zero. The values are
-fabricated, observed-demand inputs, not sales records.
+warehouse/SKU pairs (North and South). A gap within a recorded series or
+a duplicate daily observation is rejected rather than treated as zero.
+Omissions at the first or last day cannot be detected without an expected
+date range; verify those boundaries against the source records. The values
+are fabricated, observed-demand inputs, not sales records.
 
 ## 2. Compare forecasts
 

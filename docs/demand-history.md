@@ -13,8 +13,10 @@ inventory recommendation. It is distinct from supplier fulfillment data.
 
 Each warehouse/SKU pair must have exactly one observation per calendar day
 between its first and last dates. Order is irrelevant; duplicate days,
-missing days, unknown columns and malformed values are rejected. Supply
-explicit zero observations only for days with known zero demand. Different
+missing interior days, unknown columns and malformed values are rejected.
+The validator cannot detect omissions at the first or last day without an
+expected date range; verify boundaries independently. Supply explicit zero
+observations only for days with known zero demand. Different
 pairs may have different date ranges; no cross-series alignment or
 imputation is performed. The input is limited to 1 MB, 10,000 observations
 and 256 warehouse/SKU pairs.
