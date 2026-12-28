@@ -57,6 +57,7 @@ choose an order using `observation()`, then call
 `step(order_units, lead_time=..., demand=...)` with externally supplied outcomes.
 The immutable state does not contain future demand. `done` marks the completed
 horizon and `reset()` restores initial commitments. This preview is single-SKU,
-full-fill, deterministic, with one order per day; stochastic outcomes, shared
-multi-SKU constraints, adaptive policies and dashboard integration are separate
+full-fill, deterministic, with one order per day. For stochastic demand and
+lead-time outcomes, see the [seeded scenario wrapper](stochastic-inventory.md).
+Shared multi-SKU constraints, adaptive policies and dashboard integration remain
 future work. It does not alter the existing Gymnasium environment.
