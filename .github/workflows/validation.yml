@@ -106,16 +106,18 @@ jobs:
       - name: Install and verify pinned Maskable PPO extension
         run: |
           python="$RUNNER_TEMP/budget-study-venv/bin/python"
-          "$python" -m pip install --no-deps --index-url https://pypi.org/simple sb3-contrib==2.9.2
+          extension_pin=sb3_contrib==2.9.2
+          "$python" -m pip install --no-deps --index-url https://pypi.org/simple "$extension_pin"
           "$python" -m pip check
           diff -u \
-            <({ cat requirements-budget-study.txt; echo 'sb3_contrib==2.9.2'; } | sort -f) \
+            <({ cat requirements-budget-study.txt; echo "$extension_pin"; } | sort -f) \
             <("$python" -m pip freeze | sed 's/^sb3-contrib==/sb3_contrib==/' | sort -f)
       - name: Verify Maskable PPO training and masked checkpoint reload
         env:
           REQUIRE_MASKED_TRAINING: '1'
         run: |
           "$RUNNER_TEMP/budget-study-venv/bin/python" -m unittest discover -s tests -p test_budget_rl.py -k maskable_ppo -v
+          "$RUNNER_TEMP/budget-study-venv/bin/python" -m unittest discover -s tests -p test_budget_rl_benchmark.py -k real_masked_comparison -v
 
   dotnet-report:
     runs-on: ubuntu-latest
