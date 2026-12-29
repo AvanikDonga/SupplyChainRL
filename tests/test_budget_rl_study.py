@@ -211,10 +211,16 @@ class BudgetStudyTests(unittest.TestCase):
                 self.assertTrue(include_maskable_ppo)
                 self.assertEqual(data, plan["input"])
                 directory.mkdir()
-                return {"algorithms": {name: {"runs": [{"actual_timesteps": timesteps}
-                                                        for _ in agent_seeds]}
-                                       for name in plan["algorithms"]}}
+                summary = {"algorithms": {name: {"runs": [{"actual_timesteps": timesteps}
+                                                           for _ in agent_seeds]}
+                                          for name in plan["algorithms"]}}
+                (directory / "summary.json").write_text(json.dumps(summary))
+                return summary
             with patch("src.budget_rl_study.benchmark", side_effect=stub):
                 manifest = run_study("preview", output, **options)
             self.assertEqual(manifest["actual_total_timesteps"], 6144)
             self.assertEqual(json.loads((output / "manifest.json").read_text()), manifest)
+            summary = json.loads((output / manifest["summary"]).read_text())
+            self.assertEqual(set(summary["algorithms"]), set(plan["algorithms"]))
+            self.assertEqual(sum(run["actual_timesteps"] for algorithm in summary["algorithms"].values()
+                                 for run in algorithm["runs"]), manifest["actual_total_timesteps"])
