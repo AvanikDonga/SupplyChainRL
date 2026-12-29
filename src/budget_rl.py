@@ -80,6 +80,34 @@ def project_action(skus: tuple[BudgetSKU, ...], state: PortfolioState,
     return orders
 
 
+def canonical_action_mask(skus: tuple[BudgetSKU, ...], state: PortfolioState,
+                          catalog: tuple[tuple[int, ...], ...]) -> tuple[bool, ...]:
+    """Keep one request index per distinct feasible projected order.
+
+    Prefer a request that executes unchanged, otherwise the earliest index.
+    The original indices and all reachable projected orders are preserved.
+    This mask is state-dependent, not a static affordability filter.
+    """
+    if (type(skus) is not tuple or not 1 <= len(skus) <= MAX_SKUS
+            or any(not isinstance(sku, BudgetSKU) for sku in skus)):
+        raise ValueError("provide 1–12 BudgetSKU objects as a tuple")
+    ids = sorted(sku.sku_id for sku in skus)
+    if (not isinstance(catalog, tuple) or
+            any(not isinstance(row, tuple) or len(row) != len(ids) for row in catalog)):
+        raise ValueError("catalog must contain joint request tuples")
+    validated = action_catalog(skus, [dict(zip(ids, row)) for row in catalog])
+    representatives: dict[tuple[int, ...], tuple[int, bool]] = {}
+    for index, request in enumerate(validated):
+        orders = project_action(skus, state, request)
+        executed = tuple(orders[sku_id] for sku_id in ids)
+        unchanged = executed == request
+        previous = representatives.get(executed)
+        if previous is None or (unchanged and not previous[1]):
+            representatives[executed] = (index, unchanged)
+    selected = {index for index, _ in representatives.values()}
+    return tuple(index in selected for index in range(len(validated)))
+
+
 def _seeds(data: object, name: str) -> tuple[int, ...]:
     if not isinstance(data, list) or not 1 <= len(data) <= MAX_EPISODES:
         raise ValueError(f"{name} must contain 1–100 seeds")
