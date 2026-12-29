@@ -4,7 +4,7 @@ from __future__ import annotations
 import gymnasium as gym
 import numpy as np
 
-from .budget_rl import action_catalog, project_action, _seeds
+from .budget_rl import action_catalog, canonical_action_mask, project_action, _seeds
 from .inventory import LIMIT
 from .multi_sku_inventory import BudgetSKU, MultiSKUInventory
 
@@ -52,6 +52,13 @@ class BudgetInventoryEnv(gym.Env):
         super().reset(seed=seed)
         scenario = self.seeds[int(self.np_random.integers(len(self.seeds)))]
         return self.encode(self.core.reset(scenario)), {}
+
+    def action_masks(self) -> np.ndarray:
+        """State-aware representative mask (opt-in; step remains unchanged)."""
+        if self.core.done:
+            raise RuntimeError("episode finished; reset before requesting action mask")
+        return np.asarray(canonical_action_mask(self.skus, self.core.observation(), self.catalog),
+                          dtype=np.bool_)
 
     def step(self, action):
         if not self.action_space.contains(action):
