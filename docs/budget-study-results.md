@@ -201,3 +201,141 @@ and the classical policies using a fresh, predeclared validation/test
 protocol and matched training budgets and seeds. Both catalog pools have
 now been examined and must not be reused as untouched test data after tuning.
 No new algorithm, deployment or release is proposed by this report.
+
+
+## State-aware Maskable PPO comparison — 29 December 2026
+
+This is the completed controlled study introduced in
+[PR #54](https://github.com/AvanikDonga/SupplyChainRL/pull/54), using the
+full 27-request catalog and the synthetic 30-day three-SKU task. Both pools
+use the same training scenarios (3,200,000–3,200,031), agent seeds 42–46,
+network/reward settings for PPO and Maskable PPO, and budget caps of 6,000
+daily and 112,000 episode synthetic cents. The validation pool contains
+3,300,000–3,300,039; the test pool contains 3,400,000–3,400,039.
+Each dispatch independently trains all three algorithms with five agent
+seeds and 8,192 actual steps per model (122,880 total per dispatch, 245,760
+across both). The final test retrains under the frozen protocol instead of
+loading validation checkpoints. No settings changed between dispatches.
+The matched agent seed is a pairing identifier, not a promise of identical
+random draws across algorithms.
+
+### Provenance
+
+Both workflows succeeded on source commit
+`d7f359161f18e901679b83ae61a5b4325d898e44`.
+Downloaded ZIP digests match the GitHub artifact digests. The dependency
+lists match byte-for-byte and equal the existing study lock plus
+`sb3_contrib==2.9.2` (dependency-list SHA-256:
+`48ba3b62c4b40bf8c0d3b4c4b7bae08bdce33be2642a8ef297f1dddfc3651aa4`).
+The canonical input hashes were recomputed from the manifests. Inputs
+differed only in evaluation seeds. All 30 learned-policy reports match the
+manifest settings, their summary arithmetic and the fixed baseline episodes
+within each pool. The ZIPs expire after 14 days; the tables preserve
+aggregates and individual-seed costs, not the full episode reports or models.
+
+| Pool | Workflow | Canonical input SHA-256 | Artifact ZIP SHA-256 |
+| --- | --- | --- | --- |
+| mask_validation | [52572121634](https://github.com/AvanikDonga/SupplyChainRL/actions/runs/52572121634) | `82d132320c246315a00f67ea167f07cb5ef73026f8dc92285df5efbbe773a4cb` | `486020d02f412a11d2aeddae554e0a23c1fd47cba32b95b0f055adffa0ab0e8c` |
+| mask_test | [52573901736](https://github.com/AvanikDonga/SupplyChainRL/actions/runs/52573901736) | `8d59b6acd5985af080575dddc0a2478a5399fefe01229bf6c8c9cbeb280c2ada` | `f3f5c44f059b5e9c269b42c58ac8a029227591d53a6dea4ea75274447bafc1ae` |
+
+### Cost and service outcomes
+
+Mean cost is the episode total in synthetic cents; fill is served demand
+divided by total demand across the 40 episodes, averaged across five agent
+seeds for learned policies. Lower cost and higher fill are favorable.
+
+| Policy | Validation cost | Validation fill | Test cost | Test fill |
+| --- | ---: | ---: | ---: | ---: |
+| No order | 455,458.13 | 7.75% | 455,168.63 | 7.79% |
+| Order-up-to | 269,812.13 | 69.67% | 269,888.50 | 69.85% |
+| Shortage priority | 269,282.75 | 67.84% | 269,167.00 | 68.03% |
+| DQN | 374,439.95 | 53.20% | 373,561.68 | 53.33% |
+| PPO | 301,459.95 | 72.52% | 299,623.75 | 72.99% |
+| Maskable PPO | 354,089.43 | 63.08% | 355,367.25 | 62.97% |
+
+The following metrics are means across the five trained agents.
+Cost SD is the sample standard deviation of seed-level mean episode costs.
+Projection rate is the share of evaluated decisions requiring projection;
+an enabled mask representative may still require projection. Mean available
+actions applies only to Maskable PPO.
+
+| Pool | Policy | Cost SD (cents) | Mean spend (cents) | Budget utilization | Projection rate | Available actions (of 27) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| validation | DQN | 65,039.17 | 102,410.00 | 91.44% | 52.67% | — |
+| validation | PPO | 23,102.70 | 111,897.50 | 99.91% | 63.40% | — |
+| validation | Maskable PPO | 27,013.72 | 104,753.75 | 93.53% | 50.07% | 14.62 |
+| test | DQN | 63,919.00 | 102,410.00 | 91.44% | 52.67% | — |
+| test | PPO | 25,214.47 | 111,903.50 | 99.91% | 63.17% | — |
+| test | Maskable PPO | 28,498.55 | 104,917.25 | 93.68% | 50.05% | 14.63 |
+
+Individual agent-seed mean episode cost (synthetic cents):
+
+| Pool | Policy | 42 | 43 | 44 | 45 | 46 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| validation | DQN | 484,047.00 | 355,058.50 | 379,142.50 | 328,248.63 | 325,703.13 |
+| validation | PPO | 338,548.75 | 278,347.88 | 304,817.25 | 287,150.00 | 298,435.88 |
+| validation | Maskable PPO | 366,811.00 | 390,031.00 | 350,426.63 | 346,411.50 | 316,767.00 |
+| test | DQN | 481,667.63 | 359,093.00 | 373,714.25 | 331,566.88 | 321,766.63 |
+| test | PPO | 339,896.50 | 276,084.25 | 305,580.88 | 282,189.13 | 294,368.00 |
+| test | Maskable PPO | 366,099.25 | 392,082.13 | 355,168.25 | 350,036.63 | 313,450.00 |
+
+Paired-agent mean cost differences, sample SD and count of seeds where the
+first policy costs less than the second:
+
+| Pool | Comparison | Mean difference (cents) | SD (cents) | First lower |
+| --- | --- | ---: | ---: | ---: |
+| validation | PPO minus DQN | -72,980.00 | 45,773.09 | 5/5 |
+| validation | Maskable PPO minus DQN | -20,350.53 | 59,436.90 | 3/5 |
+| validation | Maskable PPO minus PPO | 52,629.48 | 36,574.37 | 0/5 |
+| test | PPO minus DQN | -73,937.93 | 43,262.06 | 5/5 |
+| test | Maskable PPO minus DQN | -18,194.43 | 58,188.05 | 3/5 |
+| test | Maskable PPO minus PPO | 55,743.50 | 38,832.06 | 0/5 |
+
+Per-SKU fill rates use served/demand totals within each seed, averaged over
+the five agents:
+
+| Pool | Policy | SKU A | SKU B | SKU C |
+| --- | --- | ---: | ---: | ---: |
+| validation | DQN | 56.49% | 56.24% | 38.57% |
+| validation | PPO | 85.14% | 76.52% | 30.08% |
+| validation | Maskable PPO | 89.34% | 36.38% | 36.86% |
+| test | DQN | 56.75% | 56.42% | 38.43% |
+| test | PPO | 86.13% | 77.14% | 29.57% |
+| test | Maskable PPO | 89.96% | 36.36% | 36.55% |
+
+### Interpretation and limits
+
+- PPO has the lowest mean learned-policy cost and highest aggregate fill in
+  both pools, costing less than DQN on all five paired seeds. On the final
+  test its cost is 11.32% above shortage priority (lowest mean cost), with
+  fill 3.14 percentage points above order-up-to.
+- Maskable PPO reduces final-test projected-step rate by 13.12 percentage
+  points versus PPO; it averages 14.63 available actions out of 27. However,
+  it costs 18.60% more than PPO on average and costs more on every paired seed
+  in both pools. It is 4.87% cheaper than DQN on the final test, but only
+  three of five paired seeds improve. Masking alone is not a demonstrated
+  improvement over standard PPO for this task and training budget.
+- Maskable PPO allocates service disproportionately toward A: final-test
+  fill is 89.96% for A, 36.36% for B and 36.55% for C. PPO also has low C
+  service (29.57%). Aggregate fill hides these SKU-level differences;
+  neither policy demonstrates balanced service.
+- No episode-budget breach was observed in the 1,200 learned-policy
+  evaluation episodes (600 per pool). Episode totals and remaining budgets
+  reconciled exactly; the artifacts lack daily spending traces, so they do
+  not independently verify the daily cap. Simulator enforcement remains
+  separate.
+- These are descriptive synthetic results with five agent seeds, fixed
+  cost/budget assumptions and independent SKU demand; sample standard
+  deviations are not confidence intervals. The two evaluation pools are
+  disjoint, but the training pool is shared. No real-world savings,
+  statistical superiority or operational readiness is established.
+
+### Next research direction
+
+Retain PPO as the learned-policy reference and shortage priority/order-up-to
+as classical references. Investigate a budget-constrained allocation policy
+that accounts for per-SKU service and shortage cost rather than treating
+fewer projected actions as a success metric. Both mask pools have now been
+examined; predeclare fresh disjoint pools for any further tuning or testing.
+Do not redesign the policy using these results and then claim either pool is
+an untouched test set.
