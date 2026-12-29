@@ -281,4 +281,4 @@ Pairwise cost differences use matched agent seeds; a negative difference
 favors the first policy named. Standard deviations describe agent-seed
 variability conditional on fixed episodes, not confidence intervals.
 The existing dashboard accepts v1 only; read v2 JSON directly for now.
-No performance advantage is claimed until measured.
+The completed [29 December 2026 Maskable PPO comparison](budget-study-results.md#state-aware-maskable-ppo-comparison--29-december-2026) records the measured validation and final test results, provenance and limitations. These pools have now been examined and are not fresh holdouts for future tuning. The generic benchmark accepts arbitrary valid input catalogs; the full 27-action requirement applies only to the controlled study wrapper.
