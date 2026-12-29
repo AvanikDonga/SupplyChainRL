@@ -122,7 +122,7 @@ not a guaranteed improvement.
 
 The default `full` variant with `original` evaluation set preserves the exact
 historical input hash. The new variant refuses to run on the original set,
-which has already been examined. Two disjoint new pools each contain 40
+which has already been examined. Two disjoint catalog experiment pools each contain 40
 evaluation seeds: `catalog_validation` starts at 2,400,000 and
 `catalog_test` starts at 2,500,000. Neither overlaps the original evaluation
 pool or the existing 32 training seeds. Training uses the same scenario pool,
@@ -148,20 +148,26 @@ bash scripts/install_budget_study_env.sh .venv
 source .venv/bin/activate
 ```
 
-First run both variants at the same profile on the validation pool:
+To reproduce the recorded December 29 research-profile experiment, use both
+catalogs on each of the existing evaluation pools, with fresh output directories:
 
 ```bash
-python -m src.budget_rl_study --profile preview --action-variant full --evaluation-set catalog_validation --output runs/full-validation
-python -m src.budget_rl_study --profile preview --action-variant affordable --evaluation-set catalog_validation --output runs/affordable-validation
+python -m src.budget_rl_study --profile research --action-variant full --evaluation-set catalog_validation --output runs/full-validation
+python -m src.budget_rl_study --profile research --action-variant affordable --evaluation-set catalog_validation --output runs/affordable-validation
+python -m src.budget_rl_study --profile research --action-variant full --evaluation-set catalog_test --output runs/full-test
+python -m src.budget_rl_study --profile research --action-variant affordable --evaluation-set catalog_test --output runs/affordable-test
 ```
 
-Freeze the catalogs and training settings before running both variants on
-`catalog_test`; use the same research profile for both if a larger comparison
-is desired. Do not choose hyperparameters or a winning seed on the test pool.
+These runs reproduce a completed experiment, not a new independent holdout:
+both named pools have already been examined. For future tuning and final
+evaluation, define fresh disjoint scenario pools before running experiments,
+freeze the selected settings before final testing, and do not select
+hyperparameters or a winning seed on the final test pool.
 The manual workflow exposes the same choices. An affordable run with the
 original pool fails before training dependencies are installed. The plan
 and manifest identify the variant, split, catalog size and exact input hash;
 individual reports retain the action catalog. Compare matched-seed costs,
 fill rates, projection frequency and per-SKU allocation in the run reports.
-This change does not introduce a distinct checkpoint-selection procedure or
-claim empirical improvement before the new experiment is run.
+This experiment does not introduce a distinct checkpoint-selection procedure.
+See the [29 December 2026 matched catalog results](budget-study-results.md#controlled-action-catalog-comparison--29-december-2026)
+for validation and independent test measurements, provenance and limitations.
