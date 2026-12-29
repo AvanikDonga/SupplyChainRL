@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from src.budget_rl import action_catalog, affordable_action_catalog, project_action, train_and_evaluate
+from src.budget_rl import action_catalog, affordable_action_catalog, canonical_action_mask, project_action, train_and_evaluate
 from src.multi_sku_inventory import MultiSKUInventory, skus_from_json
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/budget-rl-training.json"
@@ -61,6 +61,56 @@ class BudgetRLTests(unittest.TestCase):
         self.assertTrue(core.done)
         self.assertEqual(core.observation().remaining_episode_budget_cents, 1)
 
+    def test_canonical_mask_preserves_all_projected_orders(self):
+        # Fresh synthetic diagnostic trajectories; no evaluated model or test pool.
+        for seed in (3100000, 3100001, 3100002):
+            core = MultiSKUInventory(self.skus, **self.budgets, seed=seed)
+            for _ in range(4):
+                state = core.observation()
+                mask = canonical_action_mask(self.skus, state, self.catalog)
+                executed = [tuple(project_action(self.skus, state, row).values())
+                            for row in self.catalog]
+                selected = [row for row, keep in zip(executed, mask) if keep]
+                self.assertEqual(len(selected), len(set(executed)))
+                self.assertEqual(set(selected), set(executed))
+                self.assertTrue(mask[self.catalog.index((0, 0))])
+                self.assertEqual(mask, canonical_action_mask(self.skus[::-1], state, self.catalog))
+                self.assertEqual(core.observation(), state)
+                for index, row in enumerate(self.catalog):
+                    if row == executed[index]:
+                        self.assertTrue(mask[index])
+                # The existing simulator validates every chosen action.
+                chosen = max(selected, key=sum)
+                result = core.step(dict(zip(("A", "B"), chosen)))
+                self.assertLessEqual(result.purchase_spend_cents, self.budgets["daily_budget_cents"])
+                self.assertGreaterEqual(result.remaining_episode_budget_cents, 0)
+
+    def test_canonical_mask_prefers_exact_and_preserves_zero_fallback(self):
+        core = MultiSKUInventory(self.skus, **self.budgets, seed=1)
+        # (6,4) and (6,0) project to the same vector; prefer the later exact request.
+        catalog = ((6, 4), (6, 0), (0, 0))
+        self.assertEqual(canonical_action_mask(self.skus, core.observation(), catalog),
+                         (False, True, True))
+        # No exact representative: retain the first catalog index.
+        self.assertEqual(canonical_action_mask(self.skus, core.observation(),
+                                               ((6, 4), (6, 2), (0, 0))),
+                         (True, False, True))
+        empty = MultiSKUInventory(self.skus, daily_budget_cents=0, episode_budget_cents=0, seed=1)
+        self.assertEqual(canonical_action_mask(self.skus, empty.observation(), catalog),
+                         (False, False, True))
+        free_a = replace(self.skus[0], config=replace(self.skus[0].config,
+                                                        fixed_order=0, unit_order=0))
+        free_skus = (free_a, self.skus[1])
+        free_core = MultiSKUInventory(free_skus, daily_budget_cents=0,
+                                      episode_budget_cents=0, seed=1)
+        self.assertEqual(canonical_action_mask(free_skus, free_core.observation(),
+                                               ((6, 4), (6, 0), (0, 0))),
+                         (False, True, True))
+        for invalid in (((0, 0), (0, 0)), ((6, 0),), ((0, 0), (1,)),
+                        ((0, 0), (True, 0))):
+            with self.subTest(catalog=invalid), self.assertRaises(ValueError):
+                canonical_action_mask(self.skus, core.observation(), invalid)
+
     def test_disjoint_seeds_required_before_import_or_write(self):
         self.data["eval_seeds"] = self.data["train_seeds"]
         with tempfile.TemporaryDirectory() as root:
@@ -80,6 +130,10 @@ class BudgetRLTests(unittest.TestCase):
             self.assertTrue(env.observation_space.contains(obs))
             core = MultiSKUInventory(self.skus, **self.budgets, seed=8)
             for day in range(4):
+                mask = env.action_masks()
+                self.assertEqual(mask.tolist(), list(canonical_action_mask(
+                    self.skus, core.observation(), self.catalog)))
+                self.assertTrue(mask[self.catalog.index((0, 0))])
                 expected_orders = project_action(self.skus, core.observation(), self.catalog[-1])
                 expected = core.step(expected_orders)
                 obs, reward, terminated, truncated, info = env.step(len(self.catalog) - 1)
@@ -90,6 +144,8 @@ class BudgetRLTests(unittest.TestCase):
                 self.assertFalse(truncated)
                 self.assertTrue(env.observation_space.contains(obs))
                 self.assertTrue(info["projected"])
+            with self.assertRaisesRegex(RuntimeError, "reset"):
+                env.action_masks()
         finally:
             env.close()
 

@@ -171,3 +171,29 @@ fill rates, projection frequency and per-SKU allocation in the run reports.
 This experiment does not introduce a distinct checkpoint-selection procedure.
 See the [29 December 2026 matched catalog results](budget-study-results.md#controlled-action-catalog-comparison--29-december-2026)
 for validation and independent test measurements, provenance and limitations.
+
+## State-aware action representative mask (development preview)
+
+The existing greedy projection can map several request indices to the same
+executable order vector. The new `canonical_action_mask` helper evaluates
+the valid request catalog against the current portfolio state and returns
+one Boolean per original index. It retains exactly one representative of
+each distinct projected vector: prefer a request that already executes
+unchanged; otherwise retain the first index in catalog order. In particular,
+the explicit zero-order request remains available even when every paid order
+projects to zero. Free orders may still be feasible with zero budget.
+
+The Gymnasium adapter exposes this mask through `action_masks()` before
+each decision. The mask changes with inventory position and remaining budget;
+it never changes the action-space size, reorders indices, samples demand,
+or advances the simulator. It removes aliases without removing reachable
+projected orders. Some representatives still require projection if no exact
+request exists. The ordinary `step()` behavior and exact simulator budget
+checks are unchanged.
+
+This is an interface for future mask-aware agents, not a trained-policy
+improvement. The current SB3 DQN and PPO do not consume this mask; no
+training defaults, dependencies, historical metrics or evaluation sets
+are changed. A future controlled study should explicitly integrate a
+mask-aware policy and use newly defined disjoint validation and final
+test pools, with matched budgets and independent review.
