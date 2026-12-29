@@ -121,12 +121,14 @@ examples/warehouse-transfer.json
 pyproject.toml
 release/source-files.txt
 requirements-api.txt
+requirements-budget-study.txt
 requirements-rl.txt
 requirements-training.txt
 rust/inventory-kernel/Cargo.toml
 rust/inventory-kernel/src/lib.rs
 rust/inventory-kernel/src/main.rs
 rust/inventory-kernel/src/replay.rs
+scripts/install_budget_study_env.sh
 scripts/release_snapshot.py
 scripts/render_optimization_benchmark.py
 scripts/test_compose.py
