@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from .budget_rl import affordable_action_catalog
-from .budget_rl_benchmark import benchmark
+from .budget_rl_benchmark import MASKED_ALGORITHMS, benchmark
 from .multi_sku_inventory import skus_from_json
 
 # Fixed profiles deliberately use the same scenario pools. They are not
@@ -25,14 +25,22 @@ EVALUATION_SETS = {
     "catalog_validation": 2400000,
     "catalog_test": 2500000,
 }
+MASK_EVALUATION_SETS = {"mask_validation": 3300000, "mask_test": 3400000}
+MASK_TRAIN_SEEDS = tuple(range(3200000, 3200032))
 
 
-def study_input(*, action_variant: str = "full", evaluation_set: str = "original") -> dict:
+def study_input(*, action_variant: str = "full", evaluation_set: str = "original",
+                include_maskable_ppo: bool = False) -> dict:
     """Return a fixed synthetic scenario with explicit catalog and evaluation split."""
     if action_variant not in ACTION_VARIANTS:
         raise ValueError("action_variant must be full or affordable")
-    if evaluation_set not in EVALUATION_SETS:
-        raise ValueError("unknown evaluation_set")
+    if type(include_maskable_ppo) is not bool:
+        raise ValueError("include_maskable_ppo must be a boolean")
+    pools = MASK_EVALUATION_SETS if include_maskable_ppo else EVALUATION_SETS
+    if evaluation_set not in pools:
+        raise ValueError("unknown evaluation_set for selected algorithm set")
+    if include_maskable_ppo and action_variant != "full":
+        raise ValueError("masked comparison requires full action catalog")
     if action_variant == "affordable" and evaluation_set == "original":
         raise ValueError("affordable catalog requires a fresh evaluation set")
 
@@ -60,8 +68,8 @@ def study_input(*, action_variant: str = "full", evaluation_set: str = "original
         "targets": {"A": 20, "B": 16, "C": 12},
         "actions": [dict(zip(("A", "B", "C"), quantities)) for quantities in
                     product((0, 6, 12), (0, 4, 8), (0, 3, 6))],
-        "train_seeds": list(range(7000, 7032)),
-        "eval_seeds": list(range(EVALUATION_SETS[evaluation_set], EVALUATION_SETS[evaluation_set] + 40)),
+        "train_seeds": list(MASK_TRAIN_SEEDS if include_maskable_ppo else range(7000, 7032)),
+        "eval_seeds": list(range(pools[evaluation_set], pools[evaluation_set] + 40)),
     }
     if action_variant == "affordable":
         skus = skus_from_json(data["skus"])
@@ -73,14 +81,16 @@ def study_input(*, action_variant: str = "full", evaluation_set: str = "original
     return data
 
 
-def study_plan(profile: str, *, action_variant: str = "full", evaluation_set: str = "original") -> dict:
+def study_plan(profile: str, *, action_variant: str = "full", evaluation_set: str = "original",
+               include_maskable_ppo: bool = False) -> dict:
     if profile not in PROFILES:
         raise ValueError("profile must be preview or research")
     settings = PROFILES[profile]
-    data = study_input(action_variant=action_variant, evaluation_set=evaluation_set)
+    data = study_input(action_variant=action_variant, evaluation_set=evaluation_set,
+                       include_maskable_ppo=include_maskable_ppo)
     # Hash canonical input text, not machine-dependent output or checkpoints.
     encoded = json.dumps(data, sort_keys=True, separators=(",", ":"), allow_nan=False)
-    return {
+    plan = {
         "schema_version": 1, "kind": "budget_inventory_research_study",
         "scenario": "three_sku_30_day_v1", "profile": profile,
         "action_variant": action_variant, "evaluation_set": evaluation_set,
@@ -88,17 +98,24 @@ def study_plan(profile: str, *, action_variant: str = "full", evaluation_set: st
         "input_sha256": hashlib.sha256(encoded.encode("utf-8")).hexdigest(),
         "input": data, "agent_seeds": list(settings["agent_seeds"]),
         "requested_timesteps_per_run": settings["timesteps"],
-        "requested_total_timesteps": 2 * len(settings["agent_seeds"]) * settings["timesteps"],
+        "requested_total_timesteps": (3 if include_maskable_ppo else 2) * len(settings["agent_seeds"]) * settings["timesteps"],
         "scope": "Synthetic independent SKU scenarios; descriptive results on fixed evaluation seeds.",
     }
+    if include_maskable_ppo:
+        plan["schema_version"] = 2
+        plan["algorithms"] = list(MASKED_ALGORITHMS)
+        plan["action_masking"] = "canonical_projected_orders_v1"
+    return plan
 
 
 def run_study(profile: str, output_dir: Path, *, action_variant: str = "full",
-              evaluation_set: str = "original") -> dict:
-    plan = study_plan(profile, action_variant=action_variant, evaluation_set=evaluation_set)
+              evaluation_set: str = "original", include_maskable_ppo: bool = False) -> dict:
+    plan = study_plan(profile, action_variant=action_variant, evaluation_set=evaluation_set,
+                      include_maskable_ppo=include_maskable_ppo)
+    options = {"include_maskable_ppo": True} if include_maskable_ppo else {}
     summary = benchmark(plan["input"], output_dir,
                         agent_seeds=tuple(plan["agent_seeds"]),
-                        timesteps=plan["requested_timesteps_per_run"])
+                        timesteps=plan["requested_timesteps_per_run"], **options)
     # Only publish a local manifest after all runs completed successfully.
     manifest = {**plan, "summary": "summary.json",
                 "actual_total_timesteps": sum(run["actual_timesteps"]
@@ -113,13 +130,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=tuple(PROFILES), default="preview")
     parser.add_argument("--action-variant", choices=ACTION_VARIANTS, default="full")
-    parser.add_argument("--evaluation-set", choices=tuple(EVALUATION_SETS), default="original")
+    parser.add_argument("--evaluation-set", choices=tuple(EVALUATION_SETS) + tuple(MASK_EVALUATION_SETS), default="original")
+    parser.add_argument("--include-maskable-ppo", action="store_true")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--plan-only", action="store_true", help="Print the fixed plan without training.")
     mode.add_argument("--output", type=Path, help="New local benchmark output directory.")
     args = parser.parse_args()
     try:
-        settings = dict(action_variant=args.action_variant, evaluation_set=args.evaluation_set)
+        settings = dict(action_variant=args.action_variant, evaluation_set=args.evaluation_set,
+                        include_maskable_ppo=args.include_maskable_ppo)
         result = (study_plan(args.profile, **settings) if args.plan_only
                   else run_study(args.profile, args.output, **settings))
     except (ValueError, OSError, ImportError, RuntimeError) as exc:

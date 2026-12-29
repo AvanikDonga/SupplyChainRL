@@ -177,3 +177,50 @@ class BudgetStudyTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     run_study("preview", Path(root) / "failed")
             self.assertFalse((Path(root) / "failed" / "manifest.json").exists())
+
+    def test_masked_study_fresh_pools_and_manifest(self):
+        options = dict(include_maskable_ppo=True, evaluation_set="mask_validation")
+        plan = study_plan("preview", **options)
+        test = study_plan("research", include_maskable_ppo=True, evaluation_set="mask_test")
+        self.assertEqual(plan["schema_version"], 2)
+        self.assertEqual(plan["algorithms"], ["dqn", "ppo", "maskable_ppo"])
+        self.assertEqual(plan["requested_total_timesteps"], 6144)
+        self.assertEqual(test["requested_total_timesteps"], 122880)
+        self.assertEqual(plan["action_catalog_size"], 27)
+        self.assertEqual(plan["input"]["train_seeds"], test["input"]["train_seeds"])
+        self.assertEqual({k: v for k, v in plan["input"].items() if k != "eval_seeds"},
+                         {k: v for k, v in test["input"].items() if k != "eval_seeds"})
+        old = set()
+        for split in ("original", "catalog_validation", "catalog_test"):
+            data = study_input(evaluation_set=split)
+            old.update(data["train_seeds"])
+            old.update(data["eval_seeds"])
+        pools = [old, set(plan["input"]["train_seeds"]), set(plan["input"]["eval_seeds"]),
+                 set(test["input"]["eval_seeds"])]
+        for index, pool in enumerate(pools):
+            for other in pools[index + 1:]:
+                self.assertFalse(pool & other)
+        for settings in ({"include_maskable_ppo": True},
+                         {"evaluation_set": "mask_test"},
+                         {**options, "action_variant": "affordable"}):
+            with self.assertRaises(ValueError):
+                study_plan("preview", **settings)
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "mask"
+            def stub(data, directory, *, agent_seeds, timesteps, include_maskable_ppo):
+                self.assertTrue(include_maskable_ppo)
+                self.assertEqual(data, plan["input"])
+                directory.mkdir()
+                summary = {"algorithms": {name: {"runs": [{"actual_timesteps": timesteps}
+                                                           for _ in agent_seeds]}
+                                          for name in plan["algorithms"]}}
+                (directory / "summary.json").write_text(json.dumps(summary))
+                return summary
+            with patch("src.budget_rl_study.benchmark", side_effect=stub):
+                manifest = run_study("preview", output, **options)
+            self.assertEqual(manifest["actual_total_timesteps"], 6144)
+            self.assertEqual(json.loads((output / "manifest.json").read_text()), manifest)
+            summary = json.loads((output / manifest["summary"]).read_text())
+            self.assertEqual(set(summary["algorithms"]), set(plan["algorithms"]))
+            self.assertEqual(sum(run["actual_timesteps"] for algorithm in summary["algorithms"].values()
+                                 for run in algorithm["runs"]), manifest["actual_total_timesteps"])

@@ -1,4 +1,4 @@
-"""Repeat budget-aware DQN/PPO training on a fixed held-out scenario set."""
+"""Repeat budget-aware policy training on a fixed held-out scenario set."""
 from __future__ import annotations
 
 import argparse
@@ -12,6 +12,7 @@ from .inventory import bounded
 from .procurement import MAX_INPUT_BYTES, decode_procurement_json
 
 ALGORITHMS = ("dqn", "ppo")
+MASKED_ALGORITHMS = (*ALGORITHMS, "maskable_ppo")
 MAX_RUNS_PER_ALGORITHM = 5
 MAX_TOTAL_STEPS = 500_000
 
@@ -24,8 +25,11 @@ def _stats(values):
 
 
 def benchmark(data: object, output_dir: Path, *, agent_seeds: tuple[int, ...],
-              timesteps: int = 1024) -> dict:
-    """Train both algorithms with each agent seed; compare the same evaluation episodes."""
+              timesteps: int = 1024, include_maskable_ppo: bool = False) -> dict:
+    """Train matched agent seeds; optionally compare Maskable PPO on the same input."""
+    if type(include_maskable_ppo) is not bool:
+        raise ValueError("include_maskable_ppo must be a boolean")
+    algorithms = MASKED_ALGORITHMS if include_maskable_ppo else ALGORITHMS
     if type(agent_seeds) is not tuple or not 2 <= len(agent_seeds) <= MAX_RUNS_PER_ALGORITHM:
         raise ValueError("provide 2–5 agent seeds as a tuple")
     for seed in agent_seeds:
@@ -33,20 +37,25 @@ def benchmark(data: object, output_dir: Path, *, agent_seeds: tuple[int, ...],
     if len(set(agent_seeds)) != len(agent_seeds):
         raise ValueError("agent seeds must be unique")
     bounded(timesteps, "timesteps", 128, MAX_TIMESTEPS)
+    if include_maskable_ppo and timesteps % 128:
+        raise ValueError("masked comparison requires timesteps divisible by 128")
     # PPO rounds up to full rollouts; DQN collects four steps per iteration.
-    if len(agent_seeds) * (((timesteps + 127) // 128) * 128
-                           + ((timesteps + 3) // 4) * 4) > MAX_TOTAL_STEPS:
+    ppo_steps = ((timesteps + 127) // 128) * 128
+    dqn_steps = ((timesteps + 3) // 4) * 4
+    if len(agent_seeds) * (dqn_steps + (len(algorithms) - 1) * ppo_steps) > MAX_TOTAL_STEPS:
         raise ValueError("benchmark exceeds total training-step budget")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=False)
     summaries = {}
     baseline = None
-    for algorithm in ALGORITHMS:
+    for algorithm in algorithms:
         runs = []
         for seed in agent_seeds:
             relative = Path(algorithm) / str(seed)
             result = train_and_evaluate(data, output_dir / relative,
                                         algorithm=algorithm, timesteps=timesteps, agent_seed=seed)
+            if include_maskable_ppo and result["actual_timesteps"] != timesteps:
+                raise RuntimeError("masked comparison training-step mismatch")
             evaluation = result["evaluation"]
             references = {name: evaluation[name] for name in NAMES}
             if baseline is None:
@@ -67,7 +76,7 @@ def benchmark(data: object, output_dir: Path, *, agent_seeds: tuple[int, ...],
                     raise RuntimeError("baseline demand or scenario mismatch")
                 deltas[name] = mean(row["total_cost_cents"] - base["total_cost_cents"]
                                     for row, base in zip(episodes, reference["episodes"]))
-            runs.append({
+            run = {
                 "agent_seed": seed, "report": (relative / "results.json").as_posix(),
                 "actual_timesteps": result["actual_timesteps"],
                 "mean_cost_cents": learned["mean_cost_cents"],
@@ -75,7 +84,22 @@ def benchmark(data: object, output_dir: Path, *, agent_seeds: tuple[int, ...],
                 "unit_fill_rate": learned["unit_fill_rate"],
                 "mean_projected_steps": mean(row["projected_steps"] for row in episodes),
                 "paired_cost_delta_vs_baselines_cents": deltas,
-            })
+            }
+            if include_maskable_ppo:
+                horizon = data["skus"][0]["config"]["horizon"]
+                budget = data["episode_budget_cents"]
+                run["episode_budget_utilization"] = (
+                    learned["mean_purchase_spend_cents"] / budget if budget else None)
+                run["projected_step_rate"] = run["mean_projected_steps"] / horizon
+                if algorithm == "maskable_ppo":
+                    if result.get("action_masking") != "canonical_projected_orders_v1":
+                        raise RuntimeError("missing canonical action mask provenance")
+                    counts = [row["available_action_counts"] for row in episodes]
+                    if any(len(row) != horizon or any(type(n) is not int or not 1 <= n <= len(data["actions"])
+                                                      for n in row) for row in counts):
+                        raise RuntimeError("invalid available action counts")
+                    run["mean_available_actions"] = mean(n for row in counts for n in row)
+            runs.append(run)
         summaries[algorithm] = {
             "runs": runs,
             **{field: _stats([run[field] for run in runs]) for field in
@@ -84,6 +108,12 @@ def benchmark(data: object, output_dir: Path, *, agent_seeds: tuple[int, ...],
                 name: _stats([run["paired_cost_delta_vs_baselines_cents"][name] for run in runs])
                 for name in NAMES},
         }
+        if include_maskable_ppo:
+            for field in ("episode_budget_utilization", "projected_step_rate"):
+                summaries[algorithm][field] = _stats([run[field] for run in runs])
+            if algorithm == "maskable_ppo":
+                summaries[algorithm]["mean_available_actions"] = _stats(
+                    [run["mean_available_actions"] for run in runs])
     paired = [dict(agent_seed=dqn["agent_seed"],
                    ppo_minus_dqn_mean_cost_cents=ppo["mean_cost_cents"] - dqn["mean_cost_cents"])
               for dqn, ppo in zip(summaries["dqn"]["runs"], summaries["ppo"]["runs"])]
@@ -98,6 +128,16 @@ def benchmark(data: object, output_dir: Path, *, agent_seeds: tuple[int, ...],
         "scope": ("Synthetic fixed evaluation scenarios; sample standard deviations describe "
                   "agent-seed variability, not confidence intervals or real-world performance."),
     }
+    if include_maskable_ppo:
+        report["schema_version"] = 2
+        report["action_masking"] = "canonical_projected_orders_v1"
+        comparison = report["paired_agent_seed_cost_comparison"]
+        for other in ALGORITHMS:
+            key = f"maskable_ppo_minus_{other}_mean_cost_cents"
+            for row, masked, reference in zip(paired, summaries["maskable_ppo"]["runs"],
+                                               summaries[other]["runs"]):
+                row[key] = masked["mean_cost_cents"] - reference["mean_cost_cents"]
+            comparison[key] = _stats([row[key] for row in paired])
     (output_dir / "summary.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n",
                                               encoding="utf-8")
     return report
@@ -109,6 +149,7 @@ def main() -> None:
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--agent-seeds", type=int, nargs="+", default=[42, 43, 44])
     parser.add_argument("--timesteps", type=int, default=1024)
+    parser.add_argument("--include-maskable-ppo", action="store_true")
     args = parser.parse_args()
     try:
         with open(args.input, "rb") as file:
@@ -116,7 +157,8 @@ def main() -> None:
         if len(raw) > MAX_INPUT_BYTES:
             raise ValueError("input exceeds 1 MB")
         report = benchmark(decode_procurement_json(raw), args.output,
-                           agent_seeds=tuple(args.agent_seeds), timesteps=args.timesteps)
+                           agent_seeds=tuple(args.agent_seeds), timesteps=args.timesteps,
+                           include_maskable_ppo=args.include_maskable_ppo)
     except (ValueError, OSError, RecursionError, ImportError, RuntimeError) as exc:
         parser.error(str(exc))
     print(json.dumps(report, indent=2, allow_nan=False))
