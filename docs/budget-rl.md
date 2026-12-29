@@ -163,5 +163,8 @@ original pool fails before training dependencies are installed. The plan
 and manifest identify the variant, split, catalog size and exact input hash;
 individual reports retain the action catalog. Compare matched-seed costs,
 fill rates, projection frequency and per-SKU allocation in the run reports.
-This change does not introduce a distinct checkpoint-selection procedure or
-claim empirical improvement before the new experiment is run.
+This experiment does not introduce a distinct checkpoint-selection procedure.
+See the [29 December 2026 matched catalog results](budget-study-results.md#controlled-action-catalog-comparison--29-december-2026)
+for validation and independent test measurements, provenance and limitations.
+Both catalog evaluation pools have now been examined; use new disjoint pools
+for future tuning and final tests.
