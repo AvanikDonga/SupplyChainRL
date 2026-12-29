@@ -131,7 +131,7 @@ catalogs. The only differing input between variants on a given pool is the
 explicit action list.
 
 For controlled CPU comparisons, the manual budget study and training-smoke CI
-use Python 3.12.16 on Ubuntu 24.04 and the exact package versions in
+use Python 3.12.16 on Ubuntu 26.04 and the exact package versions in
 `requirements-budget-study.txt`, captured from the full-catalog preview run
 52349850852. The installer uses a fresh virtual environment, fetches the
 pinned CPU PyTorch wheel from the official CPU index, checks dependency
