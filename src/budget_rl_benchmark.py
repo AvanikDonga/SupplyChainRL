@@ -26,7 +26,11 @@ def _stats(values):
 
 def benchmark(data: object, output_dir: Path, *, agent_seeds: tuple[int, ...],
               timesteps: int = 1024, include_maskable_ppo: bool = False) -> dict:
-    """Train matched agent seeds; optionally compare Maskable PPO on the same input."""
+    """Train matched agent seeds; optionally compare Maskable PPO on the same input.
+
+    Arbitrary valid catalogs are accepted here. The controlled three-algorithm
+    research protocol enforces the full 27-action catalog in the study wrapper.
+    """
     if type(include_maskable_ppo) is not bool:
         raise ValueError("include_maskable_ppo must be a boolean")
     algorithms = MASKED_ALGORITHMS if include_maskable_ppo else ALGORITHMS
