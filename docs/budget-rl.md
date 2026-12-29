@@ -130,11 +130,29 @@ agent seeds, simulator, reward, hyperparameters and step profile for both
 catalogs. The only differing input between variants on a given pool is the
 explicit action list.
 
+For controlled CPU comparisons, the manual budget study and training-smoke CI
+use Python 3.12.16 on Ubuntu 24.04 and the exact package versions in
+`requirements-budget-study.txt`, captured from the full-catalog preview run
+52349850852. The installer uses a fresh virtual environment, fetches the
+pinned CPU PyTorch wheel from the official CPU index, checks dependency
+compatibility and rejects any difference from the recorded freeze. General
+package extras and the separate research workflow remain flexible. Package
+version pins reduce dependency drift; they do not guarantee bitwise equality
+across runner images, hardware or operating systems.
+
+For a matching local Linux x86-64 CPU run with Python 3.12.16, create a fresh
+environment and activate it before using the source CLI:
+
+```bash
+bash scripts/install_budget_study_env.sh .venv
+source .venv/bin/activate
+```
+
 First run both variants at the same profile on the validation pool:
 
 ```bash
-sc-inventory-study --profile preview --action-variant full --evaluation-set catalog_validation --output runs/full-validation
-sc-inventory-study --profile preview --action-variant affordable --evaluation-set catalog_validation --output runs/affordable-validation
+python -m src.budget_rl_study --profile preview --action-variant full --evaluation-set catalog_validation --output runs/full-validation
+python -m src.budget_rl_study --profile preview --action-variant affordable --evaluation-set catalog_validation --output runs/affordable-validation
 ```
 
 Freeze the catalogs and training settings before running both variants on
