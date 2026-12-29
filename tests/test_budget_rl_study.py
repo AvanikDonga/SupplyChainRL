@@ -3,6 +3,8 @@ import hashlib
 import json
 import importlib.util
 import os
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -15,6 +17,25 @@ from src.multi_sku_inventory import MultiSKUInventory, skus_from_json
 
 
 class BudgetStudyTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix" and shutil.which("bash"), "POSIX bash required")
+    def test_installer_rejects_invalid_environment_paths_before_setup(self):
+        script = Path(__file__).resolve().parents[1] / "scripts/install_budget_study_env.sh"
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            (directory / "existing").mkdir()
+            (directory / "file").touch()
+            (directory / "link").symlink_to(directory / "missing")
+            for args in ([], [""], ["existing"], ["file"], ["link"], ["one", "two"]):
+                with self.subTest(args=args):
+                    result = subprocess.run(
+                        [shutil.which("bash"), str(script), *args],
+                        cwd=root, env={**os.environ, "PATH": ""}, capture_output=True,
+                        text=True, timeout=5,
+                    )
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn("NEW_VENV_PATH", result.stderr)
+            self.assertEqual({p.name for p in directory.iterdir()}, {"existing", "file", "link"})
+
     def test_fixed_profiles_and_input_hash(self):
         preview, research = study_plan("preview"), study_plan("research")
         self.assertEqual(preview["input"], research["input"])

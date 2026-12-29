@@ -2,7 +2,7 @@
 # Install the exact CPU research environment in a fresh virtual environment.
 set -euo pipefail
 
-if [[ $# -ne 1 || -e "${1:-}" || -L "${1:-}" ]]; then
+if [[ $# -ne 1 || -z "${1:-}" || -e "${1:-}" || -L "${1:-}" ]]; then
     echo "Usage: $0 NEW_VENV_PATH (must not exist)" >&2
     exit 2
 fi
