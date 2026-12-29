@@ -206,13 +206,17 @@ python -m pip install --no-deps --index-url https://pypi.org/simple sb3-contrib=
 python -m pip check
 ```
 
-Use a fresh input JSON with disjoint training and evaluation scenario seeds
-and an unused output directory:
+From the repository root, use a fresh input JSON with disjoint training and
+evaluation scenario seeds and an unused output directory. The locked setup
+installs dependencies only, so use the source module rather than the console
+entry point:
 
 ```bash
-sc-inventory-train --algorithm maskable_ppo --input my-fresh-scenarios.json --output runs/masked --timesteps 1024
-# Source equivalent: python -m src.budget_rl --algorithm maskable_ppo --input my-fresh-scenarios.json --output runs/masked --timesteps 1024
+python -m src.budget_rl --algorithm maskable_ppo --input my-fresh-scenarios.json --output runs/masked --timesteps 1024
 ```
+
+If you installed the project itself using the optional extra instead, the
+`sc-inventory-train` console entry point accepts the same arguments.
 
 Maskable PPO uses the same PPO network and rollout settings, reward, original
 action indices and projection rules. During training the policy consumes the
