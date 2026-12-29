@@ -20,14 +20,21 @@ on:
           - affordable
         default: full
       evaluation_set:
-        description: "Original or disjoint catalog experiment scenario pool"
+        description: "Original, catalog experiment, or masked comparison scenario pool"
         required: true
         type: choice
         options:
           - original
           - catalog_validation
           - catalog_test
+          - mask_validation
+          - mask_test
         default: original
+      include_maskable_ppo:
+        description: "Compare DQN, PPO and Maskable PPO on fresh mask pools (full catalog only)"
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -44,6 +51,8 @@ jobs:
       STUDY_PROFILE: ${{ inputs.profile }}
       ACTION_VARIANT: ${{ inputs.action_variant }}
       EVALUATION_SET: ${{ inputs.evaluation_set }}
+      INCLUDE_MASKABLE_PPO: ${{ inputs.include_maskable_ppo }}
+      MASKED_EXTENSION_PIN: sb3_contrib==2.9.2
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,16 +62,35 @@ jobs:
           python-version: "3.12.16"
       - name: Validate study settings before installing training dependencies
         run: |
+          args=()
+          if [[ "$INCLUDE_MASKABLE_PPO" == true ]]; then args+=(--include-maskable-ppo); fi
           python -m src.budget_rl_study --profile "$STUDY_PROFILE" \
-            --action-variant "$ACTION_VARIANT" --evaluation-set "$EVALUATION_SET" --plan-only
+            --action-variant "$ACTION_VARIANT" --evaluation-set "$EVALUATION_SET" "${args[@]}" --plan-only
       - name: Install locked CPU study environment
         run: bash scripts/install_budget_study_env.sh "$RUNNER_TEMP/budget-study-venv"
+      - name: Install pinned Maskable PPO extension
+        if: inputs.include_maskable_ppo
+        run: |
+          python="$RUNNER_TEMP/budget-study-venv/bin/python"
+          "$python" -m pip install --no-deps --index-url https://pypi.org/simple "$MASKED_EXTENSION_PIN"
+          "$python" -m pip check
+          diff -u \
+            <({ cat requirements-budget-study.txt; echo "$MASKED_EXTENSION_PIN"; } | sort -f) \
+            <("$python" -m pip freeze | sed 's/^sb3-contrib==/sb3_contrib==/' | sort -f)
       - name: Run fixed synthetic budget study
         run: |
+          args=()
+          if [[ "$INCLUDE_MASKABLE_PPO" == true ]]; then args+=(--include-maskable-ppo); fi
           "$RUNNER_TEMP/budget-study-venv/bin/python" -m src.budget_rl_study --profile "$STUDY_PROFILE" \
-            --action-variant "$ACTION_VARIANT" --evaluation-set "$EVALUATION_SET" --output runs/budget-study
+            --action-variant "$ACTION_VARIANT" --evaluation-set "$EVALUATION_SET" "${args[@]}" --output runs/budget-study
           "$RUNNER_TEMP/budget-study-venv/bin/python" -m pip freeze > runs/budget-study/dependencies.txt
-          diff -u requirements-budget-study.txt runs/budget-study/dependencies.txt
+          if [[ "$INCLUDE_MASKABLE_PPO" == true ]]; then
+            diff -u \
+              <({ cat requirements-budget-study.txt; echo "$MASKED_EXTENSION_PIN"; } | sort -f) \
+              <(sed 's/^sb3-contrib==/sb3_contrib==/' runs/budget-study/dependencies.txt | sort -f)
+          else
+            diff -u requirements-budget-study.txt runs/budget-study/dependencies.txt
+          fi
           printf '%s\n' "$GITHUB_SHA" > runs/budget-study/source-commit.txt
       - name: Upload synthetic study metrics and provenance only
         uses: actions/upload-artifact@v4
@@ -73,6 +101,7 @@ jobs:
             runs/budget-study/manifest.json
             runs/budget-study/dqn/*/results.json
             runs/budget-study/ppo/*/results.json
+            runs/budget-study/maskable_ppo/*/results.json
             runs/budget-study/dependencies.txt
             runs/budget-study/source-commit.txt
           if-no-files-found: error
