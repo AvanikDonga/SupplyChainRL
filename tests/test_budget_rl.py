@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from src.budget_rl import action_catalog, affordable_action_catalog, canonical_action_mask, project_action, train_and_evaluate
 from src.multi_sku_inventory import MultiSKUInventory, skus_from_json
@@ -14,6 +15,9 @@ GYM = (os.getenv("REQUIRE_INTEGRATIONS") == "1" or os.getenv("REQUIRE_TRAINING")
        or importlib.util.find_spec("gymnasium") is not None)
 TRAINING = (os.getenv("REQUIRE_TRAINING") == "1"
             or importlib.util.find_spec("stable_baselines3") is not None)
+
+MASKED_TRAINING = (os.getenv("REQUIRE_MASKED_TRAINING") == "1"
+                   or importlib.util.find_spec("sb3_contrib") is not None)
 
 
 class BudgetRLTests(unittest.TestCase):
@@ -161,6 +165,9 @@ class BudgetRLTests(unittest.TestCase):
                     self.assertTrue((output / "model.zip").is_file())
                     self.assertEqual(json.loads((output / "results.json").read_text()), report)
                     self.assertGreaterEqual(report["actual_timesteps"], 128)
+                    self.assertNotIn("action_masking", report)
+                    self.assertTrue(all("available_action_counts" not in row
+                                        for row in report["evaluation"][algorithm]["episodes"]))
                     policies = report["evaluation"]
                     self.assertEqual(set(policies), {"no_order", "order_up_to", "shortage_priority", algorithm})
                     for policy in policies.values():
@@ -170,3 +177,57 @@ class BudgetRLTests(unittest.TestCase):
                             self.assertLessEqual(row["purchase_spend_cents"], 41)
                             self.assertEqual(row["purchase_spend_cents"] + row["remaining_episode_budget_cents"], 41)
                             self.assertEqual(set(row["per_sku"]), {"A", "B"})
+
+    @unittest.skipUnless(MASKED_TRAINING, "SB3 Contrib optional")
+    def test_maskable_ppo_training_and_checkpoint_evaluation(self):
+        from sb3_contrib import MaskablePPO
+        from src.gym_budget_inventory import BudgetInventoryEnv
+
+        self.data["train_seeds"] = [3100100, 3100101]
+        self.data["eval_seeds"] = [3100200, 3100201]
+        # Check every actual simulator decision, including the training rollout.
+        original_step = BudgetInventoryEnv.step
+        original_predict = MaskablePPO.predict
+        step_masks = []
+        prediction_masks = []
+
+        def checked_step(env, action):
+            mask = env.action_masks()
+            self.assertTrue(mask[int(action)])
+            step_masks.append(mask.tolist())
+            return original_step(env, action)
+
+        def checked_predict(model, observation, *args, **kwargs):
+            mask = kwargs.get("action_masks")
+            self.assertIsNotNone(mask)
+            prediction_masks.append(mask.tolist())
+            return original_predict(model, observation, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "masked"
+            with patch.object(BudgetInventoryEnv, "step", checked_step), \
+                    patch.object(MaskablePPO, "predict", checked_predict):
+                report = train_and_evaluate(self.data, output,
+                                            algorithm="maskable_ppo", timesteps=128)
+            self.assertTrue((output / "model.zip").is_file())
+            self.assertEqual(json.loads((output / "results.json").read_text()), report)
+            self.assertEqual(report["action_masking"], "canonical_projected_orders_v1")
+            policies = report["evaluation"]
+            self.assertEqual(set(policies), {"no_order", "order_up_to",
+                                             "shortage_priority", "maskable_ppo"})
+            for policy in policies.values():
+                self.assertEqual([row["seed"] for row in policy["episodes"]], [3100200, 3100201])
+                self.assertEqual(policy["total_demand"], policies["no_order"]["total_demand"])
+            counts = []
+            for row in policies["maskable_ppo"]["episodes"]:
+                self.assertEqual(row["purchase_spend_cents"] + row["remaining_episode_budget_cents"],
+                                 self.data["episode_budget_cents"])
+                self.assertEqual(set(row["per_sku"]), {"A", "B"})
+                self.assertEqual(len(row["available_action_counts"]), 4)
+                counts.extend(row["available_action_counts"])
+            self.assertEqual(len(step_masks), report["actual_timesteps"] + len(counts))
+            self.assertEqual(prediction_masks, step_masks[-len(counts):])
+            self.assertEqual(counts, [sum(mask) for mask in prediction_masks])
+            self.assertTrue(all(1 <= count <= len(self.catalog) for count in counts))
+            self.assertTrue(any(count < len(self.catalog) for count in counts))
+            self.assertTrue(any(not all(mask) for mask in step_masks[:report["actual_timesteps"]]))
