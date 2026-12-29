@@ -225,10 +225,60 @@ fresh mask for each deterministic decision. Any unavailable action during
 evaluation fails the run. The JSON report identifies the mask semantics as
 `canonical_projected_orders_v1` and records the number of available actions
 at each evaluated decision. The standard DQN/PPO reports are unchanged.
-Masked reports are currently supported by the standalone training CLI, not
-the benchmark, fixed study or dashboard comparison schemas.
+Masked reports are supported by the standalone training CLI and the opt-in
+three-algorithm benchmark below, not the existing dashboard comparison schema.
 
 This is an integration and smoke-test milestone, not evidence of better
 policy performance. A controlled comparison should use newly defined
 disjoint validation and final test pools and matched budgets and training
 steps; freeze settings before evaluating the final pool.
+
+
+### Controlled three-algorithm comparison
+
+Use the full 27-request catalog for all three algorithms so masking changes
+only policy action selection, not the reachable projected orders. The
+opt-in study reuses the synthetic three-SKU, 30-day task and defines new
+scenario pools before any full experiment:
+
+| Pool | Seeds | Count |
+|---|---|---:|
+| Training | 3200000–3200031 | 32 |
+| Validation | 3300000–3300039 | 40 |
+| Final test | 3400000–3400039 | 40 |
+
+These pools are disjoint from each other and earlier fixed study pools.
+All algorithms and agent seeds share the same scenario input per split;
+all three policies are trained with matched requested and actual steps
+(128-step multiples). Agent seeds and baseline policies stay fixed.
+The preview profile uses 6,144 total steps; research uses 122,880.
+Preview and research on the same pool are not independent evaluations.
+Use validation for diagnostics, freeze the research profile and settings
+before final testing, and do not select a winning seed or tune on the test pool.
+
+From the repository root in the locked CPU environment with the pinned
+Maskable PPO extension installed as above:
+
+```bash
+python -m src.budget_rl_study --include-maskable-ppo --evaluation-set mask_validation --profile research --plan-only
+python -m src.budget_rl_study --include-maskable-ppo --evaluation-set mask_validation --profile research --output runs/mask-validation
+# After freezing the settings, evaluate the final pool:
+python -m src.budget_rl_study --include-maskable-ppo --evaluation-set mask_test --profile research --output runs/mask-test
+```
+
+The manual Budget-constrained inventory RL study workflow exposes the same
+choices: enable `include_maskable_ppo`, retain `full`, then choose a mask
+pool and profile. Invalid combinations fail before dependency installation.
+The workflow retains only synthetic reports, dependency versions and source
+commit, not checkpoints. The ordinary workflow defaults, historical inputs
+and two-algorithm schema remain unchanged.
+
+The opt-in v2 summary includes per-agent and aggregate cost, fill rate,
+purchase spend, episode budget utilization (mean spend divided by the initial
+episode cap; undefined for zero cap), projected-step rate (mean projected
+steps divided by episode horizon), and mean available actions for Maskable PPO.
+Pairwise cost differences use matched agent seeds; a negative difference
+favors the first policy named. Standard deviations describe agent-seed
+variability conditional on fixed episodes, not confidence intervals.
+The existing dashboard accepts v1 only; read v2 JSON directly for now.
+No performance advantage is claimed until measured.
