@@ -191,9 +191,44 @@ projected orders. Some representatives still require projection if no exact
 request exists. The ordinary `step()` behavior and exact simulator budget
 checks are unchanged.
 
-This is an interface for future mask-aware agents, not a trained-policy
-improvement. The current SB3 DQN and PPO do not consume this mask; no
-training defaults, dependencies, historical metrics or evaluation sets
-are changed. A future controlled study should explicitly integrate a
-mask-aware policy and use newly defined disjoint validation and final
-test pools, with matched budgets and independent review.
+The standard SB3 DQN and PPO do not consume this mask, and remain the
+unchanged default training and comparison options.
+
+### Opt-in Maskable PPO trainer
+
+Install the separate optional extra with `python -m pip install '.[masked-training]'`.
+For a matching locked CPU environment, first run the study installer above,
+then install the matching contribution package without changing the original
+dependency pins:
+
+```bash
+python -m pip install --no-deps --index-url https://pypi.org/simple sb3-contrib==2.9.2
+python -m pip check
+```
+
+From the repository root, use a fresh input JSON with disjoint training and
+evaluation scenario seeds and an unused output directory. The locked setup
+installs dependencies only, so use the source module rather than the console
+entry point:
+
+```bash
+python -m src.budget_rl --algorithm maskable_ppo --input my-fresh-scenarios.json --output runs/masked --timesteps 1024
+```
+
+If you installed the project itself using the optional extra instead, the
+`sc-inventory-train` console entry point accepts the same arguments.
+
+Maskable PPO uses the same PPO network and rollout settings, reward, original
+action indices and projection rules. During training the policy consumes the
+environment's mask; evaluation reloads the saved checkpoint and supplies a
+fresh mask for each deterministic decision. Any unavailable action during
+evaluation fails the run. The JSON report identifies the mask semantics as
+`canonical_projected_orders_v1` and records the number of available actions
+at each evaluated decision. The standard DQN/PPO reports are unchanged.
+Masked reports are currently supported by the standalone training CLI, not
+the benchmark, fixed study or dashboard comparison schemas.
+
+This is an integration and smoke-test milestone, not evidence of better
+policy performance. A controlled comparison should use newly defined
+disjoint validation and final test pools and matched budgets and training
+steps; freeze settings before evaluating the final pool.

@@ -20,6 +20,7 @@ classifiers = [
 [project.optional-dependencies]
 gym = ["gymnasium>=1.0,<2", "numpy>=1.24,<3"]
 training = ["gymnasium>=1.0,<2", "numpy>=1.24,<3", "stable-baselines3>=2.5,<3"]
+masked-training = ["gymnasium>=1.0,<2", "numpy>=1.24,<3", "stable-baselines3>=2.5,<3", "sb3-contrib>=2.5,<3"]
 api = ["fastapi>=0.115,<1", "pydantic>=2.9,<3", "uvicorn>=0.30,<1", "httpx>=0.27,<1"]
 
 [project.scripts]

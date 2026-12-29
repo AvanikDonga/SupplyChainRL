@@ -103,6 +103,20 @@ jobs:
           "$RUNNER_TEMP/budget-study-venv/bin/python" -m unittest discover -s tests -p test_training_smoke.py -v
           "$RUNNER_TEMP/budget-study-venv/bin/python" -m unittest discover -s tests -p "test_budget_rl*.py" -v
 
+      - name: Install and verify pinned Maskable PPO extension
+        run: |
+          python="$RUNNER_TEMP/budget-study-venv/bin/python"
+          "$python" -m pip install --no-deps --index-url https://pypi.org/simple sb3-contrib==2.9.2
+          "$python" -m pip check
+          diff -u \
+            <({ cat requirements-budget-study.txt; echo 'sb3_contrib==2.9.2'; } | sort -f) \
+            <("$python" -m pip freeze | sed 's/^sb3-contrib==/sb3_contrib==/' | sort -f)
+      - name: Verify Maskable PPO training and masked checkpoint reload
+        env:
+          REQUIRE_MASKED_TRAINING: '1'
+        run: |
+          "$RUNNER_TEMP/budget-study-venv/bin/python" -m unittest discover -s tests -p test_budget_rl.py -k maskable_ppo -v
+
   dotnet-report:
     runs-on: ubuntu-latest
     steps:
