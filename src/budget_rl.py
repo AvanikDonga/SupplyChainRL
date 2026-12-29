@@ -121,8 +121,9 @@ def _seeds(data: object, name: str) -> tuple[int, ...]:
 def train_and_evaluate(data: object, output_dir: Path, *, algorithm: str = "ppo",
                        timesteps: int = 1024, agent_seed: int = 42) -> dict:
     """Train on explicit scenario seeds and evaluate on disjoint matched scenarios."""
-    if algorithm not in ("dqn", "ppo"):
-        raise ValueError("algorithm must be dqn or ppo")
+    if algorithm not in ("dqn", "ppo", "maskable_ppo"):
+        raise ValueError("algorithm must be dqn, ppo or maskable_ppo")
+    masked = algorithm == "maskable_ppo"
     bounded(timesteps, "timesteps", 128, MAX_TIMESTEPS)
     bounded(agent_seed, "agent_seed", 0, 2**32 - 1)
     data = _object(data, {"skus", "targets", "daily_budget_cents", "episode_budget_cents",
@@ -142,20 +143,28 @@ def train_and_evaluate(data: object, output_dir: Path, *, algorithm: str = "ppo"
     import torch
     from .gym_budget_inventory import BudgetInventoryEnv
 
+    if masked:
+        from sb3_contrib import MaskablePPO
+        cls = MaskablePPO
+    else:
+        cls = sb3.DQN if algorithm == "dqn" else sb3.PPO
+
     # Use the same held-out seeds for all policies; do not tune on these results.
     report = compare_baselines(skus, data["targets"], **budgets, seeds=eval_seeds)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=False)
     torch.set_num_threads(1)
     env = BudgetInventoryEnv(skus, catalog, **budgets, scenario_seeds=train_seeds)
-    cls = sb3.DQN if algorithm == "dqn" else sb3.PPO
     hyper = (dict(buffer_size=2048, learning_starts=32, batch_size=32,
                   train_freq=4, gradient_steps=1, target_update_interval=128)
              if algorithm == "dqn" else dict(n_steps=128, batch_size=32, n_epochs=4))
     try:
         model = cls("MlpPolicy", env, seed=agent_seed, device="cpu", verbose=0,
                     policy_kwargs={"net_arch": [64, 64]}, **hyper)
-        model.learn(total_timesteps=timesteps)
+        if masked:
+            model.learn(total_timesteps=timesteps, use_masking=True)
+        else:
+            model.learn(total_timesteps=timesteps)
         actual_timesteps = model.num_timesteps
         model.save(str(output_dir / "model.zip"))
         # Evaluate the actual persisted checkpoint, on separate environments.
@@ -169,9 +178,19 @@ def train_and_evaluate(data: object, output_dir: Path, *, algorithm: str = "ppo"
                 spend = 0
                 projected = 0
                 done = False
+                available_actions = []
                 while not done:
-                    action, _ = model.predict(obs, deterministic=True)
-                    obs, _, done, _, info = evaluation.step(int(action.item()))
+                    if masked:
+                        mask = evaluation.action_masks()
+                        action, _ = model.predict(obs, deterministic=True, action_masks=mask)
+                        index = int(action.item())
+                        if not 0 <= index < len(mask) or not mask[index]:
+                            raise RuntimeError("masked policy selected an unavailable action")
+                        available_actions.append(int(mask.sum()))
+                    else:
+                        action, _ = model.predict(obs, deterministic=True)
+                        index = int(action.item())
+                    obs, _, done, _, info = evaluation.step(index)
                     for sku_id, row in info["day"].items:
                         items[sku_id].append(row)
                     spend += info["day"].purchase_spend_cents
@@ -181,6 +200,8 @@ def train_and_evaluate(data: object, output_dir: Path, *, algorithm: str = "ppo"
                                  "purchase_spend_cents": spend,
                                  "remaining_episode_budget_cents": evaluation.core.observation().remaining_episode_budget_cents,
                                  "projected_steps": projected})
+                if masked:
+                    episodes[-1]["available_action_counts"] = available_actions
             finally:
                 evaluation.close()
         demand = sum(row["demand"] for row in episodes)
@@ -199,6 +220,8 @@ def train_and_evaluate(data: object, output_dir: Path, *, algorithm: str = "ppo"
                   "action_catalog": [list(row) for row in catalog],
                   "sku_order": sorted(sku.sku_id for sku in skus), "input": data,
                   "evaluation": {**report["policies"], algorithm: learned}}
+        if masked:
+            result["action_masking"] = "canonical_projected_orders_v1"
         (output_dir / "results.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
         return result
     finally:
@@ -209,7 +232,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--algorithm", choices=("dqn", "ppo"), default="ppo")
+    parser.add_argument("--algorithm", choices=("dqn", "ppo", "maskable_ppo"), default="ppo")
     parser.add_argument("--timesteps", type=int, default=1024)
     parser.add_argument("--agent-seed", type=int, default=42)
     args = parser.parse_args()
