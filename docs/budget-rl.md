@@ -479,7 +479,9 @@ The completed controlled comparison used validation seeds
 6,300,000–6,300,039 and final-test seeds 6,400,000–6,400,039, with the same
 synthetic 30-day three-SKU settings and budgets as the paced study.
 [Results, exact reproduction inputs and limitations](budget-study-results.md#demand--and-lead-time-aware-allocation-comparison--30-december-2026)
-show small descriptive improvements in cost and service relative to the
-active references. Both pools are now consumed; reruns reproduce the
-experiment rather than provide fresh tests. The default remains unchanged;
+show the lowest mean cost and highest aggregate and minimum-SKU fill among
+all six policies in both pools, but the gains over order-up-to are small.
+Shortage priority has higher macro fill (69.12% versus 68.68% for
+demand-aware on the final test). Both pools are now consumed; reruns reproduce
+the experiment rather than provide fresh tests. The default remains unchanged;
 broader robustness across configurations has not yet been established.
