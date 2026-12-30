@@ -6,7 +6,7 @@ from copy import deepcopy
 import json
 
 from .budget_policy_eval import (
-    DEMAND_NAMES, MAX_WORK, _comparison_work, baseline_policies, from_json,
+    DEMAND_NAMES, SERVICE_NAMES, MAX_WORK, _comparison_work, baseline_policies, from_json,
 )
 from .inventory import bounded
 from .multi_period_inventory import _object
@@ -19,8 +19,10 @@ MAX_POOL_SEEDS = 40
 POOLS = ("validation", "test")
 
 
-def validate_protocol(data: object) -> dict:
+def validate_protocol(data: object, *, include_service: bool = False) -> dict:
     """Validate both seed pools and every profile before any simulation."""
+    if type(include_service) is not bool:
+        raise ValueError("include_service must be a boolean")
     protocol = _object(data, {"profiles", "pools"}, "protocol")
     pools = _object(protocol["pools"], set(POOLS), "pools")
     for name in POOLS:
@@ -43,7 +45,8 @@ def validate_protocol(data: object) -> dict:
                                  "episode_budget_cents"}, "profile")
         skus = skus_from_json(profile["skus"])
         # Reuse the evaluator's target and identifier validation.
-        baseline_policies(skus, profile["targets"], include_demand=True)
+        baseline_policies(skus, profile["targets"], include_demand=True,
+                          include_service=include_service)
         bounded(profile["daily_budget_cents"], "daily_budget_cents", 0, MAX_BUDGET)
         bounded(profile["episode_budget_cents"], "episode_budget_cents", 0, MAX_BUDGET)
         horizons = {sku.config.horizon for sku in skus}
@@ -55,24 +58,25 @@ def validate_protocol(data: object) -> dict:
         elif current != signature:
             raise ValueError("profiles must share SKU identifiers and horizon")
         for pool in POOLS:
-            if _comparison_work(skus, len(pools[pool]), len(DEMAND_NAMES),
-                                include_demand=True) > MAX_WORK:
+            if _comparison_work(skus, len(pools[pool]), len(SERVICE_NAMES if include_service else DEMAND_NAMES),
+                                include_demand=True, include_service=include_service) > MAX_WORK:
                 raise ValueError(f"{name}/{pool} exceeds simulation-work budget")
     return protocol
 
 
-def compare_protocol(data: object, *, pool: str) -> dict:
-    """Return full schema-v4 comparisons, organized by configuration."""
+def compare_protocol(data: object, *, pool: str, include_service: bool = False) -> dict:
+    """Return full schema-v4 or opt-in v5 comparisons by configuration."""
     if pool not in POOLS:
         raise ValueError("pool must be validation or test")
-    protocol = validate_protocol(data)
+    protocol = validate_protocol(data, include_service=include_service)
     seeds = protocol["pools"][pool]
     profiles = {
         name: {"configuration": deepcopy(profile),
-               "comparison": from_json({**profile, "seeds": seeds}, include_demand=True)}
+               "comparison": from_json({**profile, "seeds": seeds}, include_demand=True,
+                                       include_service=include_service)}
         for name, profile in sorted(protocol["profiles"].items())
     }
-    return {"schema_version": 1, "kind": "budget_robustness_comparison",
+    return {"schema_version": 2 if include_service else 1, "kind": "budget_robustness_comparison",
             "pool": pool, "seeds": list(seeds), "profiles": profiles}
 
 
@@ -83,6 +87,8 @@ def main() -> None:
     mode.add_argument("--pool", choices=POOLS, help="Evaluate exactly one pool")
     mode.add_argument("--validate-only", action="store_true",
                       help="Validate both pools and all profile work bounds without simulation")
+    parser.add_argument("--include-service", action="store_true",
+                        help="Compare seven policies (outer schema v2, inner schema v5).")
     args = parser.parse_args()
     try:
         with open(args.input, "rb") as file:
@@ -91,11 +97,11 @@ def main() -> None:
             raise ValueError("input exceeds 1 MB")
         data = decode_procurement_json(raw)
         if args.validate_only:
-            protocol = validate_protocol(data)
+            protocol = validate_protocol(data, include_service=args.include_service)
             report = {"valid": True, "profile_count": len(protocol["profiles"]),
                       "pool_sizes": {name: len(protocol["pools"][name]) for name in POOLS}}
         else:
-            report = compare_protocol(data, pool=args.pool)
+            report = compare_protocol(data, pool=args.pool, include_service=args.include_service)
     except (ValueError, OSError, RecursionError) as exc:
         parser.error(str(exc))
     print(json.dumps(report, indent=2, allow_nan=False))
