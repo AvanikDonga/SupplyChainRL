@@ -348,6 +348,23 @@ class BudgetPolicyTests(unittest.TestCase):
                                            include_paced=True)["paced_coverage"]
                 self.assertEqual(policy(env.observation()), {"A": 2, "B": 0})
 
+    def test_paced_residual_allowance_after_urgent_order(self):
+        # B expires today and has a two-unit gap: 2*2 + 1 = 5 cents.
+        # A has a later deadline and a larger gap; the remaining eight
+        # cents pay its two-unit order and one fixed fee (2*3 + 2).
+        urgent = BudgetSKU("B", sku("B", unit_order=2, fixed_order=1).config,
+                           D, Distribution(((3, 1),)))
+        later = sku("A", unit_order=3, fixed_order=2)
+        skus = (later, urgent)
+        env = MultiSKUInventory(skus, daily_budget_cents=13, episode_budget_cents=30, seed=42)
+        policy = baseline_policies(skus, {"A": 8, "B": 2},
+                                   include_paced=True)["paced_coverage"]
+        orders = policy(env.observation())
+        self.assertEqual(orders, {"A": 2, "B": 2})
+        day = env.step(orders)
+        self.assertEqual(day.purchase_spend_cents, 13)
+        self.assertEqual(day.remaining_episode_budget_cents, 17)
+
     def test_paced_work_limit_counts_both_progressive_policies(self):
         skus = tuple(sku(str(i), horizon=30) for i in range(6))
         targets = {item.sku_id: 5 for item in skus}
