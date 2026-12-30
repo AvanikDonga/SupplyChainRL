@@ -1,0 +1,181 @@
+{
+  "skus": [
+    {
+      "sku_id": "A",
+      "config": {
+        "horizon": 30,
+        "initial_stock": 12,
+        "max_order": 12,
+        "holding": 15,
+        "shortage": 900,
+        "unit_order": 300,
+        "fixed_order": 100,
+        "initial_receipts": []
+      },
+      "demand": [
+        {
+          "value": 3,
+          "weight": 1
+        },
+        {
+          "value": 6,
+          "weight": 2
+        },
+        {
+          "value": 10,
+          "weight": 1
+        }
+      ],
+      "lead_time": [
+        {
+          "value": 1,
+          "weight": 2
+        },
+        {
+          "value": 2,
+          "weight": 3
+        },
+        {
+          "value": 4,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "sku_id": "B",
+      "config": {
+        "horizon": 30,
+        "initial_stock": 8,
+        "max_order": 8,
+        "holding": 25,
+        "shortage": 1500,
+        "unit_order": 500,
+        "fixed_order": 150,
+        "initial_receipts": [
+          {
+            "due_day": 2,
+            "units": 3
+          }
+        ]
+      },
+      "demand": [
+        {
+          "value": 1,
+          "weight": 1
+        },
+        {
+          "value": 4,
+          "weight": 2
+        },
+        {
+          "value": 7,
+          "weight": 1
+        }
+      ],
+      "lead_time": [
+        {
+          "value": 1,
+          "weight": 2
+        },
+        {
+          "value": 3,
+          "weight": 3
+        },
+        {
+          "value": 5,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "sku_id": "C",
+      "config": {
+        "horizon": 30,
+        "initial_stock": 6,
+        "max_order": 6,
+        "holding": 35,
+        "shortage": 2200,
+        "unit_order": 800,
+        "fixed_order": 200,
+        "initial_receipts": []
+      },
+      "demand": [
+        {
+          "value": 0,
+          "weight": 1
+        },
+        {
+          "value": 2,
+          "weight": 2
+        },
+        {
+          "value": 5,
+          "weight": 1
+        }
+      ],
+      "lead_time": [
+        {
+          "value": 2,
+          "weight": 2
+        },
+        {
+          "value": 3,
+          "weight": 3
+        },
+        {
+          "value": 6,
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "targets": {
+    "A": 20,
+    "B": 16,
+    "C": 12
+  },
+  "daily_budget_cents": 6000,
+  "episode_budget_cents": 112000,
+  "seeds": [
+    5400000,
+    5400001,
+    5400002,
+    5400003,
+    5400004,
+    5400005,
+    5400006,
+    5400007,
+    5400008,
+    5400009,
+    5400010,
+    5400011,
+    5400012,
+    5400013,
+    5400014,
+    5400015,
+    5400016,
+    5400017,
+    5400018,
+    5400019,
+    5400020,
+    5400021,
+    5400022,
+    5400023,
+    5400024,
+    5400025,
+    5400026,
+    5400027,
+    5400028,
+    5400029,
+    5400030,
+    5400031,
+    5400032,
+    5400033,
+    5400034,
+    5400035,
+    5400036,
+    5400037,
+    5400038,
+    5400039
+  ]
+}
