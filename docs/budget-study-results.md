@@ -571,3 +571,130 @@ policy. A possible next direction is a lead-time and expected-demand-aware
 allocation heuristic that considers shortage cost as well as coverage,
 with a fresh prespecified validation/test protocol. Both paced pools
 have now been examined and are not untouched tests for future tuning.
+
+
+## Demand- and lead-time-aware allocation comparison — 30 December 2026
+
+[PR #61](https://github.com/AvanikDonga/SupplyChainRL/pull/61) introduced
+the sixth classical heuristic. The experiment used the exact source blobs of
+merge commit `8cf4b81d4c80a8e1c9350250d6d3a5ea1c605d0e` with Python 3.12.16.
+The 30-day three-SKU settings, targets and daily/episode purchasing caps
+(6,000/112,000 synthetic cents) are unchanged from the paced study.
+Before either run, the configuration and two fresh disjoint seed pools
+were frozen: validation 6,300,000–6,300,039 and final test
+6,400,000–6,400,039. No training, parameter tuning or policy selection
+was performed between pools. Each policy sees the same SKU-specific exogenous
+draws at a given seed.
+
+### Reproduction and provenance
+
+The two five-field inputs derive from the previously archived paced
+validation and test inputs, differing only in the selected seeds.
+To reproduce, check out the source commit above, copy the two inputs from
+this documentation revision, and use Python 3.12.16:
+
+```bash
+python -m src.budget_policy_eval --input examples/budget-demand-validation.json --include-demand > demand-validation-report.json
+python -m src.budget_policy_eval --input examples/budget-demand-test.json --include-demand > demand-test-report.json
+```
+
+The SHA-256 values below cover exact file bytes, including trailing
+newlines. Each CLI output was reproduced byte for byte in a second run.
+All per-day purchasing amounts, remaining balances, matched SKU demand
+and report episode totals were independently reconciled in a replay of the
+same simulator and policies. Only input fixtures and summary findings
+are archived; the CLI outputs and daily trajectories can be reproduced
+from the source and fixtures, but are not checked into the repository.
+
+| Pool | Input file SHA-256 | Report file SHA-256 |
+| --- | --- | --- |
+| validation | `6899f15bbf589defaaffbc5597192300f234d054f6700efbc190399937b3ff8d` | `cd87563a16adf5b3423a40c9c512e149b2ae3da796d51d2980479c9373f82a59` |
+| test | `5659b3364df001faee9e8ca563373d1fe9720d57adf984cd64c6462da1794329` | `ea453f8ff86755a3bf6c4c38107c5d4914a4043f5a2b64d57cca8c6f7d84e073` |
+
+### Cost and allocation outcomes
+
+Mean episode cost is in synthetic cents. Fill is served/demand units
+aggregated over the 40 matched scenarios per policy and pool. Minimum
+and macro fill are the minimum and unweighted mean of SKU fill rates;
+gap is maximum minus minimum in percentage points.
+
+| Pool | Policy | Mean cost | Aggregate fill | SKU A | SKU B | SKU C | Minimum | Macro | Gap (pp) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| validation | No order | 457,366.50 | 7.71% | 6.33% | 9.13% | 9.04% | 6.33% | 8.17% | 2.80 |
+| validation | Order-up-to | 270,873.38 | 69.50% | 69.80% | 70.61% | 66.64% | 66.64% | 69.02% | 3.97 |
+| validation | Shortage priority | 270,756.00 | 67.64% | 63.92% | 68.47% | 76.73% | 63.92% | 69.71% | 12.81 |
+| validation | Balanced coverage | 273,617.25 | 67.48% | 65.28% | 67.08% | 74.47% | 65.28% | 68.94% | 9.20 |
+| validation | Paced coverage | 296,759.50 | 62.67% | 61.50% | 61.42% | 68.26% | 61.42% | 63.73% | 6.85 |
+| validation | Demand-aware | 270,370.88 | 69.51% | 69.59% | 70.59% | 67.32% | 67.32% | 69.17% | 3.27 |
+| test | No order | 460,552.75 | 7.68% | 6.37% | 9.05% | 8.89% | 6.37% | 8.10% | 2.68 |
+| test | Order-up-to | 274,239.75 | 69.19% | 70.04% | 69.73% | 65.86% | 65.86% | 68.54% | 4.17 |
+| test | Shortage priority | 274,091.88 | 67.14% | 63.24% | 68.41% | 75.71% | 63.24% | 69.12% | 12.47 |
+| test | Balanced coverage | 276,730.75 | 67.17% | 65.35% | 66.34% | 73.71% | 65.35% | 68.47% | 8.36 |
+| test | Paced coverage | 299,167.88 | 62.64% | 62.26% | 60.48% | 67.60% | 60.48% | 63.45% | 7.13 |
+| test | Demand-aware | 273,737.12 | 69.21% | 69.77% | 69.92% | 66.35% | 66.35% | 68.68% | 3.57 |
+
+| Pool | Policy | Mean spend (cents) | Max daily spend | Max episode spend | Episodes | Daily/episode breaches |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| validation | No order | 0.00 | 0 | 0 | 40 | 0 / 0 |
+| validation | Order-up-to | 111,841.25 | 6,000 | 112,000 | 40 | 0 / 0 |
+| validation | Shortage priority | 111,845.00 | 6,000 | 112,000 | 40 | 0 / 0 |
+| validation | Balanced coverage | 111,855.00 | 6,000 | 112,000 | 40 | 0 / 0 |
+| validation | Paced coverage | 111,835.00 | 4,600 | 112,000 | 40 | 0 / 0 |
+| validation | Demand-aware | 111,873.75 | 6,000 | 112,000 | 40 | 0 / 0 |
+| test | No order | 0.00 | 0 | 0 | 40 | 0 / 0 |
+| test | Order-up-to | 111,827.50 | 6,000 | 112,000 | 40 | 0 / 0 |
+| test | Shortage priority | 111,846.25 | 6,000 | 112,000 | 40 | 0 / 0 |
+| test | Balanced coverage | 111,882.50 | 6,000 | 112,000 | 40 | 0 / 0 |
+| test | Paced coverage | 111,816.25 | 4,600 | 112,000 | 40 | 0 / 0 |
+| test | Demand-aware | 111,846.25 | 6,000 | 112,000 | 40 | 0 / 0 |
+
+### Paired cost differences
+
+Demand-aware minus each reference on the same 40 seeds. Negative means
+demand-aware costs less. SD is the sample standard deviation of the
+per-scenario paired differences, not a confidence interval. Counts
+preserve the number of lower, equal and higher costs.
+
+| Pool | Reference | Mean difference (cents) | SD (cents) | Lower | Equal | Higher |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| validation | No order | -186,995.62 | 2,484.82 | 40 | 0 | 0 |
+| validation | Order-up-to | -502.50 | 477.38 | 31 | 7 | 2 |
+| validation | Shortage priority | -385.12 | 2,494.28 | 23 | 0 | 17 |
+| validation | Balanced coverage | -3,246.38 | 1,121.43 | 40 | 0 | 0 |
+| validation | Paced coverage | -26,388.62 | 6,188.78 | 40 | 0 | 0 |
+| test | No order | -186,815.62 | 2,294.27 | 40 | 0 | 0 |
+| test | Order-up-to | -502.62 | 669.03 | 26 | 10 | 4 |
+| test | Shortage priority | -354.75 | 2,105.57 | 20 | 1 | 19 |
+| test | Balanced coverage | -2,993.62 | 1,152.88 | 40 | 0 | 0 |
+| test | Paced coverage | -25,430.75 | 6,152.74 | 40 | 0 | 0 |
+
+### Interpretation and limits
+
+- Demand-aware has the lowest mean cost, highest aggregate fill, highest
+  minimum SKU fill among the six policies in both
+  pools, but shortage priority retains the highest macro fill (69.12%
+  versus 68.68% for demand-aware on the final test). The final-test cost
+  is only 0.13% below shortage priority (the next-lowest cost) and 0.18% below order-up-to. Aggregate fill improves
+  by just 0.013 percentage points relative to order-up-to, minimum SKU fill
+  by 0.48 points and gap declines by 0.60 points relative to that reference.
+  These differences are descriptive, not demonstrated statistical
+  superiority. In particular, demand-aware is cheaper than shortage priority
+  in 20 test scenarios, equal in one, and more expensive in 19.
+- All 480 policy-episode evaluations (240 per pool; 14,400 daily decisions)
+  respected both purchasing caps on replay. Active policies spend nearly
+  all the episode budget, so no procurement savings are demonstrated.
+- The mean-demand fluid model simplifies the stochastic inventory system.
+  These results are restricted to one fixed synthetic scenario configuration;
+  they do not establish operational readiness or real-world cost savings.
+  Daily traces are not archived; the replay is a consistency check, not
+  an independent operational audit.
+
+### Next research direction
+
+Keep demand-aware as an opt-in comparison reference; do not change the
+default policy or claim a broadly superior controller from the small
+differences observed here. A robustness study should prespecify multiple
+different demand, lead-time, budget and target settings and fresh disjoint
+seed pools, then compare cost and service across matched scenarios.
+Both new pools have been examined and no longer constitute untouched
+tests for future tuning.
