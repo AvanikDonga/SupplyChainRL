@@ -171,6 +171,53 @@ class BudgetPolicyTests(unittest.TestCase):
         self.assertEqual(policy(env.observation()), {"A": 0, "B": 1_000_000})
         self.assertEqual(env.step(policy(env.observation())).purchase_spend_cents, 0)
 
+    def test_balanced_rounds_threshold_up_for_disparate_targets(self):
+        skus = (sku("A", max_order=1_000_000, unit_order=1, fixed_order=0),
+                sku("B", unit_order=1, fixed_order=0))
+        targets = {"A": 1_000_000, "B": 2}
+        env = MultiSKUInventory(skus, daily_budget_cents=500_003,
+                                episode_budget_cents=500_003, seed=1)
+        policy = baseline_policies(skus, targets, include_balanced=True)["balanced_coverage"]
+        orders = policy(env.observation())
+        self.assertEqual(orders, {"A": 500_001, "B": 2})
+        self.assertEqual(env.step(orders).purchase_spend_cents, 500_003)
+
+    def test_balanced_recomputes_after_unaffordable_threshold_increment(self):
+        # All next units initially cost <= budget, but not jointly. The
+        # expensive SKU blocks the first threshold; remaining funds must
+        # still be distributed across the other SKUs rather than first-fit.
+        skus = (sku("A", unit_order=8, fixed_order=0, shortage=30),
+                sku("B", unit_order=1, fixed_order=0, max_order=10),
+                sku("C", unit_order=1, fixed_order=0, max_order=10))
+        targets = {"A": 2, "B": 10, "C": 10}
+        env = MultiSKUInventory(skus, daily_budget_cents=11,
+                                episode_budget_cents=11, seed=1)
+        policy = baseline_policies(skus, targets, include_balanced=True)["balanced_coverage"]
+        self.assertEqual(policy(env.observation()), {"A": 1, "B": 2, "C": 1})
+        # If A's first unit is entirely unaffordable, B and C still share.
+        env = MultiSKUInventory(skus, daily_budget_cents=6,
+                                episode_budget_cents=6, seed=1)
+        orders = policy(env.observation())
+        self.assertEqual(orders, {"A": 0, "B": 3, "C": 3})
+        self.assertEqual(env.step(orders).purchase_spend_cents, 6)
+
+    def test_balanced_no_affordable_unfilled_gap_after_allocation(self):
+        skus = (sku("A", fixed_order=7, unit_order=2, max_order=8),
+                sku("B", fixed_order=3, unit_order=0, max_order=8),
+                sku("C", fixed_order=0, unit_order=5, max_order=5))
+        targets = {"A": 8, "B": 6, "C": 7}
+        policy = baseline_policies(skus, targets, include_balanced=True)["balanced_coverage"]
+        for budget in range(40):
+            env = MultiSKUInventory(skus, daily_budget_cents=budget,
+                                    episode_budget_cents=budget, seed=1)
+            orders = policy(env.observation())
+            day = env.step(orders)
+            for item in skus:
+                key, c = item.sku_id, item.config
+                if orders[key] < min(targets[key], c.max_order):
+                    cost = c.unit_order + (0 if orders[key] else c.fixed_order)
+                    self.assertGreater(cost, day.unused_daily_budget_cents)
+
     def test_balanced_opt_in_report_preserves_legacy_and_matches_seeds(self):
         data = json.loads(EXAMPLE.read_text())
         before = copy.deepcopy(data)
