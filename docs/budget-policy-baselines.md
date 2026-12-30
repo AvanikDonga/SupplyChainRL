@@ -41,7 +41,11 @@ ID to a nonnegative integer up to 1,000,000. Provide 1–100 unique integer
 evaluation seeds from zero through 2^53−1. The comparison rejects duplicate
 JSON keys, files larger than 1,000,000 bytes and excessive simulation work
 (estimated as episodes × horizon × policy count × the sum across SKUs of
-distribution lengths, horizon and initial receipt counts; limited to 5,000,000).
+distribution lengths, horizon and initial receipt counts). Each progressive
+allocation policy adds episodes × horizon × SKU count² × 48 to the estimate.
+The opt-in balanced mode adds one charge; paced mode adds two (balanced and
+paced), so the latter can reject inputs accepted by the former. The combined
+estimate is limited to 5,000,000. See the [optional allocation policies](budget-rl.md#optional-horizon-paced-coverage-baseline).
 Choose the targets and seeds before comparing performance; do not treat a
 seed set used for selecting targets as an independent test.
 
