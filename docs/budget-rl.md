@@ -389,13 +389,17 @@ The policy retains balanced coverage's relative-target allocation and
 deterministic tie breaking, but uses a time-dependent spending allowance.
 For each SKU with a positive target and order cap, its last potentially
 useful order day is the horizon minus the shortest supported lead time.
-Let D be the number of decision days remaining through the latest such
-order day. When D is positive, the policy caps joint purchase spend at
+An actionable gap is positive, still within its order deadline, and
+can afford its first unit (including the fee) under the hard budgets.
+Let D be the number of decision days remaining through the earliest
+last order day among actionable gaps. The policy caps joint purchase spend at
 the minimum of the daily cap, remaining episode budget and ceiling of
 remaining episode budget divided by D. Unspent episode funds enter the
 following day's allowance; unused daily limits do not roll over.
 After a SKU's last potentially useful order day, its order gap is zero.
-If no useful order days remain, the joint order is zero.
+If no actionable gaps remain, the joint order is zero. Gaps on their last
+possible order day are balanced first, then later gaps share any remaining
+allowance. The policy does not guarantee that all urgent gaps can be filled.
 
 The policy uses the known distribution support, inventory position,
 targets and current budgets, not sampled future outcomes. The same
@@ -410,7 +414,9 @@ not a guarantee of better service, spend utilization or optimal cost.
 The flag implies the balanced comparison and produces schema v3 with
 the same SKU service metrics as v2. Existing v1/v2 reports, policies,
 API defaults, training studies and dashboard behavior are unchanged.
-Read v3 JSON directly; it is not supported by the existing dashboard.
+Read v3 JSON directly; it is not supported by the existing dashboard. The
+shared [simulation-work limit](budget-policy-baselines.md#input-and-output)
+counts both progressive allocation policies in this mode.
 
 For a future controlled research-profile comparison, reserve validation
 seeds 5,300,000–5,300,039 and final test seeds 5,400,000–5,400,039,
