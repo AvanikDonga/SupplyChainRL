@@ -473,3 +473,101 @@ disjoint training/validation/test pools and freeze the new configuration
 before testing. Both allocation pools have now been examined; neither is
 an untouched test set for future tuning. This archival change does not
 modify the simulator, trainer or any policy.
+
+## Horizon-paced coverage comparison — 30 December 2026
+
+[PR #59](https://github.com/AvanikDonga/SupplyChainRL/pull/59) introduced
+the deterministic paced-coverage heuristic. The five classical policies
+were evaluated locally on Python 3.12.16, using the exact source blobs of
+merge commit `620ae1bcd98d025f0bbf905b72a0bbae5e344f5d`.
+The 30-day three-SKU configuration, targets and daily/episode purchasing
+caps (6,000/112,000 synthetic cents) are unchanged from the preceding
+allocation experiment. The validation pool contains seeds
+5,300,000–5,300,039; the final test uses 5,400,000–5,400,039. Settings
+were frozen before final testing. No training, PPO comparison or
+hyperparameter selection was performed in these two dispatch-free runs.
+
+### Reproduction and provenance
+
+The source configuration was taken from the verified allocation
+validation artifact of run [52699628224](https://github.com/AvanikDonga/SupplyChainRL/actions/runs/52699628224),
+excluding the RL action catalog and training seeds. The new five-field
+inputs are archived under `examples/`. To reproduce, check out the
+source commit above, copy the archived inputs from this documentation
+revision and use Python 3.12.16:
+
+```bash
+python -m src.budget_policy_eval --input examples/budget-paced-validation.json --include-paced > paced-validation-report.json
+python -m src.budget_policy_eval --input examples/budget-paced-test.json --include-paced > paced-test-report.json
+```
+
+The following SHA-256 values cover the exact input and CLI output file
+bytes, including the trailing newline, not canonical JSON. Each report
+was reproduced and compared as parsed JSON. Fixed scenarios have
+identical per-SKU demand across policies, and every replayed daily
+purchase and remaining episode balance was checked.
+
+| Pool | Input file SHA-256 | Report file SHA-256 |
+| --- | --- | --- |
+| validation | `c97dcd78ebfd21ebec063dee4eb69577d9cd5369236411877b2f18c01e37d9a4` | `a0e60f3f2aecdaa1004146fb5a3384a8f41ccf40cee3e55ea4b3312a7011eaa9` |
+| test | `61146fd426f86fe37abeaa9e2040c76f51f374605cebe60f5d21e3e1b8cd7090` | `7aedaf087e89fe712b6e6dfe1e2ff6d5c0ce750d4a959811193fa86431e73eaf` |
+
+### Cost and allocation outcomes
+
+Mean episode cost is in synthetic cents. Fill is served units divided by
+demand units across the 40 matched scenarios per policy and pool. Minimum
+and macro fill are the minimum and unweighted mean of SKU fill rates;
+gap is the maximum minus minimum in percentage points.
+
+| Pool | Policy | Mean cost | Aggregate fill | SKU A | SKU B | SKU C | Minimum | Macro | Gap (pp) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| validation | No order | 462,799.88 | 7.65% | 6.40% | 8.85% | 8.95% | 6.40% | 8.07% | 2.55 |
+| validation | Order-up-to | 276,350.88 | 68.83% | 69.16% | 70.33% | 65.14% | 65.14% | 68.21% | 5.19 |
+| validation | Shortage priority | 275,626.88 | 67.23% | 63.83% | 68.38% | 74.61% | 63.83% | 68.94% | 10.78 |
+| validation | Balanced coverage | 279,137.75 | 66.83% | 64.69% | 66.79% | 72.86% | 64.69% | 68.11% | 8.16 |
+| validation | Paced coverage | 301,302.38 | 62.10% | 60.99% | 60.39% | 68.38% | 60.39% | 63.25% | 7.99 |
+| test | No order | 457,566.38 | 7.72% | 6.38% | 9.11% | 8.98% | 6.38% | 8.16% | 2.73 |
+| test | Order-up-to | 271,381.00 | 69.43% | 69.42% | 71.33% | 66.01% | 66.01% | 68.92% | 5.32 |
+| test | Shortage priority | 270,738.88 | 67.74% | 64.07% | 68.70% | 76.33% | 64.07% | 69.70% | 12.26 |
+| test | Balanced coverage | 273,734.75 | 67.45% | 65.01% | 67.49% | 74.23% | 65.01% | 68.91% | 9.22 |
+| test | Paced coverage | 295,546.12 | 63.00% | 62.19% | 61.18% | 68.59% | 61.18% | 63.99% | 7.41 |
+
+| Pool | Policy | Mean purchase spend (cents) | Maximum episode spend (cents) | Checked episodes | Daily/episode breaches |
+| --- | --- | ---: | ---: | ---: | ---: |
+| validation | No order | 0.00 | 0.00 | 40 | 0 / 0 |
+| validation | Order-up-to | 111,848.75 | 112,000.00 | 40 | 0 / 0 |
+| validation | Shortage priority | 111,861.25 | 112,000.00 | 40 | 0 / 0 |
+| validation | Balanced coverage | 111,845.00 | 112,000.00 | 40 | 0 / 0 |
+| validation | Paced coverage | 111,821.25 | 112,000.00 | 40 | 0 / 0 |
+| test | No order | 0.00 | 0.00 | 40 | 0 / 0 |
+| test | Order-up-to | 111,857.50 | 112,000.00 | 40 | 0 / 0 |
+| test | Shortage priority | 111,862.50 | 112,000.00 | 40 | 0 / 0 |
+| test | Balanced coverage | 111,882.50 | 112,000.00 | 40 | 0 / 0 |
+| test | Paced coverage | 111,828.75 | 112,000.00 | 40 | 0 / 0 |
+
+### Interpretation and limits
+
+- Paced coverage costs 9.16% more than shortage priority
+  on the final test and fills 6.42 percentage points less
+  than order-up-to. It underperforms all three active reference policies
+  on cost, aggregate fill and minimum SKU fill in both pools.
+- Relative to balanced coverage, paced coverage reduces the final-test
+  gap by 1.82 percentage points but also reduces
+  minimum fill by 3.83 points. A smaller gap is not evidence
+  of better service or a successful allocation. The active policies spend nearly
+  the entire episode budget; no procurement savings are demonstrated.
+- All 400 policy-episode evaluations (200 per pool) and 12,000 daily
+  decisions were replayed with identical reports and zero violations of
+  either cap. The per-day traces are not archived in the reports; this is
+  a replay check, not an independent operational audit.
+- The experiment is descriptive, synthetic and restricted to one fixed
+  scenario configuration. The results do not establish statistical
+  superiority or operational readiness.
+
+### Next research direction
+
+Retain paced coverage as an opt-in comparison baseline, not the default
+policy. A possible next direction is a lead-time and expected-demand-aware
+allocation heuristic that considers shortage cost as well as coverage,
+with a fresh prespecified validation/test protocol. Both paced pools
+have now been examined and are not untouched tests for future tuning.
