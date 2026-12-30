@@ -1,4 +1,5 @@
 """Validate repeated agent runs and scenario-paired benchmark arithmetic."""
+from copy import deepcopy
 import importlib.util
 import json
 import os
@@ -65,6 +66,9 @@ class BudgetBenchmarkTests(unittest.TestCase):
         self.assertEqual(algorithm, "ppo")
         result = self.fake_trainer(data, output, algorithm=algorithm, timesteps=timesteps,
                                    agent_seed=agent_seed)
+        # The learned fixture derives from the order-up-to baseline; make
+        # nested episodes independent so corrupting one cannot corrupt both.
+        result["evaluation"]["ppo"]["episodes"] = deepcopy(result["evaluation"]["ppo"]["episodes"])
         result.update(algorithm=algorithm, requested_timesteps=timesteps,
                       agent_seed=agent_seed, input=data)
         (output / "results.json").write_text(json.dumps(result))
@@ -109,21 +113,39 @@ class BudgetBenchmarkTests(unittest.TestCase):
             elif problem == "baseline":
                 result["evaluation"]["no_order"]["mean_cost_cents"] += 1
             elif problem == "sku":
-                row = result["evaluation"]["ppo"]["episodes"][0]
-                row["per_sku"][next(iter(row["per_sku"]))]["demand"] += 1
+                # Shift one lost demand unit between SKUs, preserving
+                # episode totals and each SKU's demand = served + lost.
+                # Only the matched per-SKU demand check should fail.
+                items = result["evaluation"]["ppo"]["episodes"][0]["per_sku"]
+                self.assertGreater(items["A"]["lost"], 0)
+                for key, adjustment in (("A", -1), ("B", 1)):
+                    item = items[key]
+                    item["demand"] += adjustment
+                    item["lost"] += adjustment
+                    item["fill_rate"] = item["served"] / item["demand"]
             elif problem == "budget":
                 result["evaluation"]["ppo"]["episodes"][0]["remaining_episode_budget_cents"] += 1
             elif problem == "missing":
                 (output / "results.json").unlink()
             else:
                 (output / "results.json").write_text("{}")
+            if problem not in ("missing", "persisted"):
+                (output / "results.json").write_text(json.dumps(result))
             return result
+        expected = {
+            "steps": "allocation training provenance mismatch",
+            "baseline": "allocation legacy baseline mismatch",
+            "sku": "allocation scenario or demand mismatch",
+            "budget": "allocation episode budget mismatch",
+            "missing": "allocation training report missing",
+            "persisted": "allocation persisted training report mismatch",
+        }
         with tempfile.TemporaryDirectory() as root:
-            for problem in ("steps", "baseline", "sku", "budget", "missing", "persisted"):
+            for problem, message in expected.items():
                 out = Path(root) / problem
                 with self.subTest(problem=problem), patch(
                         "src.budget_rl_benchmark.train_and_evaluate", side_effect=trainer):
-                    with self.assertRaisesRegex(RuntimeError, "allocation"):
+                    with self.assertRaisesRegex(RuntimeError, f"^{message}$"):
                         allocation_benchmark(self.data, out, agent_seeds=(42, 43), timesteps=128)
                     self.assertFalse((out / "summary.json").exists())
 
