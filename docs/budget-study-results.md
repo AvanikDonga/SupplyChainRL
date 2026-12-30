@@ -339,3 +339,137 @@ fewer projected actions as a success metric. Both mask pools have now been
 examined; predeclare fresh disjoint pools for any further tuning or testing.
 Do not redesign the policy using these results and then claim either pool is
 an untouched test set.
+
+## Controlled five-policy allocation study — 30 December 2026
+
+The experiment introduced in
+[PR #57](https://github.com/AvanikDonga/SupplyChainRL/pull/57) compares PPO
+and four deterministic classical policies on the full 27-request catalog,
+with the fixed 30-day, three-SKU synthetic scenario. Daily and episode
+purchase caps are 6,000 and 112,000 synthetic cents. Training scenarios
+4,200,000–4,200,031, validation scenarios 4,300,000–4,300,039 and final
+test scenarios 4,400,000–4,400,039 are disjoint. Each dispatch independently
+trains five PPO agents (seeds 42–46) for 8,192 actual steps each, 40,960
+steps per dispatch and 81,920 total. The final test retrains under the
+unchanged protocol, not from validation checkpoints; no settings or agent
+seeds were selected using the final test.
+
+### Provenance
+
+Both workflows completed successfully on source commit
+`ba808129bfb488998c42dfdfae3fe1ca8214e889`. The downloaded ZIP digests
+matched the reported GitHub digests. The dependency lists matched
+byte-for-byte (SHA-256:
+`77b191509d0d0e00823724046c7ad45ec5c663e7419b9fa921d630cf329ab0a5`).
+Canonical input hashes were independently recomputed; the input differs
+only in evaluation seeds between pools. All ten PPO reports were checked
+against their manifests, baseline episodes, per-SKU demand, aggregate
+metrics, paired cost deltas and episode budget totals. Original artifacts
+expire after 14 days; the tables retain metrics, not checkpoints or
+complete episode traces.
+
+| Pool | Workflow | Canonical input SHA-256 | Artifact ZIP SHA-256 |
+| --- | --- | --- | --- |
+| allocation_validation | [52699628224](https://github.com/AvanikDonga/SupplyChainRL/actions/runs/52699628224) | `533c570832da20385a93185764c04b1f3a46f9fe4df02cd5bfef8b8506ea8be4` | `d460ff59016a52a0305ad635d4edbca1f1896f8d311ddef98ec54f8c9d3e87f8` |
+| allocation_test | [52701009636](https://github.com/AvanikDonga/SupplyChainRL/actions/runs/52701009636) | `7b1c78ed05b4d148ccdb62a1ccad884298ae342cabf383dd77443180769c23f8` | `93db260ee416289c5523ba63b1b961e184280fd962226c0637d7830ca1f53ad9` |
+
+### Cost and allocation outcomes
+
+Cost and purchase spend are in synthetic cents per episode. Fill is
+served/demand units over 40 scenarios per policy or agent. Minimum, macro
+(unweighted mean) and gap (maximum minus minimum) are computed from the
+three SKU fill rates for each policy/agent. PPO rows average these
+statistics across the five agents; its mean minimum and gap are not
+computed from the displayed mean SKU fill rates.
+
+| Pool | Policy | Mean cost | Aggregate fill | SKU A | SKU B | SKU C | Minimum | Macro | Gap (pp) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| validation | No order | 463,371.38 | 7.66% | 6.35% | 9.21% | 8.57% | 6.35% | 8.04% | 2.87 |
+| validation | Order-up-to | 277,212.12 | 68.96% | 69.54% | 71.31% | 63.41% | 63.41% | 68.09% | 7.91 |
+| validation | Shortage priority | 276,954.00 | 66.86% | 62.87% | 68.93% | 74.12% | 62.87% | 68.64% | 11.24 |
+| validation | Balanced coverage | 279,854.12 | 66.88% | 64.96% | 67.15% | 71.62% | 64.96% | 67.91% | 6.66 |
+| validation | PPO | 359,082.78 | 51.48% | 47.27% | 63.01% | 43.23% | 13.08% | 51.17% | 81.96 |
+| test | No order | 452,877.25 | 7.80% | 6.49% | 9.11% | 9.09% | 6.49% | 8.23% | 2.62 |
+| test | Order-up-to | 266,797.88 | 70.23% | 70.70% | 71.59% | 66.41% | 66.41% | 69.57% | 5.18 |
+| test | Shortage priority | 267,012.00 | 68.24% | 64.56% | 69.34% | 76.56% | 64.56% | 70.15% | 12.00 |
+| test | Balanced coverage | 269,539.88 | 68.14% | 66.09% | 67.76% | 74.59% | 66.09% | 69.48% | 8.50 |
+| test | PPO | 351,429.80 | 51.93% | 47.58% | 62.51% | 44.79% | 13.37% | 51.63% | 81.65 |
+
+| Pool | Policy | Mean spend | Maximum episode spend | Checked episodes | Episode breaches |
+| --- | --- | ---: | ---: | ---: | ---: |
+| validation | No order | 0.00 | 0 | 40 | 0 |
+| validation | Order-up-to | 111,837.50 | 112000 | 40 | 0 |
+| validation | Shortage priority | 111,863.75 | 112000 | 40 | 0 |
+| validation | Balanced coverage | 111,863.75 | 112000 | 40 | 0 |
+| validation | PPO | 96,291.00 | 111900 | 200 | 0 |
+| test | No order | 0.00 | 0 | 40 | 0 |
+| test | Order-up-to | 111,873.75 | 112000 | 40 | 0 |
+| test | Shortage priority | 111,866.25 | 112000 | 40 | 0 |
+| test | Balanced coverage | 111,870.00 | 112000 | 40 | 0 |
+| test | PPO | 96,367.00 | 111900 | 200 | 0 |
+
+PPO seed-level mean cost and minimum SKU fill (all five agents retained):
+
+| Pool | Seed | Mean cost | Aggregate fill | Minimum fill |
+| --- | ---: | ---: | ---: | ---: |
+| validation | 42 | 392,099.50 | 33.69% | 6.35% |
+| validation | 43 | 349,358.12 | 58.54% | 8.57% |
+| validation | 44 | 360,443.50 | 64.54% | 9.21% |
+| validation | 45 | 341,313.00 | 45.27% | 6.35% |
+| validation | 46 | 352,199.75 | 55.38% | 34.91% |
+| test | 42 | 381,044.50 | 34.34% | 6.49% |
+| test | 43 | 341,570.25 | 59.06% | 9.09% |
+| test | 44 | 356,065.00 | 64.42% | 9.11% |
+| test | 45 | 339,591.75 | 45.14% | 6.49% |
+| test | 46 | 338,877.50 | 56.71% | 35.68% |
+
+PPO paired mean cost difference versus each classical policy on identical
+episodes (positive means PPO is more expensive). SD is the sample
+standard deviation across five agent-seed mean differences, not a
+confidence interval.
+
+| Pool | Reference | Mean difference | SD |
+| --- | --- | ---: | ---: |
+| validation | No order | -104,288.60 | 19,682.90 |
+| validation | Order-up-to | 81,870.65 | 19,682.90 |
+| validation | Shortage priority | 82,128.77 | 19,682.90 |
+| validation | Balanced coverage | 79,228.65 | 19,682.90 |
+| test | No order | -101,447.45 | 17,982.12 |
+| test | Order-up-to | 84,631.93 | 17,982.12 |
+| test | Shortage priority | 84,417.80 | 17,982.12 |
+| test | Balanced coverage | 81,889.93 | 17,982.12 |
+
+### Interpretation and limits
+
+- Order-up-to has the lowest final-test mean cost and highest aggregate
+  fill. PPO costs 31.72% more and fills
+  18.29 percentage points less. Its mean worst-SKU fill is only
+  13.37%, with a mean gap of 81.65 percentage points.
+  PPO underperforms all three active classical heuristics in cost and
+  aggregate fill in both pools; lower purchase spend is not demonstrated
+  savings.
+- Balanced coverage improves minimum fill and reduces the SKU gap versus
+  shortage priority on both pools, with a higher cost. On the test pool it
+  does not improve on order-up-to in cost, aggregate fill, minimum fill or
+  gap. On validation it improves minimum fill and gap versus order-up-to,
+  but costs more and delivers lower aggregate fill. The small no-order
+  gap reflects uniformly poor service, not a desirable allocation.
+- Zero episode-budget breaches were recorded across 720 distinct
+  policy-episode evaluations (360 per split: four classical policies
+  times 40, plus five PPO agents times 40). Reported spend and remaining
+  budgets reconcile exactly. Daily spending traces are not retained, so
+  the artifacts do not independently verify daily-cap compliance.
+- These are descriptive results from a synthetic scenario with independent
+  SKU demand and fixed costs, budgets and targets. Agent-seed variability is
+  not a confidence interval. No statistical superiority, operational
+  readiness or real-world savings are established.
+
+### Next research direction
+
+Retain these five policies as comparison references. Consider a new
+allocation-aware policy with explicit service objectives and budget
+pacing rather than tuning against the held-out results. Predeclare fresh,
+disjoint training/validation/test pools and freeze the new configuration
+before testing. Both allocation pools have now been examined; neither is
+an untouched test set for future tuning. This archival change does not
+modify the simulator, trainer or any policy.
