@@ -46,10 +46,13 @@ allocation policy adds episodes × horizon × SKU count² × 48 to the estimate.
 The opt-in balanced mode adds one charge; paced mode adds two (balanced and
 paced), so the latter can reject inputs accepted by the former. Demand-aware
 mode includes both charges plus the fluid horizon projection, lead-distribution
-binary search and repeated affordability ranking costs. The combined
-estimate is limited to 5,000,000. See the [horizon-paced](budget-rl.md#optional-horizon-paced-coverage-baseline)
-and [demand-aware](budget-rl.md#optional-demand--and-lead-time-aware-allocation-baseline)
-opt-in comparisons. Neither changes the default three-policy report.
+binary search and repeated affordability ranking costs. Service-aware mode
+adds another projection, quantity searches and bounded allocation passes.
+The combined estimate is limited to 5,000,000. See the
+[horizon-paced](budget-rl.md#optional-horizon-paced-coverage-baseline),
+[demand-aware](budget-rl.md#optional-demand--and-lead-time-aware-allocation-baseline)
+and [service-aware](budget-rl.md#optional-service-aware-allocation-baseline)
+opt-in comparisons. None changes the default three-policy report.
 Choose the targets and seeds before comparing performance; do not treat a
 seed set used for selecting targets as an independent test.
 

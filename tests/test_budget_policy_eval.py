@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from src.budget_policy_eval import (
-    BALANCED_NAMES, DEMAND_NAMES, NAMES, PACED_NAMES, baseline_policies, compare_baselines, from_json,
+    BALANCED_NAMES, DEMAND_NAMES, NAMES, PACED_NAMES, SERVICE_NAMES, baseline_policies, compare_baselines, from_json,
 )
 from src.multi_period_inventory import Receipt, ScheduleConfig
 from src.multi_sku_inventory import BudgetSKU, MultiSKUInventory, skus_from_json
@@ -572,6 +572,143 @@ class BudgetPolicyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "work budget"):
                 compare_baselines(skus, targets, daily_budget_cents=20, episode_budget_cents=50,
                                   seeds=tuple(range(37)), include_demand=True)
+            engine.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, "simulation started"):
+                compare_baselines(skus, targets, daily_budget_cents=20, episode_budget_cents=50,
+                                  seeds=tuple(range(25)), include_demand=True)
+
+    def test_service_reserves_and_shares_under_scarce_budget(self):
+        a = sku("A", unit_order=2, fixed_order=0)
+        b = sku("B", unit_order=2, fixed_order=0, shortage=30)
+        targets = {"A": 5, "B": 5}
+        policies = baseline_policies((b, a), targets, include_service=True)
+        env = MultiSKUInventory((a, b), daily_budget_cents=10, episode_budget_cents=10, seed=1)
+        obs = env.observation()
+        self.assertEqual(policies["demand_aware"](obs), {"A": 0, "B": 5})
+        service = policies["service_aware"](obs)
+        self.assertEqual(service, {"A": 2, "B": 3})
+        self.assertEqual(service, baseline_policies((a, b), targets, include_service=True)
+                         ["service_aware"](obs))
+        self.assertEqual(env.step(service).purchase_spend_cents, 10)
+
+    def test_service_reservation_prioritizes_lowest_forecast_fill(self):
+        a = sku("A", initial_stock=5, shortage=30, unit_order=2, fixed_order=0)
+        b = sku("B", unit_order=2, fixed_order=0)
+        skus = (a, b)
+        targets = {"A": 8, "B": 8}
+        policy = baseline_policies(skus, targets, include_service=True)["service_aware"]
+        for seed in (1, 7):
+            env = MultiSKUInventory(skus, daily_budget_cents=2, episode_budget_cents=2, seed=seed)
+            self.assertEqual(policy(env.observation()), {"A": 0, "B": 1})
+
+    def test_service_fee_minimum_and_no_double_charging(self):
+        # A single unit is not worthwhile after a ten-cent fixed fee;
+        # the two-unit batch is. Reserve it first at equal projected fill.
+        a = sku("A", unit_order=1, fixed_order=10)
+        b = sku("B", unit_order=1, fixed_order=0)
+        skus = (a, b)
+        policy = baseline_policies(skus, {"A": 5, "B": 5},
+                                   include_service=True)["service_aware"]
+        env = MultiSKUInventory(skus, daily_budget_cents=12, episode_budget_cents=12, seed=1)
+        self.assertEqual(policy(env.observation()), {"A": 2, "B": 0})
+        self.assertEqual(env.step(policy(env.observation())).purchase_spend_cents, 12)
+        env = MultiSKUInventory(skus, daily_budget_cents=11, episode_budget_cents=11, seed=1)
+        self.assertEqual(policy(env.observation()), {"A": 0, "B": 5})
+
+        skus = (sku("A", unit_order=2, fixed_order=3), sku("B", unit_order=2, fixed_order=3))
+        policy = baseline_policies(skus, {"A": 5, "B": 5},
+                                   include_service=True)["service_aware"]
+        env = MultiSKUInventory(skus, daily_budget_cents=17, episode_budget_cents=17, seed=1)
+        orders = policy(env.observation())
+        self.assertEqual(orders, {"A": 2, "B": 3})
+        self.assertEqual(env.step(orders).purchase_spend_cents, 16)
+        self.assertEqual(policy(env.observation()), {"A": 0, "B": 0})
+
+    def test_service_uses_dated_receipts_and_residual_funds(self):
+        # Equal inventory positions, but B's commitment arrives after
+        # the horizon. The sole affordable unit should go to B.
+        a = BudgetSKU("A", sku("A", initial_receipts=(Receipt(2, 5),),
+                              unit_order=1, fixed_order=0).config,
+                      Distribution(((2, 1),)), Distribution(((1, 1),)))
+        b = BudgetSKU("B", sku("B", initial_receipts=(Receipt(5, 5),),
+                              unit_order=1, fixed_order=0).config, a.demand, a.lead_time)
+        env = MultiSKUInventory((a, b), daily_budget_cents=1, episode_budget_cents=1, seed=1)
+        policy = baseline_policies((a, b), {"A": 8, "B": 8},
+                                   include_service=True)["service_aware"]
+        self.assertEqual(policy(env.observation()), {"A": 0, "B": 1})
+
+        # After two minimum batches and sharing, B's next unit is
+        # unaffordable, but the residual buys another A unit.
+        skus = (sku("A", unit_order=3, fixed_order=0),
+                sku("B", unit_order=5, fixed_order=0))
+        env = MultiSKUInventory(skus, daily_budget_cents=15, episode_budget_cents=15, seed=1)
+        policy = baseline_policies(skus, {"A": 5, "B": 5},
+                                   include_service=True)["service_aware"]
+        orders = policy(env.observation())
+        self.assertEqual(orders, {"A": 3, "B": 1})
+        self.assertEqual(env.step(orders).purchase_spend_cents, 14)
+
+    def test_service_free_orders_zero_demand_late_arrivals_and_caps(self):
+        a = sku("A", unit_order=0, fixed_order=0)
+        b = sku("B", unit_order=0, fixed_order=1)
+        c = BudgetSKU("C", a.config, Distribution(((0, 1),)), L)
+        d = BudgetSKU("D", a.config, D, Distribution(((5, 1),)))
+        e = sku("E", shortage=0, unit_order=0, fixed_order=0)
+        f = sku("F", shortage=1, unit_order=10, fixed_order=0)
+        skus = (a, b, c, d, e, f)
+        policy = baseline_policies(skus, {item.sku_id: 5 for item in skus},
+                                   include_service=True)["service_aware"]
+        for budget in (0, 1):
+            env = MultiSKUInventory(skus, daily_budget_cents=budget,
+                                    episode_budget_cents=budget, seed=1)
+            orders = policy(env.observation())
+            self.assertEqual(orders, {"A": 5, "B": 5 if budget else 0,
+                                      "C": 0, "D": 0, "E": 0, "F": 0})
+            self.assertEqual(env.step(orders).purchase_spend_cents, budget)
+
+        item = BudgetSKU("A", sku("A", horizon=2, initial_stock=2,
+                                   max_order=1_000_000, unit_order=0, fixed_order=0).config,
+                         Distribution(((1_000_000, 1),)), Distribution(((1, 1),)))
+        env = MultiSKUInventory((item,), daily_budget_cents=0, episode_budget_cents=0, seed=1)
+        self.assertEqual(baseline_policies((item,), {"A": 1_000_000}, include_service=True)
+                         ["service_aware"](env.observation()), {"A": 999_998})
+
+    def test_service_report_compatibility_budget_and_cli(self):
+        data = json.loads(EXAMPLE.read_text())
+        old = from_json(data, include_demand=True)
+        report = from_json(data, include_service=True)
+        self.assertEqual(report["schema_version"], 5)
+        self.assertEqual(tuple(report["policies"]), SERVICE_NAMES)
+        self.assertEqual({k: report["policies"][k] for k in DEMAND_NAMES}, old["policies"])
+        self.assertEqual(report, from_json(data, include_balanced=True, include_paced=True,
+                                           include_demand=True, include_service=True))
+        self.assertEqual(report, from_json({**data, "skus": list(reversed(data["skus"]))},
+                                           include_service=True))
+        skus = skus_from_json(data["skus"])
+        policy = baseline_policies(skus, data["targets"], include_service=True)["service_aware"]
+        for seed in range(10):
+            for daily, episode in ((0, 0), (5, 20), (20, 41)):
+                env = MultiSKUInventory(skus, daily_budget_cents=daily,
+                                        episode_budget_cents=episode, seed=seed)
+                while not env.done:
+                    day = env.step(policy(env.observation()))
+                    self.assertLessEqual(day.purchase_spend_cents, daily)
+                    self.assertGreaterEqual(day.remaining_episode_budget_cents, 0)
+        for bad in (1, None, "yes"):
+            with self.assertRaisesRegex(ValueError, "include_service"):
+                from_json(data, include_service=bad)
+        cmd = [sys.executable, "-m", "src.budget_policy_eval", "--input", str(EXAMPLE),
+               "--include-service"]
+        self.assertEqual(json.loads(subprocess.check_output(cmd, text=True)), report)
+
+    def test_service_work_limit_counts_separate_projection(self):
+        skus = tuple(sku(str(i), horizon=30) for i in range(6))
+        targets = {item.sku_id: 5 for item in skus}
+        with patch("src.budget_policy_eval.MultiSKUInventory",
+                   side_effect=RuntimeError("simulation started")) as engine:
+            with self.assertRaisesRegex(ValueError, "work budget"):
+                compare_baselines(skus, targets, daily_budget_cents=20, episode_budget_cents=50,
+                                  seeds=tuple(range(25)), include_service=True)
             engine.assert_not_called()
             with self.assertRaisesRegex(RuntimeError, "simulation started"):
                 compare_baselines(skus, targets, daily_budget_cents=20, episode_budget_cents=50,

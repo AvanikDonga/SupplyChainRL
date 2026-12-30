@@ -564,3 +564,69 @@ demand-aware under tight budgets and higher demand. All 100,800 replayed
 decisions respected both purchasing caps. Both robustness seed pools are
 now consumed. Reruns reproduce the completed experiment; they are not fresh
 holdouts. Existing defaults remain unchanged.
+
+## Optional service-aware allocation baseline
+
+The seventh classical policy, `service_aware`, is opt-in:
+
+```bash
+python -m src.budget_policy_eval --input examples/budget-policy-comparison.json --include-service
+```
+
+It uses the demand-aware fluid projection with dated receipts, full
+lead-time weights and mean daily demand. Its economic candidate cap is
+unchanged: marginal expected shortage-cost reduction must exceed unit
+purchase cost, with positive total forecast value after the one-time fee.
+For a candidate order quantity, projected SKU fill is the no-order
+forecast served quantity plus lead-weighted forecast shortage reduction
+from that order, divided by remaining-horizon mean demand. Exact scaled
+integers and rational comparisons are used. This is forecast service for
+the remaining horizon, not historical realized SKU fill or a guarantee of
+a service level. It does not observe any sampled future outcomes.
+
+Each decision first handles all beneficial fully free orders. For other
+SKUs that can afford a profitable order under the current joint budget,
+binary search finds the smallest positive-net-benefit batch (including
+the fee). In ascending forecast no-order fill, with ties by SKU ID,
+reserve the minimum worthwhile batch when it fits the remaining funds.
+For zero unit cost, the entire economically useful cap is reserved for
+the same fee. An unaffordable minimum batch is skipped.
+
+Share remaining funds among already selected SKUs with affordable useful
+incremental orders, ranked by projected fill after reservation (lowest
+first, then SKU ID). Each receives at most the floor of remaining funds
+divided by the number of SKUs left in that pass, subject to its cap.
+Recompute the share after every allocation. Finally, rerank those SKUs
+by projected fill after sharing and use any remaining funds for additional
+economically useful units. The already charged fixed fee is not charged
+again for an increment on the same day. The reservation, sharing and
+residual passes are bounded by SKU count and the quantity searches by
+the logarithm of the inventory limit; no unit-by-unit search is used.
+
+The total daily action still honors the fixed target gap, SKU order cap,
+inventory position cap, and both purchasing budgets. The reservation
+step favors low expected service, but can spend more on low-value-per-cent
+purchases than demand-aware, and every batch must be profitable under the
+same simplified forecast. It may skip an expensive fee or unprofitable
+SKU, leave cash unused or favor service to some items at the expense of
+others. Holding costs, future orders and the opportunity cost of spending
+episode budget today remain outside the economic forecast. Neither a hard
+minimum fill rate nor superior cost or service is guaranteed.
+
+The `--include-service` flag implies all six existing policies and produces
+schema v5 with the same service metrics as v4. The separate robustness
+runner supports the same opt-in flag: default outer schema v1 and inner
+schema v4 remain unchanged; opt-in produces outer v2 and inner v5.
+The work bound includes the separate service-aware fluid projection,
+quantity searches and bounded allocation passes, and validates both selected
+and unselected robustness seed pools before simulation.
+
+For a future comparison, prespecify a fresh two-pool robustness fixture
+with disjoint seed ranges and frozen configurations. Evaluate all seven
+policies with `--include-service`, compare per-profile worst-SKU fill and
+cost against balanced coverage and demand-aware, and report aggregate and
+macro fill, service gap, paired cost differences and both purchasing caps.
+The seven-profile fixture from PR #63 is already consumed; its opt-in
+preflight can validate work limits but must not be treated as a fresh
+holdout. No new performance results are claimed here, and existing
+trainer, dashboard and API defaults remain unchanged.

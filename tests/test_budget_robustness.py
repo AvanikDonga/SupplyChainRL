@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from src.budget_policy_eval import DEMAND_NAMES, from_json
+from src.budget_policy_eval import DEMAND_NAMES, SERVICE_NAMES, from_json
 from src.budget_robustness import compare_protocol, validate_protocol
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -156,6 +156,45 @@ class RobustnessTests(unittest.TestCase):
                 compare_protocol(data, pool="validation")
             engine.assert_not_called()
 
+    def test_service_robustness_opt_in_preserves_previous_format(self):
+        data = small_protocol()
+        original = compare_protocol(data, pool="validation")
+        result = compare_protocol(data, pool="validation", include_service=True)
+        self.assertEqual(original["schema_version"], 1)
+        self.assertEqual(result["schema_version"], 2)
+        self.assertEqual(result["seeds"], original["seeds"])
+        for name, profile in result["profiles"].items():
+            report = profile["comparison"]
+            self.assertEqual(report["schema_version"], 5)
+            self.assertEqual(tuple(report["policies"]), SERVICE_NAMES)
+            self.assertEqual({k: report["policies"][k] for k in DEMAND_NAMES},
+                             original["profiles"][name]["comparison"]["policies"])
+        with self.assertRaisesRegex(ValueError, "include_service"):
+            validate_protocol(data, include_service=1)
+        # Preflight only; the archived seed pools are already consumed.
+        with patch("src.budget_policy_eval.MultiSKUInventory") as engine:
+            validate_protocol(json.loads(PROTOCOL.read_text()), include_service=True)
+            engine.assert_not_called()
+
+    def test_service_robustness_preflights_both_pools(self):
+        data = small_protocol()
+        data["pools"]["test"] = list(range(1000, 1025))
+        for profile in data["profiles"].values():
+            template = profile["skus"][0]
+            profile["skus"] = []
+            profile["targets"] = {}
+            for i in range(6):
+                sku = copy.deepcopy(template)
+                sku["sku_id"] = str(i)
+                sku["config"]["horizon"] = 30
+                profile["skus"].append(sku)
+                profile["targets"][str(i)] = 5
+        with patch("src.budget_policy_eval.MultiSKUInventory") as engine:
+            validate_protocol(data)
+            with self.assertRaisesRegex(ValueError, "reference/test exceeds simulation-work budget"):
+                compare_protocol(data, pool="validation", include_service=True)
+            engine.assert_not_called()
+
     def test_cli_validate_and_compare(self):
         cmd = [sys.executable, "-m", "src.budget_robustness", "--input"]
         self.assertEqual(json.loads(subprocess.check_output(
@@ -168,6 +207,9 @@ class RobustnessTests(unittest.TestCase):
             self.assertEqual(json.loads(subprocess.check_output(
                 [*cmd, str(path), "--pool", "validation"], text=True)),
                 compare_protocol(data, pool="validation"))
+            self.assertEqual(json.loads(subprocess.check_output(
+                [*cmd, str(path), "--pool", "validation", "--include-service"], text=True)),
+                compare_protocol(data, pool="validation", include_service=True))
             for raw in ("{", '{"profiles": {}, "profiles": {}, "pools": {}}', " " * 1_000_001):
                 path.write_text(raw)
                 r = subprocess.run([*cmd, str(path), "--validate-only"], capture_output=True, text=True)
