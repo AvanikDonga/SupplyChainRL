@@ -58,6 +58,15 @@ class RobustnessTests(unittest.TestCase):
             for sku, ref in zip(profile["skus"], reference["skus"]):
                 self.assertEqual(sku["sku_id"], ref["sku_id"])
                 self.assertEqual(sku["config"], ref["config"])
+                # Freeze the entire discrete support and relative weights,
+                # not just its moments: different tails can change results.
+                support = {"A": (3, 6, 10), "B": (1, 4, 7), "C": (0, 2, 5)}
+                if name in ("volatile_demand", "combined_stress"):
+                    support = {"A": (0, 6, 13), "B": (0, 4, 8), "C": (0, 1, 7)}
+                shift = 2 if name in ("higher_demand", "combined_stress") else 0
+                self.assertEqual(sku["demand"],
+                                 [{"value": v + shift, "weight": w}
+                                  for v, w in zip(support[sku["sku_id"]], (1, 2, 1))])
                 demand_mean, variance = moments(sku["demand"])
                 ref_mean, ref_variance = moments(ref["demand"])
                 self.assertEqual(demand_mean, ref_mean + (2 if name in
