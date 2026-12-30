@@ -67,6 +67,8 @@ docs/benchmarks/2026-12-22-optimization/scaling.svg
 docs/benchmarks/2026-12-28-budget/dependencies.txt
 docs/benchmarks/2026-12-28-budget/episodes.csv
 docs/benchmarks/2026-12-28-budget/results.json
+docs/benchmarks/2026-12-30-robustness/episodes.csv
+docs/benchmarks/2026-12-30-robustness/summary.json
 docs/budget-policy-baselines.md
 docs/budget-rl.md
 docs/budget-study-results.md
