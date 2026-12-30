@@ -121,7 +121,6 @@ def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
         sku.sku_id: sku.config.horizon - min(value for value, _ in sku.lead_time.outcomes)
         for sku in ordered if targets[sku.sku_id] and sku.config.max_order
     }
-    last_order_day = max(last_order_days.values(), default=0)
 
     def allocate(state: PortfolioState, mode: str) -> dict[str, int]:
         if not isinstance(state, PortfolioState):
@@ -145,17 +144,32 @@ def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
                 -gaps[sku.sku_id] * sku.config.shortage, sku.sku_id))
         remaining = min(state.daily_budget_cents, state.remaining_episode_budget_cents)
         if mode == "paced_coverage":
-            order_days_left = last_order_day - state.next_day + 1
-            if order_days_left <= 0:
-                return result
-            # Unspent episode funds are included in tomorrow's allowance.
-            # Ceiling division preserves one-cent spending opportunities.
-            allowance = (state.remaining_episode_budget_cents + order_days_left - 1) // order_days_left
-            remaining = min(remaining, allowance)
             for key in gaps:
                 if state.next_day > last_order_days.get(key, 0):
                     gaps[key] = 0
-        if mode in ("balanced_coverage", "paced_coverage"):
+            # A covered or hard-budget-unaffordable SKU cannot set today's
+            # pacing window. Use the earliest useful deadline among gaps.
+            actionable = tuple(sku for sku in ordered if gaps[sku.sku_id]
+                               and sku.config.unit_order + sku.config.fixed_order <= remaining)
+            if not actionable:
+                return result
+            order_days_left = min(last_order_days[sku.sku_id] for sku in actionable) - state.next_day + 1
+            # Unspent episode funds are included in tomorrow's allowance.
+            allowance = (state.remaining_episode_budget_cents + order_days_left - 1) // order_days_left
+            remaining = min(remaining, allowance)
+            urgent = tuple(sku for sku in actionable if last_order_days[sku.sku_id] == state.next_day)
+            later = tuple(sku for sku in actionable if last_order_days[sku.sku_id] > state.next_day)
+            # Give last-chance orders first access to today's allowance,
+            # then balance later gaps with funds left. These disjoint groups
+            # together require no more progressive work than the full set.
+            for group in (urgent, later):
+                additions = _balanced_orders(group, targets, positions, gaps, remaining)
+                result.update(additions)
+                remaining -= sum(additions[sku.sku_id] * sku.config.unit_order
+                                 + (sku.config.fixed_order if additions[sku.sku_id] else 0)
+                                 for sku in group)
+            return result
+        if mode == "balanced_coverage":
             return _balanced_orders(ordered, targets, positions, gaps, remaining)
         for sku in priority:
             c = sku.config
