@@ -5,9 +5,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from src.budget_policy_eval import (
-    BALANCED_NAMES, NAMES, baseline_policies, compare_baselines, from_json,
+    BALANCED_NAMES, NAMES, PACED_NAMES, baseline_policies, compare_baselines, from_json,
 )
 from src.multi_period_inventory import Receipt, ScheduleConfig
 from src.multi_sku_inventory import BudgetSKU, MultiSKUInventory, skus_from_json
@@ -277,6 +278,139 @@ class BudgetPolicyTests(unittest.TestCase):
             self.assertIsNone(result["minimum_sku_fill_rate"])
             self.assertIsNone(result["macro_sku_fill_rate"])
             self.assertIsNone(result["sku_fill_rate_gap"])
+
+    def test_paced_daily_allowance_recomputes_and_stops_late_orders(self):
+        skus = (sku("A", unit_order=1, fixed_order=0, max_order=8),)
+        targets = {"A": 8}
+        policies = baseline_policies(skus, targets, include_paced=True)
+        env = MultiSKUInventory(skus, daily_budget_cents=10, episode_budget_cents=9, seed=42)
+        self.assertEqual(tuple(policies), PACED_NAMES)
+        policy = policies["paced_coverage"]
+        self.assertEqual(policies["balanced_coverage"](env.observation()), {"A": 8})
+        self.assertEqual(policy(env.observation()), {"A": 3})
+        # Unspent funds are carried in the episode balance, not the daily cap.
+        env.step({"A": 0})
+        self.assertEqual(policy(env.observation()), {"A": 5})
+        env.step({"A": 0})
+        self.assertEqual(policy(env.observation()), {"A": 8})
+        env.step({"A": 0})
+        self.assertEqual(policy(env.observation()), {"A": 0})
+
+    def test_paced_respects_per_sku_order_deadline_and_free_orders(self):
+        fast = sku("A", unit_order=0, fixed_order=0, max_order=3)
+        slow = BudgetSKU("B", fast.config, D, Distribution(((3, 1),)))
+        skus = (slow, fast)
+        targets = {"A": 8, "B": 8}
+        policy = baseline_policies(skus, targets, include_paced=True)["paced_coverage"]
+        env = MultiSKUInventory(skus, daily_budget_cents=0, episode_budget_cents=0, seed=42)
+        self.assertEqual(policy(env.observation()), {"A": 3, "B": 3})
+        env.step({"A": 0, "B": 0})
+        self.assertEqual(policy(env.observation()), {"A": 3, "B": 0})
+        self.assertEqual(policy(env.observation()),
+                         baseline_policies(tuple(reversed(skus)), targets, include_paced=True)
+                         ["paced_coverage"](env.observation()))
+
+    def test_paced_fee_rounding_and_no_possible_arrival(self):
+        skus = (sku("A", unit_order=0, fixed_order=2),)
+        policy = baseline_policies(skus, {"A": 5}, include_paced=True)["paced_coverage"]
+        env = MultiSKUInventory(skus, daily_budget_cents=9, episode_budget_cents=4, seed=42)
+        self.assertEqual(policy(env.observation()), {"A": 5})  # ceil(4 / 3) covers fee
+        self.assertEqual(env.step(policy(env.observation())).purchase_spend_cents, 2)
+        one_day = (sku("A", horizon=1, unit_order=0, fixed_order=0),)
+        env = MultiSKUInventory(one_day, daily_budget_cents=9, episode_budget_cents=4, seed=42)
+        self.assertEqual(baseline_policies(one_day, {"A": 5}, include_paced=True)
+                         ["paced_coverage"](env.observation()), {"A": 0})
+
+    def test_paced_actionable_deadline_and_urgent_priority(self):
+        # B must order today to arrive at all; A has a later deadline.
+        urgent = BudgetSKU("B", sku("B", unit_order=0, fixed_order=5).config,
+                           D, Distribution(((3, 1),)))
+        for stock in (5, 0):
+            with self.subTest(later_stock=stock):
+                later = sku("A", initial_stock=stock, unit_order=0, fixed_order=5)
+                skus = (later, urgent)
+                policy = baseline_policies(skus, {"A": 5, "B": 5},
+                                           include_paced=True)["paced_coverage"]
+                env = MultiSKUInventory(skus, daily_budget_cents=5, episode_budget_cents=5, seed=42)
+                self.assertEqual(policy(env.observation()), {"A": 0, "B": 5})
+                self.assertEqual(env.step(policy(env.observation())).purchase_spend_cents, 5)
+
+        # A fully covered early-deadline SKU must not accelerate spending
+        # for later gaps; neither may an unaffordable early-deadline SKU.
+        for stock, fee in ((5, 0), (0, 10)):
+            with self.subTest(early_stock=stock, early_fee=fee):
+                early = BudgetSKU("B", sku("B", initial_stock=stock, unit_order=0,
+                                           fixed_order=fee).config, D, Distribution(((3, 1),)))
+                later = sku("A", fixed_order=0, unit_order=1)
+                skus = (early, later)
+                env = MultiSKUInventory(skus, daily_budget_cents=6, episode_budget_cents=6, seed=42)
+                policy = baseline_policies(skus, {"A": 5, "B": 5},
+                                           include_paced=True)["paced_coverage"]
+                self.assertEqual(policy(env.observation()), {"A": 2, "B": 0})
+
+    def test_paced_residual_allowance_after_urgent_order(self):
+        # B expires today and has a two-unit gap: 2*2 + 1 = 5 cents.
+        # A has a later deadline and a larger gap; the remaining eight
+        # cents pay its two-unit order and one fixed fee (2*3 + 2).
+        urgent = BudgetSKU("B", sku("B", unit_order=2, fixed_order=1).config,
+                           D, Distribution(((3, 1),)))
+        later = sku("A", unit_order=3, fixed_order=2)
+        skus = (later, urgent)
+        env = MultiSKUInventory(skus, daily_budget_cents=13, episode_budget_cents=30, seed=42)
+        policy = baseline_policies(skus, {"A": 8, "B": 2},
+                                   include_paced=True)["paced_coverage"]
+        orders = policy(env.observation())
+        self.assertEqual(orders, {"A": 2, "B": 2})
+        day = env.step(orders)
+        self.assertEqual(day.purchase_spend_cents, 13)
+        self.assertEqual(day.remaining_episode_budget_cents, 17)
+
+    def test_paced_work_limit_counts_both_progressive_policies(self):
+        skus = tuple(sku(str(i), horizon=30) for i in range(6))
+        targets = {item.sku_id: 5 for item in skus}
+        # v3 estimate: 134,280 per episode; 37 fits, 38 exceeds the
+        # 5,000,000 limit. v2 still fits at 38. Stop before simulation.
+        with patch("src.budget_policy_eval.MultiSKUInventory",
+                   side_effect=RuntimeError("simulation started")) as engine:
+            with self.assertRaisesRegex(ValueError, "work budget"):
+                compare_baselines(skus, targets, daily_budget_cents=20, episode_budget_cents=50,
+                                  seeds=tuple(range(38)), include_paced=True)
+            engine.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, "simulation started"):
+                compare_baselines(skus, targets, daily_budget_cents=20, episode_budget_cents=50,
+                                  seeds=tuple(range(37)), include_paced=True)
+            with self.assertRaisesRegex(RuntimeError, "simulation started"):
+                compare_baselines(skus, targets, daily_budget_cents=20, episode_budget_cents=50,
+                                  seeds=tuple(range(38)), include_balanced=True)
+
+    def test_paced_report_preserves_existing_and_caps(self):
+        data = json.loads(EXAMPLE.read_text())
+        old = from_json(data, include_balanced=True)
+        report = from_json(data, include_paced=True)
+        self.assertEqual(report["schema_version"], 3)
+        self.assertEqual(tuple(report["policies"]), PACED_NAMES)
+        for key, value in old["policies"].items():
+            self.assertEqual(report["policies"][key], value)
+        self.assertEqual(report, from_json(data, include_balanced=True, include_paced=True))
+        paced = report["policies"]["paced_coverage"]
+        for row, ref in zip(paced["episodes"], old["policies"]["no_order"]["episodes"]):
+            self.assertEqual(row["seed"], ref["seed"])
+            self.assertEqual({k: v["demand"] for k, v in row["per_sku"].items()},
+                             {k: v["demand"] for k, v in ref["per_sku"].items()})
+        skus = skus_from_json(data["skus"])
+        policy = baseline_policies(skus, data["targets"], include_paced=True)["paced_coverage"]
+        for seed in range(10):
+            env = MultiSKUInventory(skus, daily_budget_cents=20, episode_budget_cents=41, seed=seed)
+            while not env.done:
+                day = env.step(policy(env.observation()))
+                self.assertLessEqual(day.purchase_spend_cents, 20)
+                self.assertGreaterEqual(day.remaining_episode_budget_cents, 0)
+        for invalid in (None, 1, "yes"):
+            with self.assertRaisesRegex(ValueError, "include_paced"):
+                from_json(data, include_paced=invalid)
+        cmd = [sys.executable, "-m", "src.budget_policy_eval", "--input", str(EXAMPLE),
+               "--include-paced"]
+        self.assertEqual(json.loads(subprocess.check_output(cmd, text=True)), report)
 
     def test_cli(self):
         cmd = [sys.executable, "-m", "src.budget_policy_eval", "--input"]

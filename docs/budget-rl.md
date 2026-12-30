@@ -375,3 +375,54 @@ spending traces are not retained, so the report does not independently
 verify the daily cap. Only metrics and provenance are uploaded by the
 workflow, not checkpoints. The existing dashboard does not parse this
 new report kind. Historical benchmark and manifest formats remain unchanged.
+
+## Optional horizon-paced coverage baseline
+
+The classical policy comparison supports an opt-in fifth heuristic,
+`paced_coverage`, alongside the four earlier policies:
+
+```bash
+python -m src.budget_policy_eval --input examples/budget-policy-comparison.json --include-paced
+```
+
+The policy retains balanced coverage's relative-target allocation and
+deterministic tie breaking, but uses a time-dependent spending allowance.
+For each SKU with a positive target and order cap, its last potentially
+useful order day is the horizon minus the shortest supported lead time.
+An actionable gap is positive, still within its order deadline, and
+can afford its first unit (including the fee) under the hard budgets.
+Let D be the number of decision days remaining through the earliest
+last order day among actionable gaps. The policy caps joint purchase spend at
+the minimum of the daily cap, remaining episode budget and ceiling of
+remaining episode budget divided by D. Unspent episode funds enter the
+following day's allowance; unused daily limits do not roll over.
+After a SKU's last potentially useful order day, its order gap is zero.
+If no actionable gaps remain, the joint order is zero. Gaps on their last
+possible order day are balanced first, then later gaps share any remaining
+allowance. The policy does not guarantee that all urgent gaps can be filled.
+
+The policy uses the known distribution support, inventory position,
+targets and current budgets, not sampled future outcomes. The same
+integer allocation routine enforces order caps and fixed fees, including
+zero-cost orders. Compared with unpaced coverage, the allowance may
+delay useful orders or leave money unused when fixed fees or late
+deliveries make purchases unattractive. An order placed before its
+deadline can still arrive late if its sampled lead time is longer than
+the minimum. This is a budget-pacing and service-coverage heuristic,
+not a guarantee of better service, spend utilization or optimal cost.
+
+The flag implies the balanced comparison and produces schema v3 with
+the same SKU service metrics as v2. Existing v1/v2 reports, policies,
+API defaults, training studies and dashboard behavior are unchanged.
+Read v3 JSON directly; it is not supported by the existing dashboard. The
+shared [simulation-work limit](budget-policy-baselines.md#input-and-output)
+counts both progressive allocation policies in this mode.
+
+For a future controlled research-profile comparison, reserve validation
+seeds 5,300,000–5,300,039 and final test seeds 5,400,000–5,400,039,
+separate from the prior allocation and mask pools. The five classical
+policies require no training; use the same 30-day three-SKU configuration,
+targets and budgets as the previous allocation experiment. Compare cost,
+aggregate and worst-SKU fill, macro fill, gap, purchase spend and budget
+compliance on matched episodes. Freeze settings before final testing.
+Neither reserved pool is evaluated by this implementation change.
