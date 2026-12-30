@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from src.budget_rl_benchmark import benchmark, _stats
+from src.budget_rl_benchmark import allocation_benchmark, benchmark, _stats
 from src.budget_policy_eval import compare_baselines
 from src.multi_sku_inventory import skus_from_json
 
@@ -60,6 +60,94 @@ class BudgetBenchmarkTests(unittest.TestCase):
             result["action_masking"] = "canonical_projected_orders_v1"
         (output / "results.json").write_text(json.dumps(result))
         return result
+
+    def allocation_trainer(self, data, output, *, algorithm, timesteps, agent_seed):
+        self.assertEqual(algorithm, "ppo")
+        result = self.fake_trainer(data, output, algorithm=algorithm, timesteps=timesteps,
+                                   agent_seed=agent_seed)
+        result.update(algorithm=algorithm, requested_timesteps=timesteps,
+                      agent_seed=agent_seed, input=data)
+        (output / "results.json").write_text(json.dumps(result))
+        return result
+
+    def test_allocation_matched_five_policy_summary(self):
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "allocation"
+            with patch("src.budget_rl_benchmark.train_and_evaluate",
+                       side_effect=self.allocation_trainer) as train:
+                report = allocation_benchmark(self.data, output, agent_seeds=(42, 43), timesteps=128)
+            self.assertEqual(train.call_count, 2)
+            self.assertEqual(report["kind"], "budget_inventory_allocation_benchmark")
+            self.assertEqual(tuple(report["baselines"]),
+                             ("no_order", "order_up_to", "shortage_priority", "balanced_coverage"))
+            self.assertEqual(list(report["algorithms"]), ["ppo"])
+            self.assertEqual(json.loads((output / "summary.json").read_text()), report)
+            ppo = report["algorithms"]["ppo"]
+            order_up_to = report["baselines"]["order_up_to"]
+            self.assertEqual(ppo["evaluated_episodes"], 4)
+            self.assertEqual(ppo["episode_budget_violations"], 0)
+            for key in ("mean_cost_cents", "unit_fill_rate", "minimum_sku_fill_rate",
+                        "macro_sku_fill_rate", "sku_fill_rate_gap"):
+                self.assertEqual(ppo[key]["mean"], order_up_to[key])
+            for key, rate in order_up_to["per_sku_fill_rates"].items():
+                self.assertEqual(ppo["per_sku_fill_rates"][key]["mean"], rate)
+            for name, base in report["baselines"].items():
+                self.assertEqual(base["evaluated_episodes"], 2)
+                self.assertEqual(base["episode_budget_violations"], 0)
+                self.assertEqual(ppo["paired_cost_delta_vs_baselines_cents"][name]["mean"],
+                                 order_up_to["mean_cost_cents"] - base["mean_cost_cents"])
+            for run in ppo["runs"]:
+                self.assertTrue((output / run["report"]).is_file())
+                self.assertLessEqual(run["max_episode_purchase_spend_cents"],
+                                     self.data["episode_budget_cents"])
+
+    def test_allocation_rejects_mismatched_reports(self):
+        def trainer(data, output, **kwargs):
+            result = self.allocation_trainer(data, output, **kwargs)
+            if problem == "steps":
+                result["actual_timesteps"] += 128
+            elif problem == "baseline":
+                result["evaluation"]["no_order"]["mean_cost_cents"] += 1
+            elif problem == "sku":
+                row = result["evaluation"]["ppo"]["episodes"][0]
+                row["per_sku"][next(iter(row["per_sku"]))]["demand"] += 1
+            elif problem == "budget":
+                result["evaluation"]["ppo"]["episodes"][0]["remaining_episode_budget_cents"] += 1
+            elif problem == "missing":
+                (output / "results.json").unlink()
+            else:
+                (output / "results.json").write_text("{}")
+            return result
+        with tempfile.TemporaryDirectory() as root:
+            for problem in ("steps", "baseline", "sku", "budget", "missing", "persisted"):
+                out = Path(root) / problem
+                with self.subTest(problem=problem), patch(
+                        "src.budget_rl_benchmark.train_and_evaluate", side_effect=trainer):
+                    with self.assertRaisesRegex(RuntimeError, "allocation"):
+                        allocation_benchmark(self.data, out, agent_seeds=(42, 43), timesteps=128)
+                    self.assertFalse((out / "summary.json").exists())
+
+    def test_allocation_invalid_settings_before_output(self):
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "run"
+            for data, seeds, steps in ((self.data, (1, 2), 129),
+                                       (self.data, (True, 2), 128),
+                                       ({**self.data, "eval_seeds": [7, 90]}, (1, 2), 128)):
+                with self.assertRaises(ValueError):
+                    allocation_benchmark(data, output, agent_seeds=seeds, timesteps=steps)
+                self.assertFalse(output.exists())
+
+    @unittest.skipUnless(TRAINING, "SB3 optional")
+    def test_real_allocation_comparison(self):
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "allocation"
+            report = allocation_benchmark(self.data, output, agent_seeds=(42, 43), timesteps=128)
+            ppo = report["algorithms"]["ppo"]
+            self.assertEqual(ppo["evaluated_episodes"], 4)
+            self.assertEqual(ppo["episode_budget_violations"], 0)
+            for run in ppo["runs"]:
+                self.assertEqual(run["actual_timesteps"], 128)
+                self.assertTrue((output / run["report"]).with_name("model.zip").is_file())
 
     def test_matched_summary(self):
         with tempfile.TemporaryDirectory() as root:
