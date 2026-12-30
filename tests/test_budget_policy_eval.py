@@ -6,7 +6,9 @@ import sys
 import tempfile
 import unittest
 
-from src.budget_policy_eval import baseline_policies, compare_baselines, from_json, NAMES
+from src.budget_policy_eval import (
+    BALANCED_NAMES, NAMES, baseline_policies, compare_baselines, from_json,
+)
 from src.multi_period_inventory import Receipt, ScheduleConfig
 from src.multi_sku_inventory import BudgetSKU, MultiSKUInventory, skus_from_json
 from src.stochastic_inventory import Distribution
@@ -120,6 +122,161 @@ class BudgetPolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "work budget"):
             compare_baselines(skus, {s.sku_id: 5 for s in skus}, daily_budget_cents=10,
                               episode_budget_cents=100, seeds=tuple(range(100)))
+
+    def test_balanced_coverage_shares_budget_and_charges_fee_once(self):
+        skus = (sku("B", shortage=20), sku("A"))
+        targets = {"A": 5, "B": 5}
+        policies = baseline_policies(skus, targets, include_balanced=True)
+        self.assertEqual(tuple(policies), BALANCED_NAMES)
+        env = MultiSKUInventory(skus, daily_budget_cents=19, episode_budget_cents=19, seed=42)
+        obs = env.observation()
+        self.assertEqual(policies["order_up_to"](obs), {"A": 5, "B": 0})
+        self.assertEqual(policies["balanced_coverage"](obs), {"A": 2, "B": 3})
+        self.assertEqual(policies["balanced_coverage"](obs),
+                         baseline_policies(tuple(reversed(skus)), targets, include_balanced=True)
+                         ["balanced_coverage"](obs))
+        self.assertEqual(env.step(policies["balanced_coverage"](obs)).purchase_spend_cents, 19)
+        self.assertEqual(policies["balanced_coverage"](env.observation()), {"A": 0, "B": 0})
+
+    def test_balanced_relative_coverage_and_tie_break(self):
+        skus = (sku("B"), sku("A"))
+        env = MultiSKUInventory(skus, daily_budget_cents=22, episode_budget_cents=22, seed=42)
+        policy = baseline_policies(skus, {"A": 4, "B": 8},
+                                   include_balanced=True)["balanced_coverage"]
+        self.assertEqual(policy(env.observation()), {"A": 2, "B": 4})
+        env = MultiSKUInventory(skus, daily_budget_cents=19, episode_budget_cents=19, seed=42)
+        policy = baseline_policies(skus, {"A": 5, "B": 5},
+                                   include_balanced=True)["balanced_coverage"]
+        self.assertEqual(policy(env.observation()), {"A": 3, "B": 2})
+
+    def test_balanced_pending_free_zero_target_and_order_cap(self):
+        skus = (sku("A", initial_stock=1, initial_receipts=(Receipt(2, 3),)),
+                sku("B"), sku("C", unit_order=0, fixed_order=0, max_order=3),
+                sku("D", unit_order=0, fixed_order=0))
+        targets = {"A": 6, "B": 6, "C": 6, "D": 0}
+        policy = baseline_policies(skus, targets, include_balanced=True)["balanced_coverage"]
+        env = MultiSKUInventory(skus, daily_budget_cents=100, episode_budget_cents=14, seed=42)
+        self.assertEqual(policy(env.observation()), {"A": 0, "B": 4, "C": 3, "D": 0})
+        self.assertEqual(env.step(policy(env.observation())).purchase_spend_cents, 14)
+        for bad in (1, None, "yes"):
+            with self.assertRaises(ValueError):
+                baseline_policies(skus, targets, include_balanced=bad)
+
+    def test_balanced_large_quantities_and_unaffordable_fee(self):
+        skus = (sku("A", fixed_order=100, unit_order=0, max_order=1_000_000),
+                sku("B", fixed_order=0, unit_order=0, max_order=1_000_000))
+        targets = {"A": 1_000_000, "B": 1_000_000}
+        env = MultiSKUInventory(skus, daily_budget_cents=1, episode_budget_cents=1, seed=1)
+        policy = baseline_policies(skus, targets, include_balanced=True)["balanced_coverage"]
+        self.assertEqual(policy(env.observation()), {"A": 0, "B": 1_000_000})
+        self.assertEqual(env.step(policy(env.observation())).purchase_spend_cents, 0)
+
+    def test_balanced_rounds_threshold_up_for_disparate_targets(self):
+        skus = (sku("A", max_order=1_000_000, unit_order=1, fixed_order=0),
+                sku("B", unit_order=1, fixed_order=0))
+        targets = {"A": 1_000_000, "B": 2}
+        env = MultiSKUInventory(skus, daily_budget_cents=500_003,
+                                episode_budget_cents=500_003, seed=1)
+        policy = baseline_policies(skus, targets, include_balanced=True)["balanced_coverage"]
+        orders = policy(env.observation())
+        self.assertEqual(orders, {"A": 500_001, "B": 2})
+        self.assertEqual(env.step(orders).purchase_spend_cents, 500_003)
+
+    def test_balanced_recomputes_after_unaffordable_threshold_increment(self):
+        # All next units initially cost <= budget, but not jointly. The
+        # expensive SKU blocks the first threshold; remaining funds must
+        # still be distributed across the other SKUs rather than first-fit.
+        skus = (sku("A", unit_order=8, fixed_order=0, shortage=30),
+                sku("B", unit_order=1, fixed_order=0, max_order=10),
+                sku("C", unit_order=1, fixed_order=0, max_order=10))
+        targets = {"A": 2, "B": 10, "C": 10}
+        env = MultiSKUInventory(skus, daily_budget_cents=11,
+                                episode_budget_cents=11, seed=1)
+        policy = baseline_policies(skus, targets, include_balanced=True)["balanced_coverage"]
+        self.assertEqual(policy(env.observation()), {"A": 1, "B": 2, "C": 1})
+        # If A's first unit is entirely unaffordable, B and C still share.
+        env = MultiSKUInventory(skus, daily_budget_cents=6,
+                                episode_budget_cents=6, seed=1)
+        orders = policy(env.observation())
+        self.assertEqual(orders, {"A": 0, "B": 3, "C": 3})
+        self.assertEqual(env.step(orders).purchase_spend_cents, 6)
+
+    def test_balanced_no_affordable_unfilled_gap_after_allocation(self):
+        skus = (sku("A", fixed_order=7, unit_order=2, max_order=8),
+                sku("B", fixed_order=3, unit_order=0, max_order=8),
+                sku("C", fixed_order=0, unit_order=5, max_order=5))
+        targets = {"A": 8, "B": 6, "C": 7}
+        policy = baseline_policies(skus, targets, include_balanced=True)["balanced_coverage"]
+        for budget in range(40):
+            env = MultiSKUInventory(skus, daily_budget_cents=budget,
+                                    episode_budget_cents=budget, seed=1)
+            orders = policy(env.observation())
+            day = env.step(orders)
+            for item in skus:
+                key, c = item.sku_id, item.config
+                if orders[key] < min(targets[key], c.max_order):
+                    cost = c.unit_order + (0 if orders[key] else c.fixed_order)
+                    self.assertGreater(cost, day.unused_daily_budget_cents)
+
+    def test_balanced_opt_in_report_preserves_legacy_and_matches_seeds(self):
+        data = json.loads(EXAMPLE.read_text())
+        before = copy.deepcopy(data)
+        legacy = from_json(data)
+        report = from_json(data, include_balanced=True)
+        self.assertEqual(data, before)
+        self.assertEqual(report["schema_version"], 2)
+        self.assertEqual(tuple(report["policies"]), BALANCED_NAMES)
+        self.assertEqual(report, from_json(data, include_balanced=True))
+        keys = ("per_sku_fill_rates", "minimum_sku_fill_rate",
+                "macro_sku_fill_rate", "sku_fill_rate_gap")
+        for name, result in report["policies"].items():
+            if name in NAMES:
+                self.assertEqual({k: v for k, v in result.items() if k not in keys},
+                                 legacy["policies"][name])
+            rates = result["per_sku_fill_rates"]
+            for key, rate in rates.items():
+                served = sum(row["per_sku"][key]["served"] for row in result["episodes"])
+                demand = sum(row["per_sku"][key]["demand"] for row in result["episodes"])
+                self.assertEqual(rate, served / demand if demand else None)
+            defined = [v for v in rates.values() if v is not None]
+            self.assertEqual(result["minimum_sku_fill_rate"], min(defined))
+            self.assertAlmostEqual(result["macro_sku_fill_rate"], sum(defined) / len(defined))
+            self.assertEqual(result["sku_fill_rate_gap"], max(defined) - min(defined))
+            for row, ref in zip(result["episodes"], legacy["policies"]["no_order"]["episodes"]):
+                self.assertEqual(row["seed"], ref["seed"])
+                self.assertEqual(row["demand"], ref["demand"])
+                self.assertLessEqual(row["purchase_spend_cents"], data["episode_budget_cents"])
+                self.assertEqual({k: v["demand"] for k, v in row["per_sku"].items()},
+                                 {k: v["demand"] for k, v in ref["per_sku"].items()})
+        self.assertEqual(from_json(data), legacy)
+        cmd = [sys.executable, "-m", "src.budget_policy_eval", "--input", str(EXAMPLE),
+               "--include-balanced"]
+        self.assertEqual(json.loads(subprocess.check_output(cmd, text=True)), report)
+
+    def test_balanced_daily_budget_and_undefined_service(self):
+        data = json.loads(EXAMPLE.read_text())
+        skus = skus_from_json(data["skus"])
+        policy = baseline_policies(skus, data["targets"], include_balanced=True)["balanced_coverage"]
+        for seed in range(10):
+            env = MultiSKUInventory(skus, daily_budget_cents=20, episode_budget_cents=41, seed=seed)
+            while not env.done:
+                day = env.step(policy(env.observation()))
+                self.assertLessEqual(day.purchase_spend_cents, 20)
+                self.assertGreaterEqual(day.remaining_episode_budget_cents, 0)
+        data["skus"][0]["demand"] = [{"value": 0, "weight": 1}]
+        undefined = data["skus"][0]["sku_id"]
+        for result in from_json(data, include_balanced=True)["policies"].values():
+            self.assertIsNone(result["per_sku_fill_rates"][undefined])
+            defined = [v for v in result["per_sku_fill_rates"].values() if v is not None]
+            self.assertEqual(result["minimum_sku_fill_rate"], min(defined))
+            self.assertAlmostEqual(result["macro_sku_fill_rate"], sum(defined) / len(defined))
+        for row in data["skus"]:
+            row["demand"] = [{"value": 0, "weight": 1}]
+        for result in from_json(data, include_balanced=True)["policies"].values():
+            self.assertTrue(all(v is None for v in result["per_sku_fill_rates"].values()))
+            self.assertIsNone(result["minimum_sku_fill_rate"])
+            self.assertIsNone(result["macro_sku_fill_rate"])
+            self.assertIsNone(result["sku_fill_rate_gap"])
 
     def test_cli(self):
         cmd = [sys.executable, "-m", "src.budget_policy_eval", "--input"]

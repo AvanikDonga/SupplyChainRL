@@ -282,3 +282,61 @@ favors the first policy named. Standard deviations describe agent-seed
 variability conditional on fixed episodes, not confidence intervals.
 The existing dashboard accepts v1 only; read v2 JSON directly for now.
 The completed [29 December 2026 Maskable PPO comparison](budget-study-results.md#state-aware-maskable-ppo-comparison--29-december-2026) records the measured validation and final test results, provenance and limitations. These pools have now been examined and are not fresh holdouts for future tuning. The generic benchmark accepts arbitrary valid input catalogs; the full 27-action requirement applies only to the controlled study wrapper.
+
+## Optional balanced-coverage baseline
+
+The classical comparison CLI supports a fourth policy, `balanced_coverage`,
+without changing the default three-policy v1 report:
+
+```bash
+python -m src.budget_policy_eval --input examples/budget-policy-comparison.json --include-balanced
+```
+
+The policy uses only current on-hand stock, outstanding receipts, fixed
+targets and the smaller of the daily and remaining episode purchase budgets.
+It progressively raises relative target coverage: in each phase, consider
+SKUs with an unfilled order gap and an affordable next unit, then find the
+highest affordable common threshold on an integer grid of one million levels
+plus zero. Required quantities round up so reachable targets actually meet
+the tested threshold, subject to per-SKU order and inventory-position limits.
+At the next unaffordable grid point, distribute at most one additional unit
+per candidate by lowest post-allocation position/target ratio, breaking ties
+by higher unit shortage cost then SKU ID. Recompute the threshold for the
+remaining affordable SKUs. Each phase fills a gap or makes at least one
+candidate unaffordable, so there are at most as many phases as SKUs; the
+search is independent of unit quantities and budget size. A zero target
+cannot receive an order, and a fixed fee is charged only once per SKU/day.
+The policy is a deterministic heuristic, not a proof of optimal allocation.
+
+This is a stock-coverage proxy, not a guarantee of balanced realized service.
+It does not forecast demand or optimize episode spending, shortage cost,
+lead-time risk, or terminal inventory. It may distribute purchases away
+from SKUs with higher shortage costs, and the common threshold is limited
+by integer rounding and order fees. Compare measured costs and service
+before drawing conclusions.
+
+The opt-in v2 classical report adds per-SKU fill rates (total served divided
+by total demand across matched evaluation episodes), their minimum,
+unweighted macro average, and max-minus-min gap. SKUs with zero demand
+have null rates and are excluded from these three aggregates; all three
+are null if no SKU has demand. Aggregate demand-weighted fill and all
+existing episode fields remain. The default CLI, API, RL training and
+historical benchmarks continue using the v1 policies and report format.
+The dashboard is not a v2 viewer; inspect the JSON directly.
+
+### Follow-up controlled allocation study
+
+For the next same-scenario comparison, reserve training scenarios
+4,200,000–4,200,031, validation scenarios 4,300,000–4,300,039 and final
+test scenarios 4,400,000–4,400,039. These are separate from the previous
+study pools. The allocation policy in this section has not been evaluated
+on these pools in this change. Freeze policy settings, targets, simulator
+costs and budgets before final testing; use five matched agent seeds
+(42–46) and 8,192 actual steps per learned model for the PPO reference.
+Compare the three existing classical policies, balanced coverage and PPO
+on identical evaluation episodes. Report mean episode cost, aggregate
+fill, per-SKU fill, minimum/macro fill, gap and budget compliance. Inspect
+validation results before any tuning and use the test pool only after
+freezing the selected configuration. Do not treat previously examined
+pools as fresh evidence. A smaller service gap alone is not success if
+all SKUs are poorly served; assess the cost and minimum-fill trade-off.

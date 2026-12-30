@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from fractions import Fraction
 from statistics import mean
 from typing import Callable
 
@@ -18,15 +19,85 @@ MAX_EPISODES = 100
 MAX_WORK = 5_000_000
 Policy = Callable[[PortfolioState], dict[str, int]]
 NAMES = ("no_order", "order_up_to", "shortage_priority")
+BALANCED_NAMES = (*NAMES, "balanced_coverage")
 
 
-def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int]) -> dict[str, Policy]:
+def _balanced_orders(ordered, targets, positions, gaps, remaining):
+    """Raise capped relative target coverage in bounded progressive phases.
+
+    Each phase uses a ceiling-rounded threshold and allocates at most one
+    extra unit per SKU at the next grid point. At least one active SKU then
+    reaches its cap or cannot afford its next unit, so there are at most
+    len(ordered) phases even for million-unit gaps.
+    """
+    result = {sku.sku_id: 0 for sku in ordered}
+
+    def next_cost(sku):
+        return sku.config.unit_order + (0 if result[sku.sku_id] else sku.config.fixed_order)
+
+    def spend(orders, active):
+        return sum(orders[sku.sku_id] * sku.config.unit_order
+                   + (sku.config.fixed_order
+                      if orders[sku.sku_id] and not result[sku.sku_id] else 0)
+                   for sku in active)
+
+    for _ in ordered:
+        active = tuple(sku for sku in ordered
+                       if result[sku.sku_id] < gaps[sku.sku_id] and next_cost(sku) <= remaining)
+        if not active:
+            return result
+
+        def at_threshold(level):
+            return {sku.sku_id: min(
+                gaps[sku.sku_id] - result[sku.sku_id],
+                max(0, (targets[sku.sku_id] * level + LIMIT - 1) // LIMIT
+                    - positions[sku.sku_id] - result[sku.sku_id]))
+                for sku in active}
+
+        low, high = 0, LIMIT
+        while low < high:
+            middle = (low + high + 1) // 2
+            if spend(at_threshold(middle), active) <= remaining:
+                low = middle
+            else:
+                high = middle - 1
+        additions = at_threshold(low)
+        remaining -= spend(additions, active)
+        for key, units in additions.items():
+            result[key] += units
+        if low == LIMIT:
+            return result  # All active gaps are filled at the full target.
+
+        # The next grid point costs more than the remaining funds. Since
+        # target <= LIMIT, each needed increment is exactly one unit.
+        # At least one of these units will be unaffordable by the end of
+        # this pass. Recompute the common threshold for the remaining SKUs
+        # rather than giving one SKU all of the leftover budget.
+        next_units = at_threshold(low + 1)
+        priority = sorted((sku for sku in active if next_units[sku.sku_id]),
+                          key=lambda sku: (
+                              Fraction(positions[sku.sku_id] + result[sku.sku_id],
+                                       targets[sku.sku_id]),
+                              -sku.config.shortage, sku.sku_id))
+        for sku in priority:
+            cost = next_cost(sku)
+            if cost <= remaining:
+                result[sku.sku_id] += 1
+                remaining -= cost
+    return result
+
+
+def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
+                      include_balanced: bool = False) -> dict[str, Policy]:
     """Build fixed-target heuristics that observe no future outcomes.
 
     The order-up-to policy allocates in SKU ID order; shortage priority uses
     descending requested quantity times unit shortage cost, then SKU ID.
     Both greedily buy up to each requested quantity subject to available funds.
+    The optional balanced policy first raises relative target coverage jointly.
     """
+    if type(include_balanced) is not bool:
+        raise ValueError("include_balanced must be a boolean")
     if type(skus) is not tuple or not 1 <= len(skus) <= MAX_SKUS:
         raise ValueError("provide 1–12 SKUs as a tuple")
     if any(not isinstance(sku, BudgetSKU) for sku in skus):
@@ -48,10 +119,11 @@ def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int]) -> d
         result = {sku.sku_id: 0 for sku in ordered}
         if mode == "no_order":
             return result
-        gaps = {}
+        gaps, positions = {}, {}
         for sku in ordered:
             item = states[sku.sku_id]
             position = item.on_hand + sum(receipt.units for receipt in item.pending)
+            positions[sku.sku_id] = position
             gaps[sku.sku_id] = min(sku.config.max_order, max(0, targets[sku.sku_id] - position),
                                    max(0, LIMIT - position))
         priority = ordered
@@ -59,6 +131,8 @@ def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int]) -> d
             priority = sorted(ordered, key=lambda sku: (
                 -gaps[sku.sku_id] * sku.config.shortage, sku.sku_id))
         remaining = min(state.daily_budget_cents, state.remaining_episode_budget_cents)
+        if mode == "balanced_coverage":
+            return _balanced_orders(ordered, targets, positions, gaps, remaining)
         for sku in priority:
             c = sku.config
             if not gaps[sku.sku_id] or remaining < c.fixed_order:
@@ -71,14 +145,15 @@ def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int]) -> d
                 remaining -= units * c.unit_order + c.fixed_order
         return result
 
-    return {name: (lambda obs, mode=name: allocate(obs, mode)) for name in NAMES}
+    names = BALANCED_NAMES if include_balanced else NAMES
+    return {name: (lambda obs, mode=name: allocate(obs, mode)) for name in names}
 
 
 def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
                       daily_budget_cents: int, episode_budget_cents: int,
-                      seeds: tuple[int, ...]) -> dict:
-    """Evaluate all three fixed policies against the same independent seed set."""
-    policies = baseline_policies(skus, targets)
+                      seeds: tuple[int, ...], include_balanced: bool = False) -> dict:
+    """Evaluate fixed policies against the same independent seed set."""
+    policies = baseline_policies(skus, targets, include_balanced=include_balanced)
     if type(seeds) is not tuple or not 1 <= len(seeds) <= MAX_EPISODES:
         raise ValueError("provide 1–100 evaluation seeds as a tuple")
     for seed in seeds:
@@ -90,6 +165,10 @@ def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
         raise ValueError("all SKUs must share a horizon")
     work = len(seeds) * horizon * len(policies) * sum(
         len(sku.demand.outcomes) + len(sku.lead_time.outcomes) + horizon + len(sku.config.initial_receipts) for sku in skus)
+    if include_balanced:
+        # Each progressive phase removes at least one active SKU. Account
+        # for the worst-case number of threshold evaluations and cost sums.
+        work += len(seeds) * horizon * len(skus)**2 * (2 * LIMIT.bit_length() + 8)
     if work > MAX_WORK:
         raise ValueError("comparison exceeds simulation-work budget")
     results = {}
@@ -120,20 +199,34 @@ def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
             "total_lost": demand - served,
             "unit_fill_rate": served / demand if demand else None,
         }
+        if include_balanced:
+            rates = {}
+            for sku in sorted(skus, key=lambda sku: sku.sku_id):
+                key = sku.sku_id
+                sku_demand = sum(row["per_sku"][key]["demand"] for row in episodes)
+                sku_served = sum(row["per_sku"][key]["served"] for row in episodes)
+                rates[key] = sku_served / sku_demand if sku_demand else None
+            defined = [rate for rate in rates.values() if rate is not None]
+            results[name].update(
+                per_sku_fill_rates=rates,
+                minimum_sku_fill_rate=min(defined) if defined else None,
+                macro_sku_fill_rate=mean(defined) if defined else None,
+                sku_fill_rate_gap=max(defined) - min(defined) if defined else None,
+            )
     reference = results["no_order"]["episodes"]
     for name, result in results.items():
         result["mean_paired_cost_delta_vs_no_order_cents"] = mean(
             row["total_cost_cents"] - base["total_cost_cents"]
             for row, base in zip(result["episodes"], reference))
     return {
-        "schema_version": 1, "kind": "budget_policy_comparison", "scenario_version": 1,
+        "schema_version": 2 if include_balanced else 1, "kind": "budget_policy_comparison", "scenario_version": 1,
         "seeds": list(seeds), "targets": dict(sorted(targets.items())),
         "daily_budget_cents": daily_budget_cents, "episode_budget_cents": episode_budget_cents,
         "policies": results,
     }
 
 
-def from_json(data: object) -> dict:
+def from_json(data: object, *, include_balanced: bool = False) -> dict:
     data = _object(data, {"skus", "targets", "daily_budget_cents",
                           "episode_budget_cents", "seeds"}, "input")
     seeds = data["seeds"]
@@ -141,19 +234,22 @@ def from_json(data: object) -> dict:
         raise ValueError("seeds must be a list of 1–100 entries")
     return compare_baselines(skus_from_json(data["skus"]), data["targets"],
                              daily_budget_cents=data["daily_budget_cents"],
-                             episode_budget_cents=data["episode_budget_cents"], seeds=tuple(seeds))
+                             episode_budget_cents=data["episode_budget_cents"], seeds=tuple(seeds),
+                             include_balanced=include_balanced)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, help="JSON policy comparison file")
+    parser.add_argument("--include-balanced", action="store_true",
+                        help="Compare balanced coverage and include SKU metrics (schema v2).")
     args = parser.parse_args()
     try:
         with open(args.input, "rb") as file:
             raw = file.read(MAX_INPUT_BYTES + 1)
         if len(raw) > MAX_INPUT_BYTES:
             raise ValueError("input exceeds 1 MB")
-        report = from_json(decode_procurement_json(raw))
+        report = from_json(decode_procurement_json(raw), include_balanced=args.include_balanced)
     except (ValueError, OSError, RecursionError) as exc:
         parser.error(str(exc))
     print(json.dumps(report, indent=2, allow_nan=False))
