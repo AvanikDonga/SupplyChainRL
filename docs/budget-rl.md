@@ -475,9 +475,11 @@ trainer defaults remain unchanged; the existing dashboard does not consume
 v4. The work estimate adds the fluid projections, lead-time weighted
 binary search and repeated ranking passes to the prior five-policy bound.
 
-Evaluate the fixed heuristic using fresh disjoint validation and final-test
-pools, prespecified before either run, with the same synthetic 30-day
-three-SKU settings and budgets as the paced study. The previous pools
-are consumed. Compare all six classical policies on matched seeds and
-check both purchasing caps, cost, aggregate and worst-SKU fill, and SKU
-service gap. No new research results are claimed by this implementation.
+The completed controlled comparison used validation seeds
+6,300,000–6,300,039 and final-test seeds 6,400,000–6,400,039, with the same
+synthetic 30-day three-SKU settings and budgets as the paced study.
+[Results, exact reproduction inputs and limitations](budget-study-results.md#demand--and-lead-time-aware-allocation-comparison--30-december-2026)
+show small descriptive improvements in cost and service relative to the
+active references. Both pools are now consumed; reruns reproduce the
+experiment rather than provide fresh tests. The default remains unchanged;
+broader robustness across configurations has not yet been established.
