@@ -675,3 +675,10 @@ claim real-world savings or statistical superiority from this study.
 Archive exact input/source provenance, compact episode-level data and
 summary metrics after both pools have completed. The existing defaults
 remain unchanged.
+
+The completed [seven-policy results](budget-study-results.md#prespecified-seven-policy-service-robustness-comparison--30-december-2026)
+compare both now-consumed pools; service-aware improves final-test worst-SKU
+fill versus demand-aware in five of seven profiles, with the largest gain
+under tight budgets, but remains below balanced coverage there and has
+higher cost. All 117,600 replayed decisions respected both purchasing caps.
+No default policy or release changes are made.
