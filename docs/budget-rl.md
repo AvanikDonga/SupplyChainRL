@@ -428,3 +428,56 @@ compliance on matched episodes. Freeze settings before final testing.
 Both pools have now been examined. Reruns reproduce the recorded experiment,
 not a fresh holdout. See the [30 December 2026 paced coverage results](budget-study-results.md#horizon-paced-coverage-comparison--30-december-2026)
 for exact input files, metrics, provenance and limitations.
+
+## Optional demand- and lead-time-aware allocation baseline
+
+The classical comparison additionally supports `demand_aware`, a sixth
+opt-in heuristic:
+
+```bash
+python -m src.budget_policy_eval --input examples/budget-policy-comparison.json --include-demand
+```
+
+For each SKU with a positive fixed-target gap, project the remaining days
+with weighted mean daily demand, actual on-hand stock and dated committed
+receipts, assuming no further orders. For each possible lead time, estimate
+the units a batch could serve as the minimum of its quantity and the
+projected cumulative lost units from its arrival day through the horizon.
+An arrival after the horizon contributes zero. Weight these capped
+shortage reductions by the full lead-time distribution and multiply by the
+unit shortage cost. Subtract unit purchase costs and the fixed order fee
+to obtain a forecast net benefit.
+
+Candidate quantities are capped by the same target gap, SKU order cap and
+inventory-position limit as the earlier policies. The forecast gross
+benefit is concave in batch size, so a binary search finds the last unit
+with strictly positive marginal benefit after unit purchase cost.
+Skip batches whose net benefit after the fixed fee is nonpositive.
+Rank feasible batches by positive net benefit per purchasing cent (free,
+beneficial batches first), then absolute net benefit, then ascending SKU ID.
+After each purchase, recompute other batches' affordable quantities and
+net benefits using the remaining minimum of daily and episode funds.
+Each SKU is selected at most once per decision. Exact integer-scaled demand
+and benefit arithmetic and rational ranking avoid floating-point ties.
+
+The mean-demand projection is an approximation, not an expectation over
+all stochastic demand trajectories. It ignores holding costs, future
+replenishment decisions and the opportunity cost of spending scarce
+episode funds today. A fixed target can still restrict useful orders when
+late receipts occupy inventory position. A further limitation is greedy
+batch ranking rather than a globally optimal joint allocation. This
+heuristic makes no claim of cost or service improvement. It observes no
+sampled current/future demand or lead time.
+
+The flag implies all five previous policies and returns schema v4 with the
+same per-SKU service metrics as v3. Schemas v1–v3 and API, dashboard and
+trainer defaults remain unchanged; the existing dashboard does not consume
+v4. The work estimate adds the fluid projections, lead-time weighted
+binary search and repeated ranking passes to the prior five-policy bound.
+
+Evaluate the fixed heuristic using fresh disjoint validation and final-test
+pools, prespecified before either run, with the same synthetic 30-day
+three-SKU settings and budgets as the paced study. The previous pools
+are consumed. Compare all six classical policies on matched seeds and
+check both purchasing caps, cost, aggregate and worst-SKU fill, and SKU
+service gap. No new research results are claimed by this implementation.

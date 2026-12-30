@@ -1,4 +1,6 @@
 import copy
+from fractions import Fraction
+import random
 import json
 from pathlib import Path
 import subprocess
@@ -8,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from src.budget_policy_eval import (
-    BALANCED_NAMES, NAMES, PACED_NAMES, baseline_policies, compare_baselines, from_json,
+    BALANCED_NAMES, DEMAND_NAMES, NAMES, PACED_NAMES, baseline_policies, compare_baselines, from_json,
 )
 from src.multi_period_inventory import Receipt, ScheduleConfig
 from src.multi_sku_inventory import BudgetSKU, MultiSKUInventory, skus_from_json
@@ -411,6 +413,169 @@ class BudgetPolicyTests(unittest.TestCase):
         cmd = [sys.executable, "-m", "src.budget_policy_eval", "--input", str(EXAMPLE),
                "--include-paced"]
         self.assertEqual(json.loads(subprocess.check_output(cmd, text=True)), report)
+
+    def test_demand_lead_distribution_and_cost_priority(self):
+        # B's rare timely arrival cannot justify the purchase despite
+        # its higher shortage penalty; A has a guaranteed timely arrival.
+        fast = BudgetSKU("A", sku("A", unit_order=2, fixed_order=0).config,
+                         Distribution(((3, 1),)), Distribution(((1, 1),)))
+        slow = BudgetSKU("B", sku("B", shortage=20, unit_order=2, fixed_order=0).config,
+                         Distribution(((3, 1),)), Distribution(((1, 1), (4, 99))))
+        skus = (slow, fast)
+        targets = {"A": 6, "B": 6}
+        env = MultiSKUInventory(skus, daily_budget_cents=12, episode_budget_cents=12, seed=1)
+        policy = baseline_policies(skus, targets, include_demand=True)["demand_aware"]
+        self.assertEqual(policy(env.observation()), {"A": 6, "B": 0})
+        self.assertEqual(policy(env.observation()),
+                         baseline_policies(tuple(reversed(skus)), targets, include_demand=True)
+                         ["demand_aware"](env.observation()))
+
+    def test_demand_fractional_marginal_and_terminal_arrival(self):
+        # Mean demand is 1.5 units; at day 3 a lead-1 order can only
+        # serve day 4. The second unit's margin is 0.5*10 - 6 < 0.
+        item = BudgetSKU("A", sku("A", unit_order=6, fixed_order=0).config,
+                         Distribution(((1, 1), (2, 1))), Distribution(((1, 1),)))
+        env = MultiSKUInventory((item,), daily_budget_cents=100,
+                                episode_budget_cents=100, seed=1)
+        policy = baseline_policies((item,), {"A": 8}, include_demand=True)["demand_aware"]
+        for _ in range(2):
+            env.step({"A": 0})
+        orders = policy(env.observation())
+        self.assertEqual(orders, {"A": 1})
+        env.step(orders)
+        self.assertEqual(policy(env.observation()), {"A": 0})
+
+    def test_demand_dated_receipts_and_zero_demand(self):
+        # The same five committed units have different value if they
+        # arrive early versus after the horizon. Both leave a gap of 3.
+        for due, expected in ((2, 1), (5, 3)):
+            with self.subTest(due=due):
+                item = BudgetSKU("A", sku("A", initial_receipts=(Receipt(due, 5),),
+                                           unit_order=1, fixed_order=0).config,
+                                 Distribution(((2, 1),)), Distribution(((1, 1),)))
+                env = MultiSKUInventory((item,), daily_budget_cents=100,
+                                        episode_budget_cents=100, seed=1)
+                policy = baseline_policies((item,), {"A": 8}, include_demand=True)["demand_aware"]
+                self.assertEqual(policy(env.observation()), {"A": expected})
+        item = BudgetSKU("A", sku("A", unit_order=0, fixed_order=0).config,
+                         Distribution(((0, 1),)), L)
+        env = MultiSKUInventory((item,), daily_budget_cents=0, episode_budget_cents=0, seed=1)
+        self.assertEqual(baseline_policies((item,), {"A": 8}, include_demand=True)
+                         ["demand_aware"](env.observation()), {"A": 0})
+
+    def test_demand_rescores_fixed_fee_and_free_orders(self):
+        # A has highest value/cost and takes 6 cents. B's remaining
+        # affordable single unit cannot cover its fixed fee; C is free.
+        a = sku("A", shortage=30, unit_order=3, fixed_order=0)
+        b = sku("B", shortage=3, unit_order=1, fixed_order=3)
+        c = sku("C", unit_order=0, fixed_order=0)
+        skus = (b, c, a)
+        targets = {"A": 2, "B": 4, "C": 3}
+        env = MultiSKUInventory(skus, daily_budget_cents=10, episode_budget_cents=10, seed=1)
+        policy = baseline_policies(skus, targets, include_demand=True)["demand_aware"]
+        self.assertEqual(policy(env.observation()), {"A": 2, "B": 0, "C": 3})
+        self.assertEqual(env.step(policy(env.observation())).purchase_spend_cents, 6)
+
+    def test_demand_large_quantities_and_inventory_cap(self):
+        config = sku("A", horizon=2, initial_stock=2, max_order=1_000_000,
+                     unit_order=0, fixed_order=0).config
+        item = BudgetSKU("A", config, Distribution(((1_000_000, 1),)),
+                         Distribution(((1, 1),)))
+        env = MultiSKUInventory((item,), daily_budget_cents=0, episode_budget_cents=0, seed=1)
+        policy = baseline_policies((item,), {"A": 1_000_000}, include_demand=True)["demand_aware"]
+        orders = policy(env.observation())
+        self.assertEqual(orders, {"A": 999_998})
+        self.assertEqual(env.step(orders).purchase_spend_cents, 0)
+
+    def test_demand_single_sku_matches_exhaustive_fluid_oracle(self):
+        # Independently replay each affordable quantity and lead outcome
+        # rather than relying on the suffix-loss formula or binary search.
+        rng = random.Random(20261230)
+        for case in range(60):
+            c = ScheduleConfig(horizon=5, initial_stock=rng.randrange(5),
+                               max_order=8, holding=1, shortage=rng.randrange(1, 12),
+                               unit_order=rng.randrange(6), fixed_order=rng.randrange(5),
+                               initial_receipts=(Receipt(rng.randrange(1, 7), rng.randrange(1, 5)),))
+            d = Distribution(((1, rng.randrange(1, 5)), (4, rng.randrange(1, 5))))
+            l = Distribution(((1, rng.randrange(1, 5)), (3, rng.randrange(1, 5)), (5, 1)))
+            item = BudgetSKU("A", c, d, l)
+            target, budget = rng.randrange(12), rng.randrange(25)
+            env = MultiSKUInventory((item,), daily_budget_cents=budget,
+                                    episode_budget_cents=budget, seed=case)
+            obs = env.observation()
+            state = dict(obs.items)["A"]
+            mean_demand = Fraction(sum(v*w for v, w in d.outcomes),
+                                   sum(w for _, w in d.outcomes))
+
+            def served(q, lead):
+                stock, total = Fraction(state.on_hand), Fraction(0)
+                for day in range(state.next_day, c.horizon + 1):
+                    stock += sum(r.units for r in state.pending if r.due_day == day)
+                    if day == state.next_day + lead:
+                        stock += q
+                    fill = min(stock, mean_demand)
+                    total += fill
+                    stock -= fill
+                return total
+
+            gap = min(c.max_order, max(0, target - state.on_hand
+                                       - sum(r.units for r in state.pending)))
+            best, best_net = 0, Fraction(0)
+            for q in range(1, gap + 1):
+                cost = c.fixed_order + q*c.unit_order
+                if cost > budget:
+                    continue
+                gain = sum(w*(served(q, lead) - served(0, lead)) for lead, w in l.outcomes)
+                net = gain*c.shortage/sum(w for _, w in l.outcomes) - cost
+                if net > best_net:
+                    best, best_net = q, net
+            policy = baseline_policies((item,), {"A": target},
+                                       include_demand=True)["demand_aware"]
+            self.assertEqual(policy(obs), {"A": best}, case)
+
+    def test_demand_report_preserves_earlier_modes_and_matches_seeds(self):
+        data = json.loads(EXAMPLE.read_text())
+        old = from_json(data, include_paced=True)
+        report = from_json(data, include_demand=True)
+        self.assertEqual(report["schema_version"], 4)
+        self.assertEqual(tuple(report["policies"]), DEMAND_NAMES)
+        self.assertEqual({k: report["policies"][k] for k in PACED_NAMES}, old["policies"])
+        self.assertEqual(report, from_json(data, include_demand=True, include_paced=True,
+                                           include_balanced=True))
+        self.assertEqual(report, from_json({**data, "skus": list(reversed(data["skus"]))},
+                                           include_demand=True))
+        for row, ref in zip(report["policies"]["demand_aware"]["episodes"],
+                            old["policies"]["no_order"]["episodes"]):
+            self.assertEqual(row["seed"], ref["seed"])
+            self.assertEqual({k: v["demand"] for k, v in row["per_sku"].items()},
+                             {k: v["demand"] for k, v in ref["per_sku"].items()})
+        skus = skus_from_json(data["skus"])
+        policy = baseline_policies(skus, data["targets"], include_demand=True)["demand_aware"]
+        for seed in range(10):
+            env = MultiSKUInventory(skus, daily_budget_cents=20, episode_budget_cents=41, seed=seed)
+            while not env.done:
+                day = env.step(policy(env.observation()))
+                self.assertLessEqual(day.purchase_spend_cents, 20)
+                self.assertGreaterEqual(day.remaining_episode_budget_cents, 0)
+        for bad in (1, None, "yes"):
+            with self.assertRaisesRegex(ValueError, "include_demand"):
+                from_json(data, include_demand=bad)
+        cmd = [sys.executable, "-m", "src.budget_policy_eval", "--input", str(EXAMPLE),
+               "--include-demand"]
+        self.assertEqual(json.loads(subprocess.check_output(cmd, text=True)), report)
+
+    def test_demand_work_limit_includes_projection_and_search(self):
+        skus = tuple(sku(str(i), horizon=30) for i in range(6))
+        targets = {item.sku_id: 5 for item in skus}
+        with patch("src.budget_policy_eval.MultiSKUInventory",
+                   side_effect=RuntimeError("simulation started")) as engine:
+            with self.assertRaisesRegex(ValueError, "work budget"):
+                compare_baselines(skus, targets, daily_budget_cents=20, episode_budget_cents=50,
+                                  seeds=tuple(range(37)), include_demand=True)
+            engine.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, "simulation started"):
+                compare_baselines(skus, targets, daily_budget_cents=20, episode_budget_cents=50,
+                                  seeds=tuple(range(25)), include_demand=True)
 
     def test_cli(self):
         cmd = [sys.executable, "-m", "src.budget_policy_eval", "--input"]
