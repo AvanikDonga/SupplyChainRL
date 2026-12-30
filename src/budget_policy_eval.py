@@ -23,48 +23,67 @@ BALANCED_NAMES = (*NAMES, "balanced_coverage")
 
 
 def _balanced_orders(ordered, targets, positions, gaps, remaining):
-    """Maximize a common capped target-coverage threshold, then spend residual funds.
+    """Raise capped relative target coverage in bounded progressive phases.
 
-    The integer search has at most LIMIT.bit_length() iterations, independent
-    of requested quantities or budget. A cap can prevent a SKU reaching the
-    common threshold; residual funds are assigned by lowest resulting coverage.
+    Each phase uses a ceiling-rounded threshold and allocates at most one
+    extra unit per SKU at the next grid point. At least one active SKU then
+    reaches its cap or cannot afford its next unit, so there are at most
+    len(ordered) phases even for million-unit gaps.
     """
-    def at_threshold(level):
-        return {sku.sku_id: min(gaps[sku.sku_id],
-                                max(0, targets[sku.sku_id] * level // LIMIT
-                                    - positions[sku.sku_id]))
-                for sku in ordered}
+    result = {sku.sku_id: 0 for sku in ordered}
 
-    def spend(orders):
+    def next_cost(sku):
+        return sku.config.unit_order + (0 if result[sku.sku_id] else sku.config.fixed_order)
+
+    def spend(orders, active):
         return sum(orders[sku.sku_id] * sku.config.unit_order
-                   + (sku.config.fixed_order if orders[sku.sku_id] else 0)
-                   for sku in ordered)
+                   + (sku.config.fixed_order
+                      if orders[sku.sku_id] and not result[sku.sku_id] else 0)
+                   for sku in active)
 
-    low, high = 0, LIMIT
-    while low < high:
-        middle = (low + high + 1) // 2
-        if spend(at_threshold(middle)) <= remaining:
-            low = middle
-        else:
-            high = middle - 1
-    result = at_threshold(low)
-    remaining -= spend(result)
-    priority = sorted((sku for sku in ordered if gaps[sku.sku_id] > result[sku.sku_id]),
-                      key=lambda sku: (
-                          Fraction(positions[sku.sku_id] + result[sku.sku_id],
-                                   targets[sku.sku_id]),
-                          -sku.config.shortage, sku.sku_id))
-    for sku in priority:
-        key, c = sku.sku_id, sku.config
-        fee = 0 if result[key] else c.fixed_order
-        if remaining < fee:
-            continue
-        gap = gaps[key] - result[key]
-        affordable = (remaining - fee) // c.unit_order if c.unit_order else gap
-        units = min(gap, affordable)
-        if units:
+    for _ in ordered:
+        active = tuple(sku for sku in ordered
+                       if result[sku.sku_id] < gaps[sku.sku_id] and next_cost(sku) <= remaining)
+        if not active:
+            return result
+
+        def at_threshold(level):
+            return {sku.sku_id: min(
+                gaps[sku.sku_id] - result[sku.sku_id],
+                max(0, (targets[sku.sku_id] * level + LIMIT - 1) // LIMIT
+                    - positions[sku.sku_id] - result[sku.sku_id]))
+                for sku in active}
+
+        low, high = 0, LIMIT
+        while low < high:
+            middle = (low + high + 1) // 2
+            if spend(at_threshold(middle), active) <= remaining:
+                low = middle
+            else:
+                high = middle - 1
+        additions = at_threshold(low)
+        remaining -= spend(additions, active)
+        for key, units in additions.items():
             result[key] += units
-            remaining -= fee + units * c.unit_order
+        if low == LIMIT:
+            return result  # All active gaps are filled at the full target.
+
+        # The next grid point costs more than the remaining funds. Since
+        # target <= LIMIT, each needed increment is exactly one unit.
+        # At least one of these units will be unaffordable by the end of
+        # this pass. Recompute the common threshold for the remaining SKUs
+        # rather than giving one SKU all of the leftover budget.
+        next_units = at_threshold(low + 1)
+        priority = sorted((sku for sku in active if next_units[sku.sku_id]),
+                          key=lambda sku: (
+                              Fraction(positions[sku.sku_id] + result[sku.sku_id],
+                                       targets[sku.sku_id]),
+                              -sku.config.shortage, sku.sku_id))
+        for sku in priority:
+            cost = next_cost(sku)
+            if cost <= remaining:
+                result[sku.sku_id] += 1
+                remaining -= cost
     return result
 
 
@@ -147,7 +166,9 @@ def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
     work = len(seeds) * horizon * len(policies) * sum(
         len(sku.demand.outcomes) + len(sku.lead_time.outcomes) + horizon + len(sku.config.initial_receipts) for sku in skus)
     if include_balanced:
-        work += len(seeds) * horizon * len(skus) * (LIMIT.bit_length() + 2)
+        # Each progressive phase removes at least one active SKU. Account
+        # for the worst-case number of threshold evaluations and cost sums.
+        work += len(seeds) * horizon * len(skus)**2 * (2 * LIMIT.bit_length() + 8)
     if work > MAX_WORK:
         raise ValueError("comparison exceeds simulation-work budget")
     results = {}
