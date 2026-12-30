@@ -149,6 +149,22 @@ def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
     return {name: (lambda obs, mode=name: allocate(obs, mode)) for name in names}
 
 
+def sku_service_metrics(episodes: list[dict], sku_ids: tuple[str, ...]) -> dict:
+    """Demand-weighted rate within each SKU, with equal-weight SKU summaries."""
+    rates = {}
+    for key in sku_ids:
+        demand = sum(row["per_sku"][key]["demand"] for row in episodes)
+        served = sum(row["per_sku"][key]["served"] for row in episodes)
+        rates[key] = served / demand if demand else None
+    defined = [rate for rate in rates.values() if rate is not None]
+    return {
+        "per_sku_fill_rates": rates,
+        "minimum_sku_fill_rate": min(defined) if defined else None,
+        "macro_sku_fill_rate": mean(defined) if defined else None,
+        "sku_fill_rate_gap": max(defined) - min(defined) if defined else None,
+    }
+
+
 def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
                       daily_budget_cents: int, episode_budget_cents: int,
                       seeds: tuple[int, ...], include_balanced: bool = False) -> dict:
@@ -200,19 +216,7 @@ def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
             "unit_fill_rate": served / demand if demand else None,
         }
         if include_balanced:
-            rates = {}
-            for sku in sorted(skus, key=lambda sku: sku.sku_id):
-                key = sku.sku_id
-                sku_demand = sum(row["per_sku"][key]["demand"] for row in episodes)
-                sku_served = sum(row["per_sku"][key]["served"] for row in episodes)
-                rates[key] = sku_served / sku_demand if sku_demand else None
-            defined = [rate for rate in rates.values() if rate is not None]
-            results[name].update(
-                per_sku_fill_rates=rates,
-                minimum_sku_fill_rate=min(defined) if defined else None,
-                macro_sku_fill_rate=mean(defined) if defined else None,
-                sku_fill_rate_gap=max(defined) - min(defined) if defined else None,
-            )
+            results[name].update(sku_service_metrics(episodes, tuple(sorted(targets))))
     reference = results["no_order"]["episodes"]
     for name, result in results.items():
         result["mean_paired_cost_delta_vs_no_order_cents"] = mean(
