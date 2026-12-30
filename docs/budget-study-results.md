@@ -698,3 +698,131 @@ different demand, lead-time, budget and target settings and fresh disjoint
 seed pools, then compare cost and service across matched scenarios.
 Both new pools have been examined and no longer constitute untouched
 tests for future tuning.
+
+
+## Prespecified seven-profile robustness comparison — 30 December 2026
+
+[PR #63](https://github.com/AvanikDonga/SupplyChainRL/pull/63) froze seven
+synthetic configurations and a six-policy comparison protocol before any
+of its evaluation scenarios were run. The experiment used exact source
+blobs of merge commit `95a69cd26a3b4149692e0f63a1a76876ef42a63a`,
+Python 3.12.16 and the unchanged
+[protocol fixture](../examples/budget-robustness.json). Validation seeds
+7,300,000–7,300,039 and final-test seeds 7,400,000–7,400,039 were used with
+no tuning or selection between pools. Within each profile and pool, all six
+policies see matched SKU demand and lead-time draws. The profiles share
+seed labels but have different settings and are not independent replications;
+the reported counts of profile wins are descriptive.
+
+### Reproduction and archived evidence
+
+```bash
+python -m src.budget_robustness --input examples/budget-robustness.json --validate-only
+python -m src.budget_robustness --input examples/budget-robustness.json --pool validation > robustness-validation.json
+python -m src.budget_robustness --input examples/budget-robustness.json --pool test > robustness-test.json
+```
+
+Both complete report files were reproduced byte for byte on a second run.
+They contain full episode/per-SKU summaries and may be generated locally;
+they are not committed because of their size. The compact archive contains:
+
+- [Summary and paired statistics](benchmarks/2026-12-30-robustness/summary.json):
+  all 84 profile/pool/policy aggregate rows, per-SKU and macro fill, minimum
+  fill, service gaps, purchasing spend and maximum daily/episode spend,
+  plus 70 demand-aware-versus-reference paired cost summaries (mean,
+  sample SD, and counts lower/equal/higher).
+- [Episode metrics](benchmarks/2026-12-30-robustness/episodes.csv):
+  3,360 rows with pool/profile/policy/seed, realized total cost, purchase
+  spend, maximum daily spend, remaining episode balance, breach counts
+  and per-SKU demand/served units. These are selected synthetic metrics,
+  not full daily trajectories. All aggregate and paired summary statistics
+  were independently recomputed from these compact episode rows.
+
+SHA-256 covers exact file bytes, including trailing newlines:
+
+| File | SHA-256 |
+| --- | --- |
+| Protocol fixture | `ae60f90a92c351ab0ceb270a703160386c4abafc80aa24949428c620cf64f4c6` |
+| Validation CLI report | `62fbe70b1617f9341c538766a22a9056d1096e4a11beb5c37c537540f6570949` |
+| Final-test CLI report | `be6b4c263a1c00c9dd94b561a7c3c79f1812617cf971a1310b9f19f95730eb46` |
+| Compact episode CSV | `377cffa81f8aed9b075ff8fd77c48a0760383e8b3f36cda60f7654bea94e80a3` |
+| Compact summary JSON | `e3a52d3c84333364828cbae846af1b68b4deccf36aec4f1f6c2c3a3711fd027a` |
+
+### Profile-specific results
+
+Cost is mean synthetic cents per episode (lower is better). Fill metrics
+are computed over all 40 matched episodes for each policy within a
+profile. The demand-aware cost difference compares against the lowest-cost
+*other* policy within that profile and pool; negative favors demand-aware.
+The references are selected descriptively after observation, not as a
+predeclared statistical test. Winners use unrounded metrics.
+
+| Pool | Profile | Demand-aware cost | Best other cost policy | Cost difference (%) | Highest aggregate fill | Highest minimum-SKU fill | Highest macro fill |
+| --- | --- | ---: | --- | ---: | --- | --- | --- |
+| validation | reference | 276,245.88 | Shortage priority | +0.046% | Demand-aware | Demand-aware | Shortage priority |
+| validation | higher_demand | 543,714.88 | Order-up-to | -0.071% | Demand-aware | Shortage priority | Demand-aware |
+| validation | volatile_demand | 280,067.25 | Order-up-to | -0.076% | Order-up-to | Balanced coverage | Shortage priority |
+| validation | longer_lead | 298,616.12 | Balanced coverage | -1.608% | Order-up-to | Order-up-to | Balanced coverage |
+| validation | tight_budget | 318,479.12 | Order-up-to | -0.318% | Order-up-to | Balanced coverage | Shortage priority |
+| validation | relaxed_budget | 237,671.25 | Order-up-to | +0.044% | Order-up-to | Demand-aware | Order-up-to |
+| validation | combined_stress | 597,357.12 | Shortage priority | -0.019% | Order-up-to | Balanced coverage | Demand-aware |
+| test | reference | 273,705.88 | Shortage priority | -0.041% | Demand-aware | Demand-aware | Shortage priority |
+| test | higher_demand | 541,329.12 | Order-up-to | -0.061% | Order-up-to | Balanced coverage | Demand-aware |
+| test | volatile_demand | 280,453.75 | Order-up-to | -0.030% | Order-up-to | Balanced coverage | Shortage priority |
+| test | longer_lead | 298,388.25 | Balanced coverage | -1.700% | Order-up-to | Order-up-to | Balanced coverage |
+| test | tight_budget | 315,892.88 | Order-up-to | -0.327% | Order-up-to | Balanced coverage | Shortage priority |
+| test | relaxed_budget | 237,101.00 | Order-up-to | -0.509% | Demand-aware | Demand-aware | Demand-aware |
+| test | combined_stress | 596,474.62 | Shortage priority | +0.071% | Order-up-to | Balanced coverage | Demand-aware |
+
+The final-test service tradeoffs are shown explicitly below. Values are
+pooled unit fill percentages within each profile; the best alternative
+may be different for aggregate and minimum-SKU fill.
+
+| Profile | Demand-aware aggregate fill | Best other aggregate fill | Demand-aware minimum fill | Best other minimum fill |
+| --- | ---: | ---: | ---: | ---: |
+| reference | 69.16% | 69.09% (Order-up-to) | 65.10% | 64.66% (Order-up-to) |
+| higher_demand | 48.13% | 48.22% (Order-up-to) | 30.68% | 42.14% (Balanced coverage) |
+| volatile_demand | 68.33% | 68.41% (Order-up-to) | 62.78% | 63.11% (Balanced coverage) |
+| longer_lead | 60.92% | 61.29% (Order-up-to) | 58.28% | 58.48% (Order-up-to) |
+| tight_budget | 58.22% | 59.07% (Order-up-to) | 30.25% | 48.33% (Balanced coverage) |
+| relaxed_budget | 81.77% | 81.70% (Order-up-to) | 81.26% | 81.06% (Order-up-to) |
+| combined_stress | 35.59% | 35.70% (Order-up-to) | 28.39% | 32.40% (Balanced coverage) |
+
+### Interpretation and limits
+
+- Demand-aware has the lowest mean cost in five of seven validation
+  profiles and six of seven final-test profiles. The final-test longest-lead
+  configuration shows the largest cost improvement against the cheapest
+  alternative: 1.70% below balanced coverage, with lower cost in 33 of 40
+  paired episodes. Under combined stress, demand-aware costs about 0.07%
+  more than shortage priority and costs more in 25 of 40 paired episodes. Differences in the other cost
+  comparisons are small; sample SDs in the archive quantify episode-level
+  variability, not confidence intervals.
+- On the final test, demand-aware leads aggregate and minimum-SKU fill
+  only in the reference and relaxed-budget profiles. Under tight budgets,
+  its worst-SKU fill is 18.08 percentage points below balanced coverage;
+  under higher demand it is 11.46 points below balanced coverage.
+  Cost leadership is not equivalent to service or equity leadership.
+  The macro-fill winner also varies by profile.
+- Replayed every one of the 3,360 policy-episodes and 100,800 decisions,
+  checking exact matched daily demand within each profile, all episode
+  totals and both purchasing caps. Zero daily or episode budget violations
+  occurred. All maxima are in the compact archive. Per-day trajectories
+  are not archived; this is a simulator replay consistency check rather
+  than an independent operational audit.
+- These are descriptive results on seven fixed, synthetic configurations
+  with shared seed labels across profiles, rather than an independent
+  sample of real-world settings. The fixed targets were not reoptimized,
+  and the combined-stress profile is not a factorial estimate.
+  Neither statistical superiority, real-world savings, nor operational
+  readiness is established.
+
+### Next research direction
+
+Retain demand-aware as an optional cost-aware baseline. Investigate a
+separate, opt-in service-constrained or service-aware allocation rule that
+protects the worst-SKU fill under scarce budgets, comparing against both
+demand-aware and balanced coverage without sacrificing cost unchecked.
+Prespecify its service objective and fresh validation/final-test pools;
+none of the prior examined pools, including these robustness pools, is
+an untouched test for future tuning. No policy defaults are changed.
