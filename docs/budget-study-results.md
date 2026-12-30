@@ -826,3 +826,95 @@ demand-aware and balanced coverage without sacrificing cost unchecked.
 Prespecify its service objective and fresh validation/final-test pools;
 none of the prior examined pools, including these robustness pools, is
 an untouched test for future tuning. No policy defaults are changed.
+
+## Prespecified seven-policy service robustness comparison — 30 December 2026
+
+This study evaluates the optional `service_aware` allocation introduced in
+PR #65, with the fresh protocol prespecified and merged in PR #66. All
+seven classical policies are evaluated using the same configurations as the
+six-policy robustness study, with no policy or target changes between
+validation and final test. Source commit: `03743fd0726649e139aae4f40e6829074046b52e`;
+Python 3.12.16; [input](../examples/budget-service-robustness.json).
+Validation seeds 8,300,000–8,300,039; final-test seeds 8,400,000–8,400,039.
+Both pools are now consumed. These are fresh stochastic draws in known
+synthetic scenarios, not previously unseen configurations.
+
+Reproduce the two examined pools using the exact source commit:
+
+```bash
+python -m src.budget_robustness --input examples/budget-service-robustness.json --include-service --pool validation > service-validation.json
+python -m src.budget_robustness --input examples/budget-service-robustness.json --include-service --pool test > service-test.json
+```
+
+The compact [summary JSON](benchmarks/2026-12-30-service-robustness/summary.json)
+contains all seven policies' per-profile mean cost and spend, aggregate,
+macro and minimum-SKU fill, service gap, per-SKU fill, maximum daily and
+episode spend, and matched per-seed cost differences (mean, sample SD,
+lower/equal/higher counts) against service-aware. The
+[episode CSV](benchmarks/2026-12-30-service-robustness/episodes.csv) preserves
+3,920 selected episode records with cost, spend, budget maxima/balance,
+breach counts and each SKU's demand/served units. The complete CLI reports
+are reproducible, not checked into the repository. All 98 policy/profile/pool
+groups were independently reconciled from the compact CSV; sample SDs
+are descriptive variability, not confidence intervals.
+
+| File | SHA-256 |
+| --- | --- |
+| Protocol fixture | `d06875b1906bb2852aae6edc19992b4929406794380632a934e40aaeab3570df` |
+| Validation CLI report | `eb57e98e1b682121d5d42913514752ac09e03ce607b4ffd4822333921b0fbe63` |
+| Final-test CLI report | `2adcaf3ecc0773e4d596dbf1c5b82f9dec78519fc3f365fc2e2acec8c7aa21ce` |
+| Compact episode CSV | `9496381359b306e2b65f17ad12c30905009991a6564d162453ffdac5bd19bb2c` |
+| Compact summary JSON | `78b6b3ad64f0b7974cc8841e116cd4247af5733b80132243995f1664fc1cab40` |
+
+### Primary service and cost comparisons
+
+Worst-SKU fill is the minimum of pooled per-SKU served/demand ratios
+within a profile, across 40 seeds. Deltas are service-aware minus the
+named reference; positive fill (percentage points) and negative cost
+(synthetic cents per episode) favor service-aware. All comparisons use
+unrounded data; displayed values are rounded.
+
+| Pool | Profile | Service-aware minimum fill | Δ vs demand-aware (pp) | Δ vs balanced (pp) | Δ cost vs demand-aware (cents) | Δ cost vs balanced (cents) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| validation | combined_stress | 33.02% | +4.94 | -0.11 | +9,271.00 | +1,660.25 |
+| validation | higher_demand | 40.72% | +9.23 | -1.16 | +6,857.88 | +743.00 |
+| validation | longer_lead | 58.26% | -0.80 | -0.07 | -193.75 | -4,955.00 |
+| validation | reference | 65.77% | +0.31 | +0.77 | +3,324.75 | +75.50 |
+| validation | relaxed_budget | 80.71% | -0.73 | +1.37 | +716.12 | -798.75 |
+| validation | tight_budget | 44.55% | +14.32 | -4.76 | +12,925.25 | +4,152.12 |
+| validation | volatile_demand | 64.29% | +1.32 | +0.28 | +4,505.38 | +426.38 |
+| test | combined_stress | 33.43% | +5.00 | +0.05 | +9,091.88 | +1,733.75 |
+| test | higher_demand | 41.58% | +9.71 | -0.67 | +6,976.25 | +354.75 |
+| test | longer_lead | 58.82% | -0.92 | +0.45 | -704.75 | -4,444.25 |
+| test | reference | 66.39% | +0.16 | +0.37 | +3,370.62 | +287.50 |
+| test | relaxed_budget | 81.26% | -1.05 | +0.46 | +277.38 | -1,148.25 |
+| test | tight_budget | 45.13% | +11.14 | -5.56 | +12,473.12 | +3,841.12 |
+| test | volatile_demand | 67.24% | +2.40 | +0.65 | +4,263.50 | +509.88 |
+
+### Findings and limits
+
+- Service-aware improves minimum-SKU fill versus demand-aware in five of
+  seven validation and five of seven final-test profiles. Against balanced
+  coverage it improves three validation and five final-test profiles.
+  The final-test higher-demand and tight-budget gains versus demand-aware
+  are 9.71 and 11.14 percentage points, respectively, with mean cost 1.31%
+  and 4.04% higher. Tight-budget minimum fill remains 5.56 points below
+  balanced coverage, with cost 1.21% higher. Under higher demand it remains
+  0.67 points below balanced coverage.
+- Service-aware has the lowest mean cost of all seven policies in the
+  longer-lead profile in both pools, but costs more than demand-aware in
+  six of seven profiles in each pool. It leads minimum-SKU fill in the
+  reference and volatile-demand profiles in both pools, and combined stress
+  in final test. It does not universally dominate either reference policy.
+- All 3,920 episodes and 117,600 daily portfolio decisions were replayed
+  against the same source and frozen input. Matched daily demand, every
+  episode's per-SKU and portfolio totals, and both purchasing caps were
+  reconciled. Zero daily or episode purchasing-cap breaches occurred.
+  Replay verifies simulator consistency rather than independent real-world
+  operational performance; full daily traces are not archived.
+- The study is descriptive, with identical seed labels across profiles,
+  fixed targets, and seven synthetic configurations. Neither statistical
+  superiority, operational readiness, nor real-world savings is established.
+  Preserve the existing default and all optional comparators. Future
+  iterations require another fresh prespecified pool, rather than treating
+  these examined seeds as untouched evaluation data.
