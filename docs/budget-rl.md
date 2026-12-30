@@ -630,3 +630,48 @@ The seven-profile fixture from PR #63 is already consumed; its opt-in
 preflight can validate work limits but must not be treated as a fresh
 holdout. No new performance results are claimed here, and existing
 trainer, dashboard and API defaults remain unchanged.
+
+### Prespecified seven-policy service robustness study
+
+The [service robustness protocol](../examples/budget-service-robustness.json)
+freezes the seven configurations of the earlier robustness study unchanged,
+including all targets, distributions, initial receipts and budgets. Only
+its seed pools differ: validation 8,300,000–8,300,039 and final test
+8,400,000–8,400,039. These disjoint ranges have not been evaluated for this
+study. The seven policies, including the service-aware implementation,
+are fixed before either pool is run; no tuning or target optimization
+between pools is planned. The initial six-policy robustness outcomes
+motivated the new heuristic, so this is a fresh stochastic comparison on
+known synthetic configurations, not a test on previously unseen scenarios.
+
+Preflight without consuming either pool:
+
+```bash
+python -m src.budget_robustness --input examples/budget-service-robustness.json --include-service --validate-only
+```
+
+After independent review of the frozen protocol, evaluate validation and
+then final test using the same reviewed source and input:
+
+```bash
+python -m src.budget_robustness --input examples/budget-service-robustness.json --include-service --pool validation > service-validation.json
+python -m src.budget_robustness --input examples/budget-service-robustness.json --include-service --pool test > service-test.json
+```
+
+The study plans 1,960 policy-episodes per pool (3,920 total, 117,600 daily
+portfolio decisions). Use aligned seeds across policies within each profile.
+The primary service measure is worst-SKU fill (minimum of the pooled
+per-SKU served/demand ratios). Compare service-aware against both
+balanced coverage and demand-aware using absolute percentage-point
+changes in this measure and mean episode cost differences. Report each
+profile and both pools separately; report all seven policies with mean
+cost, aggregate and macro fill, worst-SKU fill, service gap, purchase
+spend and paired per-seed cost differences and sample variability. Replay
+all decisions to check both purchasing caps, demand matching and report
+reconciliation. Report unfavorable as well as favorable outcomes;
+no minimum improvement is assumed and there is no policy switch based on
+validation. Do not treat the profiles as independent replications or
+claim real-world savings or statistical superiority from this study.
+Archive exact input/source provenance, compact episode-level data and
+summary metrics after both pools have completed. The existing defaults
+remain unchanged.
