@@ -1,0 +1,2310 @@
+{
+  "schema_version": 1,
+  "source_commit": "95a69cd26a3b4149692e0f63a1a76876ef42a63a",
+  "python": "3.12.16",
+  "input_path": "examples/budget-robustness.json",
+  "input_sha256": "ae60f90a92c351ab0ceb270a703160386c4abafc80aa24949428c620cf64f4c6",
+  "report_sha256": {
+    "validation": "62fbe70b1617f9341c538766a22a9056d1096e4a11beb5c37c537540f6570949",
+    "test": "be6b4c263a1c00c9dd94b561a7c3c79f1812617cf971a1310b9f19f95730eb46"
+  },
+  "pools": {
+    "validation": {
+      "seeds": [
+        7300000,
+        7300001,
+        7300002,
+        7300003,
+        7300004,
+        7300005,
+        7300006,
+        7300007,
+        7300008,
+        7300009,
+        7300010,
+        7300011,
+        7300012,
+        7300013,
+        7300014,
+        7300015,
+        7300016,
+        7300017,
+        7300018,
+        7300019,
+        7300020,
+        7300021,
+        7300022,
+        7300023,
+        7300024,
+        7300025,
+        7300026,
+        7300027,
+        7300028,
+        7300029,
+        7300030,
+        7300031,
+        7300032,
+        7300033,
+        7300034,
+        7300035,
+        7300036,
+        7300037,
+        7300038,
+        7300039
+      ],
+      "profiles": {
+        "combined_stress": {
+          "daily_budget_cents": 4500,
+          "episode_budget_cents": 84000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 740435.375,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.05170953505995631,
+              "per_sku_fill_rates": {
+                "A": 0.0477754553598089,
+                "B": 0.06080707573244887,
+                "C": 0.04660194174757282
+              },
+              "minimum_sku_fill_rate": 0.04660194174757282,
+              "macro_sku_fill_rate": 0.051728157613276864,
+              "sku_fill_rate_gap": 0.01420513398487605,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 598629.25,
+              "mean_purchase_spend_cents": 83903.75,
+              "unit_fill_rate": 0.3582668390317835,
+              "per_sku_fill_rates": {
+                "A": 0.38827510699711354,
+                "B": 0.3785240464344942,
+                "C": 0.2712621359223301
+              },
+              "minimum_sku_fill_rate": 0.2712621359223301,
+              "macro_sku_fill_rate": 0.346020429784646,
+              "sku_fill_rate_gap": 0.11701297107478342,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 597473.25,
+              "mean_purchase_spend_cents": 83823.75,
+              "unit_fill_rate": 0.3371818303392324,
+              "per_sku_fill_rates": {
+                "A": 0.3074549616801035,
+                "B": 0.369126589275843,
+                "C": 0.3502912621359223
+              },
+              "minimum_sku_fill_rate": 0.3074549616801035,
+              "macro_sku_fill_rate": 0.34229093769728963,
+              "sku_fill_rate_gap": 0.06167162759573952,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 604687.375,
+              "mean_purchase_spend_cents": 83873.75,
+              "unit_fill_rate": 0.3340168501760799,
+              "per_sku_fill_rates": {
+                "A": 0.3316412859560068,
+                "B": 0.3384466556108347,
+                "C": 0.33242718446601943
+              },
+              "minimum_sku_fill_rate": 0.3316412859560068,
+              "macro_sku_fill_rate": 0.3341717086776203,
+              "sku_fill_rate_gap": 0.00680536965482792,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 619204.875,
+              "mean_purchase_spend_cents": 83818.75,
+              "unit_fill_rate": 0.31520527793875097,
+              "per_sku_fill_rates": {
+                "A": 0.31591519856673633,
+                "B": 0.31357103372028744,
+                "C": 0.31611650485436893
+              },
+              "minimum_sku_fill_rate": 0.31357103372028744,
+              "macro_sku_fill_rate": 0.3152009123804642,
+              "sku_fill_rate_gap": 0.0025454711340814895,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 3950,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 597357.125,
+              "mean_purchase_spend_cents": 83881.25,
+              "unit_fill_rate": 0.35733071813845674,
+              "per_sku_fill_rates": {
+                "A": 0.3788195481238181,
+                "B": 0.3825317855168601,
+                "C": 0.28
+              },
+              "minimum_sku_fill_rate": 0.28,
+              "macro_sku_fill_rate": 0.3471171112135594,
+              "sku_fill_rate_gap": 0.1025317855168601,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -143078.25,
+              "sample_sd_cents": 1416.2661047582758,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -1272.125,
+              "sample_sd_cents": 1136.2127190577994,
+              "lower": 34,
+              "equal": 0,
+              "higher": 6
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -116.125,
+              "sample_sd_cents": 1748.5398624684042,
+              "lower": 20,
+              "equal": 0,
+              "higher": 20
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -7330.25,
+              "sample_sd_cents": 1604.2507437174368,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -21847.75,
+              "sample_sd_cents": 5304.861455693501,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        },
+        "higher_demand": {
+          "daily_budget_cents": 6000,
+          "episode_budget_cents": 112000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 738323.25,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.05189227878679431,
+              "per_sku_fill_rates": {
+                "A": 0.04809137360985873,
+                "B": 0.060882800608828,
+                "C": 0.046638165565487756
+              },
+              "minimum_sku_fill_rate": 0.046638165565487756,
+              "macro_sku_fill_rate": 0.051870779928058164,
+              "sku_fill_rate_gap": 0.014244635043340247,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 544099.875,
+              "mean_purchase_spend_cents": 111845,
+              "unit_fill_rate": 0.480450926008768,
+              "per_sku_fill_rates": {
+                "A": 0.5502454663861337,
+                "B": 0.5061574650615747,
+                "C": 0.3089778468713564
+              },
+              "minimum_sku_fill_rate": 0.3089778468713564,
+              "macro_sku_fill_rate": 0.4551269261063549,
+              "sku_fill_rate_gap": 0.24126761951477732,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 545725.75,
+              "mean_purchase_spend_cents": 111868.75,
+              "unit_fill_rate": 0.44233694193432943,
+              "per_sku_fill_rates": {
+                "A": 0.43462578899909826,
+                "B": 0.4429223744292237,
+                "C": 0.4564710454722114
+              },
+              "minimum_sku_fill_rate": 0.43462578899909826,
+              "macro_sku_fill_rate": 0.4446730696335111,
+              "sku_fill_rate_gap": 0.02184525647311314,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 550029.25,
+              "mean_purchase_spend_cents": 111875,
+              "unit_fill_rate": 0.44613939339715486,
+              "per_sku_fill_rates": {
+                "A": 0.46738803727081457,
+                "B": 0.43545039435450394,
+                "C": 0.419937815779246
+              },
+              "minimum_sku_fill_rate": 0.419937815779246,
+              "macro_sku_fill_rate": 0.4409254158015215,
+              "sku_fill_rate_gap": 0.04745022149156858,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 570521.125,
+              "mean_purchase_spend_cents": 111860,
+              "unit_fill_rate": 0.4184933345262593,
+              "per_sku_fill_rates": {
+                "A": 0.44083759142370504,
+                "B": 0.40265670402656706,
+                "C": 0.3973960357559269
+              },
+              "minimum_sku_fill_rate": 0.3973960357559269,
+              "macro_sku_fill_rate": 0.4136301104020663,
+              "sku_fill_rate_gap": 0.04344155566777813,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4750,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 543714.875,
+              "mean_purchase_spend_cents": 111832.5,
+              "unit_fill_rate": 0.48049566073186006,
+              "per_sku_fill_rates": {
+                "A": 0.5486424205991384,
+                "B": 0.5075411650754117,
+                "C": 0.31033812670034977
+              },
+              "minimum_sku_fill_rate": 0.31033812670034977,
+              "macro_sku_fill_rate": 0.45550723745829996,
+              "sku_fill_rate_gap": 0.2383042938987886,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -194608.375,
+              "sample_sd_cents": 1484.0011695257676,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -385,
+              "sample_sd_cents": 563.8364465530217,
+              "lower": 25,
+              "equal": 9,
+              "higher": 6
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -2010.875,
+              "sample_sd_cents": 1493.4415972803154,
+              "lower": 37,
+              "equal": 0,
+              "higher": 3
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -6314.375,
+              "sample_sd_cents": 1653.8142345607916,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -26806.25,
+              "sample_sd_cents": 7549.419891960455,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        },
+        "longer_lead": {
+          "daily_budget_cents": 6000,
+          "episode_budget_cents": 112000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 462668.125,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.07654744621882012,
+              "per_sku_fill_rates": {
+                "A": 0.06331618519984171,
+                "B": 0.09115392583385125,
+                "C": 0.08739985433357611
+              },
+              "minimum_sku_fill_rate": 0.06331618519984171,
+              "macro_sku_fill_rate": 0.0806233217890897,
+              "sku_fill_rate_gap": 0.02783774063400954,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 303800.375,
+              "mean_purchase_spend_cents": 111876.25,
+              "unit_fill_rate": 0.6171307905503497,
+              "per_sku_fill_rates": {
+                "A": 0.5942487798443478,
+                "B": 0.6310337683861612,
+                "C": 0.655863073561544
+              },
+              "minimum_sku_fill_rate": 0.5942487798443478,
+              "macro_sku_fill_rate": 0.627048540597351,
+              "sku_fill_rate_gap": 0.06161429371719629,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 308412.625,
+              "mean_purchase_spend_cents": 111858.75,
+              "unit_fill_rate": 0.5990497558400423,
+              "per_sku_fill_rates": {
+                "A": 0.5561271600052764,
+                "B": 0.6146674953387197,
+                "C": 0.690094683175528
+              },
+              "minimum_sku_fill_rate": 0.5561271600052764,
+              "macro_sku_fill_rate": 0.6202964461731747,
+              "sku_fill_rate_gap": 0.13396752317025162,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 303496,
+              "mean_purchase_spend_cents": 111886.25,
+              "unit_fill_rate": 0.6112577537283885,
+              "per_sku_fill_rates": {
+                "A": 0.5781559161060547,
+                "B": 0.6171535114978247,
+                "C": 0.6922796795338675
+              },
+              "minimum_sku_fill_rate": 0.5781559161060547,
+              "macro_sku_fill_rate": 0.6291963690459156,
+              "sku_fill_rate_gap": 0.11412376342781283,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 5950,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 310920.75,
+              "mean_purchase_spend_cents": 107252.5,
+              "unit_fill_rate": 0.5869077471294708,
+              "per_sku_fill_rates": {
+                "A": 0.5558633425669437,
+                "B": 0.5904288377874456,
+                "C": 0.6664238892935178
+              },
+              "minimum_sku_fill_rate": 0.5558633425669437,
+              "macro_sku_fill_rate": 0.6042386898826357,
+              "sku_fill_rate_gap": 0.11056054672657412,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 111950,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 298616.125,
+              "mean_purchase_spend_cents": 103261.25,
+              "unit_fill_rate": 0.6107298403061898,
+              "per_sku_fill_rates": {
+                "A": 0.5905553357076903,
+                "B": 0.619432359643671,
+                "C": 0.651128914785142
+              },
+              "minimum_sku_fill_rate": 0.5905553357076903,
+              "macro_sku_fill_rate": 0.6203722033788345,
+              "sku_fill_rate_gap": 0.060573579077451756,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 111750,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -164052,
+              "sample_sd_cents": 9161.998774201049,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -5184.25,
+              "sample_sd_cents": 4470.005528304962,
+              "lower": 33,
+              "equal": 1,
+              "higher": 6
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -9796.5,
+              "sample_sd_cents": 6996.0739173060665,
+              "lower": 38,
+              "equal": 0,
+              "higher": 2
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -4879.875,
+              "sample_sd_cents": 6166.499494009173,
+              "lower": 32,
+              "equal": 0,
+              "higher": 8
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -12304.625,
+              "sample_sd_cents": 6045.899901999702,
+              "lower": 39,
+              "equal": 0,
+              "higher": 1
+            }
+          }
+        },
+        "reference": {
+          "daily_budget_cents": 6000,
+          "episode_budget_cents": 112000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 462668.125,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.07654744621882012,
+              "per_sku_fill_rates": {
+                "A": 0.06331618519984171,
+                "B": 0.09115392583385125,
+                "C": 0.08739985433357611
+              },
+              "minimum_sku_fill_rate": 0.06331618519984171,
+              "macro_sku_fill_rate": 0.0806233217890897,
+              "sku_fill_rate_gap": 0.02783774063400954,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 276760.125,
+              "mean_purchase_spend_cents": 111872.5,
+              "unit_fill_rate": 0.6895209185693546,
+              "per_sku_fill_rates": {
+                "A": 0.6962142197599261,
+                "B": 0.7049927491195359,
+                "C": 0.6438455935906774
+              },
+              "minimum_sku_fill_rate": 0.6438455935906774,
+              "macro_sku_fill_rate": 0.6816841874900464,
+              "sku_fill_rate_gap": 0.06114715552885852,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 276119.5,
+              "mean_purchase_spend_cents": 111841.25,
+              "unit_fill_rate": 0.6708459812590735,
+              "per_sku_fill_rates": {
+                "A": 0.6343490304709142,
+                "B": 0.6871762999792832,
+                "C": 0.7428987618353969
+              },
+              "minimum_sku_fill_rate": 0.6343490304709142,
+              "macro_sku_fill_rate": 0.6881413640951981,
+              "sku_fill_rate_gap": 0.10854973136448276,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 279182.25,
+              "mean_purchase_spend_cents": 111896.25,
+              "unit_fill_rate": 0.6697241652369011,
+              "per_sku_fill_rates": {
+                "A": 0.6513652552433716,
+                "B": 0.6693598508390305,
+                "C": 0.721048798252003
+              },
+              "minimum_sku_fill_rate": 0.6513652552433716,
+              "macro_sku_fill_rate": 0.6805913014448017,
+              "sku_fill_rate_gap": 0.06968354300863133,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 5950,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 300425.125,
+              "mean_purchase_spend_cents": 111843.75,
+              "unit_fill_rate": 0.6224759139501121,
+              "per_sku_fill_rates": {
+                "A": 0.6104735523018071,
+                "B": 0.6072094468614045,
+                "C": 0.6824471959213402
+              },
+              "minimum_sku_fill_rate": 0.6072094468614045,
+              "macro_sku_fill_rate": 0.6333767316948506,
+              "sku_fill_rate_gap": 0.07523774905993563,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4700,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 276245.875,
+              "mean_purchase_spend_cents": 111885,
+              "unit_fill_rate": 0.6897188861026792,
+              "per_sku_fill_rates": {
+                "A": 0.6952908587257618,
+                "B": 0.7025067329604309,
+                "C": 0.6518572469045885
+              },
+              "minimum_sku_fill_rate": 0.6518572469045885,
+              "macro_sku_fill_rate": 0.6832182795302604,
+              "sku_fill_rate_gap": 0.05064948605584241,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -186422.25,
+              "sample_sd_cents": 2244.246761307906,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -514.25,
+              "sample_sd_cents": 579.5837918669498,
+              "lower": 28,
+              "equal": 11,
+              "higher": 1
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": 126.375,
+              "sample_sd_cents": 1222.765878748164,
+              "lower": 19,
+              "equal": 0,
+              "higher": 21
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -2936.375,
+              "sample_sd_cents": 1357.1321513699584,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -24179.25,
+              "sample_sd_cents": 6107.215000644939,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        },
+        "relaxed_budget": {
+          "daily_budget_cents": 7500,
+          "episode_budget_cents": 140000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 462668.125,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.07654744621882012,
+              "per_sku_fill_rates": {
+                "A": 0.06331618519984171,
+                "B": 0.09115392583385125,
+                "C": 0.08739985433357611
+              },
+              "minimum_sku_fill_rate": 0.06331618519984171,
+              "macro_sku_fill_rate": 0.0806233217890897,
+              "sku_fill_rate_gap": 0.02783774063400954,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 237565.625,
+              "mean_purchase_spend_cents": 139867.5,
+              "unit_fill_rate": 0.8181338260525274,
+              "per_sku_fill_rates": {
+                "A": 0.8125577100646353,
+                "B": 0.8195566604516262,
+                "C": 0.8310269482884195
+              },
+              "minimum_sku_fill_rate": 0.8125577100646353,
+              "macro_sku_fill_rate": 0.821047106268227,
+              "sku_fill_rate_gap": 0.018469238223784212,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 7450,
+              "max_episode_spend_cents": 140000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 239082.25,
+              "mean_purchase_spend_cents": 139881.25,
+              "unit_fill_rate": 0.8086973736307246,
+              "per_sku_fill_rates": {
+                "A": 0.7868355098271996,
+                "B": 0.81562046819971,
+                "C": 0.8568827385287692
+              },
+              "minimum_sku_fill_rate": 0.7868355098271996,
+              "macro_sku_fill_rate": 0.8197795721852262,
+              "sku_fill_rate_gap": 0.07004722870156954,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 7450,
+              "max_episode_spend_cents": 140000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 238609.5,
+              "mean_purchase_spend_cents": 139873.75,
+              "unit_fill_rate": 0.8116668866305926,
+              "per_sku_fill_rates": {
+                "A": 0.7981796596755045,
+                "B": 0.8094054278019474,
+                "C": 0.8528769118718136
+              },
+              "minimum_sku_fill_rate": 0.7981796596755045,
+              "macro_sku_fill_rate": 0.8201539997830884,
+              "sku_fill_rate_gap": 0.054697252196309054,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 7450,
+              "max_episode_spend_cents": 140000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 260213.125,
+              "mean_purchase_spend_cents": 139422.5,
+              "unit_fill_rate": 0.7658703972548502,
+              "per_sku_fill_rates": {
+                "A": 0.7604537659939322,
+                "B": 0.7520198881292729,
+                "C": 0.8051711580480699
+              },
+              "minimum_sku_fill_rate": 0.7520198881292729,
+              "macro_sku_fill_rate": 0.7725482707237583,
+              "sku_fill_rate_gap": 0.05315126991879704,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 7450,
+              "max_episode_spend_cents": 140000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 237671.25,
+              "mean_purchase_spend_cents": 139318.75,
+              "unit_fill_rate": 0.8172099775636795,
+              "per_sku_fill_rates": {
+                "A": 0.8130853449413006,
+                "B": 0.8166563082660038,
+                "C": 0.8295702840495266
+              },
+              "minimum_sku_fill_rate": 0.8130853449413006,
+              "macro_sku_fill_rate": 0.819770645752277,
+              "sku_fill_rate_gap": 0.016484939108226015,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 7450,
+              "max_episode_spend_cents": 140000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -224996.875,
+              "sample_sd_cents": 8793.774363040988,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": 105.625,
+              "sample_sd_cents": 1771.3656138190424,
+              "lower": 17,
+              "equal": 13,
+              "higher": 10
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -1411,
+              "sample_sd_cents": 3376.8731174389795,
+              "lower": 27,
+              "equal": 0,
+              "higher": 13
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -938.25,
+              "sample_sd_cents": 2866.927809363634,
+              "lower": 27,
+              "equal": 0,
+              "higher": 13
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -22541.875,
+              "sample_sd_cents": 8043.005058346646,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        },
+        "tight_budget": {
+          "daily_budget_cents": 4500,
+          "episode_budget_cents": 84000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 462668.125,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.07654744621882012,
+              "per_sku_fill_rates": {
+                "A": 0.06331618519984171,
+                "B": 0.09115392583385125,
+                "C": 0.08739985433357611
+              },
+              "minimum_sku_fill_rate": 0.06331618519984171,
+              "macro_sku_fill_rate": 0.0806233217890897,
+              "sku_fill_rate_gap": 0.02783774063400954,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 319494.75,
+              "mean_purchase_spend_cents": 83875,
+              "unit_fill_rate": 0.5863138445294972,
+              "per_sku_fill_rates": {
+                "A": 0.6640284922833399,
+                "B": 0.6442925212347214,
+                "C": 0.26984705025491623
+              },
+              "minimum_sku_fill_rate": 0.26984705025491623,
+              "macro_sku_fill_rate": 0.5260560212576592,
+              "sku_fill_rate_gap": 0.3941814420284237,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 320012.5,
+              "mean_purchase_spend_cents": 83852.5,
+              "unit_fill_rate": 0.5038933614887159,
+              "per_sku_fill_rates": {
+                "A": 0.40799366838148,
+                "B": 0.5713693805676403,
+                "C": 0.6500364166059723
+              },
+              "minimum_sku_fill_rate": 0.40799366838148,
+              "macro_sku_fill_rate": 0.5431331551850309,
+              "sku_fill_rate_gap": 0.24204274822449234,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 327356.25,
+              "mean_purchase_spend_cents": 83868.75,
+              "unit_fill_rate": 0.5120100303550218,
+              "per_sku_fill_rates": {
+                "A": 0.494525788154597,
+                "B": 0.505489952351357,
+                "C": 0.5717407137654771
+              },
+              "minimum_sku_fill_rate": 0.494525788154597,
+              "macro_sku_fill_rate": 0.523918818090477,
+              "sku_fill_rate_gap": 0.07721492561088006,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 344365,
+              "mean_purchase_spend_cents": 83858.75,
+              "unit_fill_rate": 0.47743170120100303,
+              "per_sku_fill_rates": {
+                "A": 0.4662973222530009,
+                "B": 0.4642635177128651,
+                "C": 0.5313182811361981
+              },
+              "minimum_sku_fill_rate": 0.4642635177128651,
+              "macro_sku_fill_rate": 0.4872930403673547,
+              "sku_fill_rate_gap": 0.06705476342333294,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 3800,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 318479.125,
+              "mean_purchase_spend_cents": 83873.75,
+              "unit_fill_rate": 0.5801768509964366,
+              "per_sku_fill_rates": {
+                "A": 0.6385701094842369,
+                "B": 0.6434638491816863,
+                "C": 0.30772032046613257
+              },
+              "minimum_sku_fill_rate": 0.30772032046613257,
+              "macro_sku_fill_rate": 0.5299180930440186,
+              "sku_fill_rate_gap": 0.33574352871555374,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -144189,
+              "sample_sd_cents": 1667.3682625853603,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -1015.625,
+              "sample_sd_cents": 778.2435742731423,
+              "lower": 36,
+              "equal": 0,
+              "higher": 4
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -1533.375,
+              "sample_sd_cents": 1914.841289366181,
+              "lower": 29,
+              "equal": 0,
+              "higher": 11
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -8877.125,
+              "sample_sd_cents": 1470.8430721693996,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -25885.875,
+              "sample_sd_cents": 5764.5866139844065,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        },
+        "volatile_demand": {
+          "daily_budget_cents": 6000,
+          "episode_budget_cents": 112000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 464855,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.07615046281100243,
+              "per_sku_fill_rates": {
+                "A": 0.06276971361318164,
+                "B": 0.09098428453267163,
+                "C": 0.08727272727272728
+              },
+              "minimum_sku_fill_rate": 0.06276971361318164,
+              "macro_sku_fill_rate": 0.08034224180619351,
+              "sku_fill_rate_gap": 0.028214570919489992,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 280280.25,
+              "mean_purchase_spend_cents": 111847.5,
+              "unit_fill_rate": 0.6884395719818814,
+              "per_sku_fill_rates": {
+                "A": 0.6902053092716098,
+                "B": 0.7212572373862697,
+                "C": 0.6258181818181818
+              },
+              "minimum_sku_fill_rate": 0.6258181818181818,
+              "macro_sku_fill_rate": 0.6790935761586872,
+              "sku_fill_rate_gap": 0.09543905556808785,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 5950,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 282235.375,
+              "mean_purchase_spend_cents": 111852.5,
+              "unit_fill_rate": 0.6657913739906781,
+              "per_sku_fill_rates": {
+                "A": 0.6278279063685105,
+                "B": 0.6976840363937138,
+                "C": 0.7152727272727273
+              },
+              "minimum_sku_fill_rate": 0.6278279063685105,
+              "macro_sku_fill_rate": 0.6802615566783172,
+              "sku_fill_rate_gap": 0.08744482090421679,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 283395.25,
+              "mean_purchase_spend_cents": 111906.25,
+              "unit_fill_rate": 0.6692706623777326,
+              "per_sku_fill_rates": {
+                "A": 0.6490126847129594,
+                "B": 0.6883788254755997,
+                "C": 0.692
+              },
+              "minimum_sku_fill_rate": 0.6490126847129594,
+              "macro_sku_fill_rate": 0.6764638367295197,
+              "sku_fill_rate_gap": 0.042987315287040584,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 306896.75,
+              "mean_purchase_spend_cents": 111773.75,
+              "unit_fill_rate": 0.6206262719096698,
+              "per_sku_fill_rates": {
+                "A": 0.6087354518111677,
+                "B": 0.6327543424317618,
+                "C": 0.6323636363636363
+              },
+              "minimum_sku_fill_rate": 0.6087354518111677,
+              "macro_sku_fill_rate": 0.6246178102021887,
+              "sku_fill_rate_gap": 0.024018890620594036,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 5400,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 280067.25,
+              "mean_purchase_spend_cents": 111887.5,
+              "unit_fill_rate": 0.688242631129784,
+              "per_sku_fill_rates": {
+                "A": 0.6881129854845037,
+                "B": 0.7222911497105046,
+                "C": 0.6287272727272727
+              },
+              "minimum_sku_fill_rate": 0.6287272727272727,
+              "macro_sku_fill_rate": 0.679710469307427,
+              "sku_fill_rate_gap": 0.09356387698323188,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -184787.75,
+              "sample_sd_cents": 4781.878312160159,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -213,
+              "sample_sd_cents": 542.5223615856887,
+              "lower": 23,
+              "equal": 7,
+              "higher": 10
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -2168.125,
+              "sample_sd_cents": 2921.22991473516,
+              "lower": 33,
+              "equal": 0,
+              "higher": 7
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -3328,
+              "sample_sd_cents": 2252.439076839104,
+              "lower": 38,
+              "equal": 0,
+              "higher": 2
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -26829.5,
+              "sample_sd_cents": 8075.19157508718,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        }
+      }
+    },
+    "test": {
+      "seeds": [
+        7400000,
+        7400001,
+        7400002,
+        7400003,
+        7400004,
+        7400005,
+        7400006,
+        7400007,
+        7400008,
+        7400009,
+        7400010,
+        7400011,
+        7400012,
+        7400013,
+        7400014,
+        7400015,
+        7400016,
+        7400017,
+        7400018,
+        7400019,
+        7400020,
+        7400021,
+        7400022,
+        7400023,
+        7400024,
+        7400025,
+        7400026,
+        7400027,
+        7400028,
+        7400029,
+        7400030,
+        7400031,
+        7400032,
+        7400033,
+        7400034,
+        7400035,
+        7400036,
+        7400037,
+        7400038,
+        7400039
+      ],
+      "profiles": {
+        "combined_stress": {
+          "daily_budget_cents": 4500,
+          "episode_budget_cents": 84000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 739593.5,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.05149833518312986,
+              "per_sku_fill_rates": {
+                "A": 0.04685212298682284,
+                "B": 0.06107717934480844,
+                "C": 0.04728132387706856
+              },
+              "minimum_sku_fill_rate": 0.04685212298682284,
+              "macro_sku_fill_rate": 0.051736875402899944,
+              "sku_fill_rate_gap": 0.0142250563579856,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 597527.75,
+              "mean_purchase_spend_cents": 83856.25,
+              "unit_fill_rate": 0.35702552719200886,
+              "per_sku_fill_rates": {
+                "A": 0.37920937042459735,
+                "B": 0.38478622987229316,
+                "C": 0.27285263987391645
+              },
+              "minimum_sku_fill_rate": 0.27285263987391645,
+              "macro_sku_fill_rate": 0.34561608005693567,
+              "sku_fill_rate_gap": 0.11193358999837671,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 596048.5,
+              "mean_purchase_spend_cents": 83863.75,
+              "unit_fill_rate": 0.33500554938956717,
+              "per_sku_fill_rates": {
+                "A": 0.298389458272328,
+                "B": 0.36701832315380345,
+                "C": 0.36347517730496454
+              },
+              "minimum_sku_fill_rate": 0.298389458272328,
+              "macro_sku_fill_rate": 0.34296098624369864,
+              "sku_fill_rate_gap": 0.06862886488147546,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 603792.25,
+              "mean_purchase_spend_cents": 83900,
+              "unit_fill_rate": 0.3328301886792453,
+              "per_sku_fill_rates": {
+                "A": 0.3239629087359688,
+                "B": 0.3450860632981677,
+                "C": 0.3333333333333333
+              },
+              "minimum_sku_fill_rate": 0.3239629087359688,
+              "macro_sku_fill_rate": 0.33412743512248994,
+              "sku_fill_rate_gap": 0.02112315456219893,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 618605.875,
+              "mean_purchase_spend_cents": 83825,
+              "unit_fill_rate": 0.31360710321864593,
+              "per_sku_fill_rates": {
+                "A": 0.30629575402635434,
+                "B": 0.3232926152137701,
+                "C": 0.31461780929866034
+              },
+              "minimum_sku_fill_rate": 0.30629575402635434,
+              "macro_sku_fill_rate": 0.3147353928462616,
+              "sku_fill_rate_gap": 0.01699686118741578,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 3950,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 596474.625,
+              "mean_purchase_spend_cents": 83861.25,
+              "unit_fill_rate": 0.3558712541620422,
+              "per_sku_fill_rates": {
+                "A": 0.371303074670571,
+                "B": 0.38464741810105496,
+                "C": 0.2838849487785658
+              },
+              "minimum_sku_fill_rate": 0.2838849487785658,
+              "macro_sku_fill_rate": 0.3466118138500639,
+              "sku_fill_rate_gap": 0.10076246932248917,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -143118.875,
+              "sample_sd_cents": 1637.1142088114402,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -1053.125,
+              "sample_sd_cents": 1463.677615959723,
+              "lower": 32,
+              "equal": 1,
+              "higher": 7
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": 426.125,
+              "sample_sd_cents": 1604.3460555708177,
+              "lower": 15,
+              "equal": 0,
+              "higher": 25
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -7317.625,
+              "sample_sd_cents": 1786.2182467436614,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -22131.25,
+              "sample_sd_cents": 4913.260412863884,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        },
+        "higher_demand": {
+          "daily_budget_cents": 6000,
+          "episode_budget_cents": 112000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 736507.75,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.05184589255385715,
+              "per_sku_fill_rates": {
+                "A": 0.047604879500148765,
+                "B": 0.06108565875329724,
+                "C": 0.04716981132075472
+              },
+              "minimum_sku_fill_rate": 0.04716981132075472,
+              "macro_sku_fill_rate": 0.05195344985806691,
+              "sku_fill_rate_gap": 0.013915847432542518,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 541660.625,
+              "mean_purchase_spend_cents": 111821.25,
+              "unit_fill_rate": 0.48221149548583175,
+              "per_sku_fill_rates": {
+                "A": 0.5478528215808787,
+                "B": 0.5168679716784673,
+                "C": 0.30306603773584906
+              },
+              "minimum_sku_fill_rate": 0.30306603773584906,
+              "macro_sku_fill_rate": 0.45592894366506503,
+              "sku_fill_rate_gap": 0.2447867838450296,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 543859.5,
+              "mean_purchase_spend_cents": 111875,
+              "unit_fill_rate": 0.440734781442746,
+              "per_sku_fill_rates": {
+                "A": 0.4211048299117326,
+                "B": 0.45564348188254894,
+                "C": 0.45852987421383645
+              },
+              "minimum_sku_fill_rate": 0.4211048299117326,
+              "macro_sku_fill_rate": 0.44509272866937266,
+              "sku_fill_rate_gap": 0.03742504430210386,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 548251.5,
+              "mean_purchase_spend_cents": 111867.5,
+              "unit_fill_rate": 0.4448913917940467,
+              "per_sku_fill_rates": {
+                "A": 0.45651095903996824,
+                "B": 0.44523115368596416,
+                "C": 0.42138364779874216
+              },
+              "minimum_sku_fill_rate": 0.42138364779874216,
+              "macro_sku_fill_rate": 0.4410419201748915,
+              "sku_fill_rate_gap": 0.03512731124122609,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 569521,
+              "mean_purchase_spend_cents": 111808.75,
+              "unit_fill_rate": 0.41700187717886833,
+              "per_sku_fill_rates": {
+                "A": 0.432212635128434,
+                "B": 0.4106622240733028,
+                "C": 0.3958333333333333
+              },
+              "minimum_sku_fill_rate": 0.3958333333333333,
+              "macro_sku_fill_rate": 0.4129027308450234,
+              "sku_fill_rate_gap": 0.03637930179510068,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4600,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 541329.125,
+              "mean_purchase_spend_cents": 111860,
+              "unit_fill_rate": 0.48131760078662733,
+              "per_sku_fill_rates": {
+                "A": 0.542298918972528,
+                "B": 0.5192280994030265,
+                "C": 0.3068003144654088
+              },
+              "minimum_sku_fill_rate": 0.3068003144654088,
+              "macro_sku_fill_rate": 0.45610911094698775,
+              "sku_fill_rate_gap": 0.23549860450711924,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -195178.625,
+              "sample_sd_cents": 1742.480543797497,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -331.5,
+              "sample_sd_cents": 629.3771850215426,
+              "lower": 27,
+              "equal": 8,
+              "higher": 5
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -2530.375,
+              "sample_sd_cents": 1840.0833967652884,
+              "lower": 37,
+              "equal": 0,
+              "higher": 3
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -6922.375,
+              "sample_sd_cents": 1727.5026392424827,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -28191.875,
+              "sample_sd_cents": 5094.619545884431,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        },
+        "longer_lead": {
+          "daily_budget_cents": 6000,
+          "episode_budget_cents": 112000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 460833.75,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.07644655331488072,
+              "per_sku_fill_rates": {
+                "A": 0.06247559547051933,
+                "B": 0.09160941078492608,
+                "C": 0.08928571428571429
+              },
+              "minimum_sku_fill_rate": 0.06247559547051933,
+              "macro_sku_fill_rate": 0.0811235735137199,
+              "sku_fill_rate_gap": 0.029133815314406758,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 305256,
+              "mean_purchase_spend_cents": 111853.75,
+              "unit_fill_rate": 0.6128904705417161,
+              "per_sku_fill_rates": {
+                "A": 0.5847976051021736,
+                "B": 0.643139704351447,
+                "C": 0.6391369047619048
+              },
+              "minimum_sku_fill_rate": 0.5847976051021736,
+              "macro_sku_fill_rate": 0.6223580714051751,
+              "sku_fill_rate_gap": 0.05834209924927336,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 308408.75,
+              "mean_purchase_spend_cents": 111861.25,
+              "unit_fill_rate": 0.597469355476473,
+              "per_sku_fill_rates": {
+                "A": 0.5521280749707146,
+                "B": 0.6214865708931917,
+                "C": 0.6841517857142857
+              },
+              "minimum_sku_fill_rate": 0.5521280749707146,
+              "macro_sku_fill_rate": 0.6192554771927307,
+              "sku_fill_rate_gap": 0.1320237107435711,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 303547.125,
+              "mean_purchase_spend_cents": 111892.5,
+              "unit_fill_rate": 0.6087386318703044,
+              "per_sku_fill_rates": {
+                "A": 0.5694390212156709,
+                "B": 0.6279408702894025,
+                "C": 0.6867559523809523
+              },
+              "minimum_sku_fill_rate": 0.5694390212156709,
+              "macro_sku_fill_rate": 0.6280452812953419,
+              "sku_fill_rate_gap": 0.11731693116528141,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 311514.5,
+              "mean_purchase_spend_cents": 106647.5,
+              "unit_fill_rate": 0.5833662844339,
+              "per_sku_fill_rates": {
+                "A": 0.548874137706625,
+                "B": 0.5992088278159484,
+                "C": 0.6536458333333334
+              },
+              "minimum_sku_fill_rate": 0.548874137706625,
+              "macro_sku_fill_rate": 0.6005762662853023,
+              "sku_fill_rate_gap": 0.1047716956267084,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 5950,
+              "max_episode_spend_cents": 111950,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 298388.25,
+              "mean_purchase_spend_cents": 103237.5,
+              "unit_fill_rate": 0.6091999472782391,
+              "per_sku_fill_rates": {
+                "A": 0.5828452427437198,
+                "B": 0.6341869664792837,
+                "C": 0.6398809523809523
+              },
+              "minimum_sku_fill_rate": 0.5828452427437198,
+              "macro_sku_fill_rate": 0.6189710538679853,
+              "sku_fill_rate_gap": 0.05703570963723248,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 111950,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -162445.5,
+              "sample_sd_cents": 8307.76766585005,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -6867.75,
+              "sample_sd_cents": 4258.982205066948,
+              "lower": 38,
+              "equal": 0,
+              "higher": 2
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -10020.5,
+              "sample_sd_cents": 7733.977714090679,
+              "lower": 37,
+              "equal": 0,
+              "higher": 3
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -5158.875,
+              "sample_sd_cents": 5840.300252149405,
+              "lower": 33,
+              "equal": 0,
+              "higher": 7
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -13126.25,
+              "sample_sd_cents": 5203.6343007457235,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        },
+        "reference": {
+          "daily_budget_cents": 6000,
+          "episode_budget_cents": 112000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 460833.75,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.07644655331488072,
+              "per_sku_fill_rates": {
+                "A": 0.06247559547051933,
+                "B": 0.09160941078492608,
+                "C": 0.08928571428571429
+              },
+              "minimum_sku_fill_rate": 0.06247559547051933,
+              "macro_sku_fill_rate": 0.0811235735137199,
+              "sku_fill_rate_gap": 0.029133815314406758,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 274342.75,
+              "mean_purchase_spend_cents": 111847.5,
+              "unit_fill_rate": 0.6908527744826677,
+              "per_sku_fill_rates": {
+                "A": 0.6903553299492385,
+                "B": 0.7164272329793879,
+                "C": 0.6465773809523809
+              },
+              "minimum_sku_fill_rate": 0.6465773809523809,
+              "macro_sku_fill_rate": 0.6844533146270024,
+              "sku_fill_rate_gap": 0.069849852027007,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 273819,
+              "mean_purchase_spend_cents": 111870,
+              "unit_fill_rate": 0.6702253855278766,
+              "per_sku_fill_rates": {
+                "A": 0.6250162696863204,
+                "B": 0.6920674578388507,
+                "C": 0.7604166666666666
+              },
+              "minimum_sku_fill_rate": 0.6250162696863204,
+              "macro_sku_fill_rate": 0.6925001313972793,
+              "sku_fill_rate_gap": 0.13540039698034623,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 277077.75,
+              "mean_purchase_spend_cents": 111848.75,
+              "unit_fill_rate": 0.6686437327006722,
+              "per_sku_fill_rates": {
+                "A": 0.6418065859690225,
+                "B": 0.6727045596502186,
+                "C": 0.7380952380952381
+              },
+              "minimum_sku_fill_rate": 0.6418065859690225,
+              "macro_sku_fill_rate": 0.6842021279048264,
+              "sku_fill_rate_gap": 0.09628865212621562,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 299714.875,
+              "mean_purchase_spend_cents": 111833.75,
+              "unit_fill_rate": 0.6224462897060762,
+              "per_sku_fill_rates": {
+                "A": 0.6041910711961473,
+                "B": 0.6246096189881324,
+                "C": 0.6707589285714286
+              },
+              "minimum_sku_fill_rate": 0.6041910711961473,
+              "macro_sku_fill_rate": 0.6331865395852361,
+              "sku_fill_rate_gap": 0.06656785737528126,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4600,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 273705.875,
+              "mean_purchase_spend_cents": 111882.5,
+              "unit_fill_rate": 0.6915776986951364,
+              "per_sku_fill_rates": {
+                "A": 0.6894442275152936,
+                "B": 0.7176764522173642,
+                "C": 0.6510416666666666
+              },
+              "minimum_sku_fill_rate": 0.6510416666666666,
+              "macro_sku_fill_rate": 0.6860541154664415,
+              "sku_fill_rate_gap": 0.06663478555069757,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -187127.875,
+              "sample_sd_cents": 2771.789408024336,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -636.875,
+              "sample_sd_cents": 662.319823104309,
+              "lower": 27,
+              "equal": 9,
+              "higher": 4
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -113.125,
+              "sample_sd_cents": 1707.2671547887614,
+              "lower": 21,
+              "equal": 0,
+              "higher": 19
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -3371.875,
+              "sample_sd_cents": 1430.5296166016133,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -26009,
+              "sample_sd_cents": 5664.155197605738,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        },
+        "relaxed_budget": {
+          "daily_budget_cents": 7500,
+          "episode_budget_cents": 140000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 460833.75,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.07644655331488072,
+              "per_sku_fill_rates": {
+                "A": 0.06247559547051933,
+                "B": 0.09160941078492608,
+                "C": 0.08928571428571429
+              },
+              "minimum_sku_fill_rate": 0.06247559547051933,
+              "macro_sku_fill_rate": 0.0811235735137199,
+              "sku_fill_rate_gap": 0.029133815314406758,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 238313.5,
+              "mean_purchase_spend_cents": 139838.75,
+              "unit_fill_rate": 0.8169895874522209,
+              "per_sku_fill_rates": {
+                "A": 0.8106208512299883,
+                "B": 0.8273995419529461,
+                "C": 0.8165922619047619
+              },
+              "minimum_sku_fill_rate": 0.8106208512299883,
+              "macro_sku_fill_rate": 0.8182042183625654,
+              "sku_fill_rate_gap": 0.01677869072295779,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 7450,
+              "max_episode_spend_cents": 140000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 239889.875,
+              "mean_purchase_spend_cents": 139862.5,
+              "unit_fill_rate": 0.8070383550810597,
+              "per_sku_fill_rates": {
+                "A": 0.7853702980606534,
+                "B": 0.8194878201124297,
+                "C": 0.8467261904761905
+              },
+              "minimum_sku_fill_rate": 0.7853702980606534,
+              "macro_sku_fill_rate": 0.8171947695497579,
+              "sku_fill_rate_gap": 0.06135589241553707,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 7500,
+              "max_episode_spend_cents": 140000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 239030.875,
+              "mean_purchase_spend_cents": 139866.25,
+              "unit_fill_rate": 0.8107947805456702,
+              "per_sku_fill_rates": {
+                "A": 0.7956527398151764,
+                "B": 0.8184468040807829,
+                "C": 0.8404017857142857
+              },
+              "minimum_sku_fill_rate": 0.7956527398151764,
+              "macro_sku_fill_rate": 0.8181671098700817,
+              "sku_fill_rate_gap": 0.04474904589910933,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 7450,
+              "max_episode_spend_cents": 140000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 261237.375,
+              "mean_purchase_spend_cents": 139462.5,
+              "unit_fill_rate": 0.7624884671148017,
+              "per_sku_fill_rates": {
+                "A": 0.7504880905896134,
+                "B": 0.7634811576098272,
+                "C": 0.7950148809523809
+              },
+              "minimum_sku_fill_rate": 0.7504880905896134,
+              "macro_sku_fill_rate": 0.7696613763839405,
+              "sku_fill_rate_gap": 0.04452679036276752,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 7250,
+              "max_episode_spend_cents": 140000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 237101,
+              "mean_purchase_spend_cents": 138803.75,
+              "unit_fill_rate": 0.8177145116646896,
+              "per_sku_fill_rates": {
+                "A": 0.812573213588442,
+                "B": 0.8271913387466167,
+                "C": 0.8154761904761905
+              },
+              "minimum_sku_fill_rate": 0.812573213588442,
+              "macro_sku_fill_rate": 0.818413580937083,
+              "sku_fill_rate_gap": 0.014618125158174622,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 7450,
+              "max_episode_spend_cents": 140000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -223732.75,
+              "sample_sd_cents": 10209.48998889432,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -1212.5,
+              "sample_sd_cents": 2188.1613286044517,
+              "lower": 27,
+              "equal": 11,
+              "higher": 2
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -2788.875,
+              "sample_sd_cents": 5779.980202199702,
+              "lower": 28,
+              "equal": 0,
+              "higher": 12
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -1929.875,
+              "sample_sd_cents": 3710.5550223272458,
+              "lower": 34,
+              "equal": 0,
+              "higher": 6
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -24136.375,
+              "sample_sd_cents": 6337.9478790305375,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        },
+        "tight_budget": {
+          "daily_budget_cents": 4500,
+          "episode_budget_cents": 84000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 460833.75,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.07644655331488072,
+              "per_sku_fill_rates": {
+                "A": 0.06247559547051933,
+                "B": 0.09160941078492608,
+                "C": 0.08928571428571429
+              },
+              "minimum_sku_fill_rate": 0.06247559547051933,
+              "macro_sku_fill_rate": 0.0811235735137199,
+              "sku_fill_rate_gap": 0.029133815314406758,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 316929.875,
+              "mean_purchase_spend_cents": 83878.75,
+              "unit_fill_rate": 0.5906814287597206,
+              "per_sku_fill_rates": {
+                "A": 0.6673174541194846,
+                "B": 0.6554236935248803,
+                "C": 0.25595238095238093
+              },
+              "minimum_sku_fill_rate": 0.25595238095238093,
+              "macro_sku_fill_rate": 0.5262311761989152,
+              "sku_fill_rate_gap": 0.4113650731671037,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 318050.75,
+              "mean_purchase_spend_cents": 83875,
+              "unit_fill_rate": 0.5025701858442072,
+              "per_sku_fill_rates": {
+                "A": 0.39502798386047117,
+                "B": 0.5869248386425151,
+                "C": 0.6592261904761905
+              },
+              "minimum_sku_fill_rate": 0.39502798386047117,
+              "macro_sku_fill_rate": 0.5470596709930589,
+              "sku_fill_rate_gap": 0.2641982066157193,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4450,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 325296.125,
+              "mean_purchase_spend_cents": 83846.25,
+              "unit_fill_rate": 0.511335178594965,
+              "per_sku_fill_rates": {
+                "A": 0.4832747624625797,
+                "B": 0.5211326254424318,
+                "C": 0.5740327380952381
+              },
+              "minimum_sku_fill_rate": 0.4832747624625797,
+              "macro_sku_fill_rate": 0.5261467086667498,
+              "sku_fill_rate_gap": 0.09075797563265842,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 343148.5,
+              "mean_purchase_spend_cents": 83862.5,
+              "unit_fill_rate": 0.4775273494134704,
+              "per_sku_fill_rates": {
+                "A": 0.4603670441233893,
+                "B": 0.4794919841765563,
+                "C": 0.5230654761904762
+              },
+              "minimum_sku_fill_rate": 0.4603670441233893,
+              "macro_sku_fill_rate": 0.48764150149680724,
+              "sku_fill_rate_gap": 0.06269843206708686,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 3450,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 315892.875,
+              "mean_purchase_spend_cents": 83877.5,
+              "unit_fill_rate": 0.5822459470146303,
+              "per_sku_fill_rates": {
+                "A": 0.6333463490823897,
+                "B": 0.6570893191755153,
+                "C": 0.30245535714285715
+              },
+              "minimum_sku_fill_rate": 0.30245535714285715,
+              "macro_sku_fill_rate": 0.5309636751335873,
+              "sku_fill_rate_gap": 0.3546339620326581,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 4500,
+              "max_episode_spend_cents": 84000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -144940.875,
+              "sample_sd_cents": 1759.7970772805393,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -1037,
+              "sample_sd_cents": 1123.6443684131855,
+              "lower": 35,
+              "equal": 0,
+              "higher": 5
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -2157.875,
+              "sample_sd_cents": 1784.059361256564,
+              "lower": 37,
+              "equal": 0,
+              "higher": 3
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -9403.25,
+              "sample_sd_cents": 1464.708577823151,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -27255.625,
+              "sample_sd_cents": 4014.4840629483965,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        },
+        "volatile_demand": {
+          "daily_budget_cents": 6000,
+          "episode_budget_cents": 112000,
+          "policies": {
+            "no_order": {
+              "mean_cost_cents": 463989.375,
+              "mean_purchase_spend_cents": 0,
+              "unit_fill_rate": 0.07569331158238173,
+              "per_sku_fill_rates": {
+                "A": 0.06118546845124283,
+                "B": 0.09159034138218151,
+                "C": 0.08968609865470852
+              },
+              "minimum_sku_fill_rate": 0.06118546845124283,
+              "macro_sku_fill_rate": 0.08082063616271096,
+              "sku_fill_rate_gap": 0.030404872930938687,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 0,
+              "max_episode_spend_cents": 0,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "order_up_to": {
+              "mean_cost_cents": 280537.125,
+              "mean_purchase_spend_cents": 111856.25,
+              "unit_fill_rate": 0.6841109298531811,
+              "per_sku_fill_rates": {
+                "A": 0.6748247291268323,
+                "B": 0.7325145711906744,
+                "C": 0.624439461883408
+              },
+              "minimum_sku_fill_rate": 0.624439461883408,
+              "macro_sku_fill_rate": 0.6772595874003049,
+              "sku_fill_rate_gap": 0.10807510930726638,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 5950,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "shortage_priority": {
+              "mean_cost_cents": 282534.5,
+              "mean_purchase_spend_cents": 111847.5,
+              "unit_fill_rate": 0.6610114192495922,
+              "per_sku_fill_rates": {
+                "A": 0.6127469725940089,
+                "B": 0.7079517069109076,
+                "C": 0.7182361733931241
+              },
+              "minimum_sku_fill_rate": 0.6127469725940089,
+              "macro_sku_fill_rate": 0.6796449509660135,
+              "sku_fill_rate_gap": 0.10548920079911517,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "balanced_coverage": {
+              "mean_cost_cents": 284171.625,
+              "mean_purchase_spend_cents": 111866.25,
+              "unit_fill_rate": 0.6629037520391518,
+              "per_sku_fill_rates": {
+                "A": 0.6311026131293818,
+                "B": 0.6958784346378019,
+                "C": 0.6969357249626308
+              },
+              "minimum_sku_fill_rate": 0.6311026131293818,
+              "macro_sku_fill_rate": 0.6746389242432714,
+              "sku_fill_rate_gap": 0.06583311183324903,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "paced_coverage": {
+              "mean_cost_cents": 308778.125,
+              "mean_purchase_spend_cents": 111858.75,
+              "unit_fill_rate": 0.6142251223491028,
+              "per_sku_fill_rates": {
+                "A": 0.5927342256214149,
+                "B": 0.6438384679433805,
+                "C": 0.6240657698056801
+              },
+              "minimum_sku_fill_rate": 0.5927342256214149,
+              "macro_sku_fill_rate": 0.6202128211234919,
+              "sku_fill_rate_gap": 0.05110424232196564,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 5450,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            },
+            "demand_aware": {
+              "mean_cost_cents": 280453.75,
+              "mean_purchase_spend_cents": 111868.75,
+              "unit_fill_rate": 0.6832626427406199,
+              "per_sku_fill_rates": {
+                "A": 0.6708731676226896,
+                "B": 0.7343880099916736,
+                "C": 0.6278026905829597
+              },
+              "minimum_sku_fill_rate": 0.6278026905829597,
+              "macro_sku_fill_rate": 0.6776879560657743,
+              "sku_fill_rate_gap": 0.10658531940871396,
+              "episodes": 40,
+              "decisions": 1200,
+              "max_daily_spend_cents": 6000,
+              "max_episode_spend_cents": 112000,
+              "daily_budget_breaches": 0,
+              "episode_budget_breaches": 0
+            }
+          },
+          "demand_aware_paired_vs": {
+            "no_order": {
+              "mean_cost_difference_cents": -183535.625,
+              "sample_sd_cents": 9237.242983309052,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            },
+            "order_up_to": {
+              "mean_cost_difference_cents": -83.375,
+              "sample_sd_cents": 916.2265056280486,
+              "lower": 22,
+              "equal": 1,
+              "higher": 17
+            },
+            "shortage_priority": {
+              "mean_cost_difference_cents": -2080.75,
+              "sample_sd_cents": 4368.069976604406,
+              "lower": 27,
+              "equal": 0,
+              "higher": 13
+            },
+            "balanced_coverage": {
+              "mean_cost_difference_cents": -3717.875,
+              "sample_sd_cents": 2185.4987952351653,
+              "lower": 39,
+              "equal": 0,
+              "higher": 1
+            },
+            "paced_coverage": {
+              "mean_cost_difference_cents": -28324.375,
+              "sample_sd_cents": 7656.382806278827,
+              "lower": 40,
+              "equal": 0,
+              "higher": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "replay": {
+    "episodes": 3360,
+    "decisions": 100800,
+    "daily_budget_breaches": 0,
+    "episode_budget_breaches": 0
+  },
+  "episode_archive_sha256": "377cffa81f8aed9b075ff8fd77c48a0760383e8b3f36cda60f7654bea94e80a3"
+}
