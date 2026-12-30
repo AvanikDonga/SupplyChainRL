@@ -326,11 +326,10 @@ The dashboard is not a v2 viewer; inspect the JSON directly.
 
 ### Follow-up controlled allocation study
 
-For the next same-scenario comparison, reserve training scenarios
+The controlled same-scenario comparison reserved training scenarios
 4,200,000–4,200,031, validation scenarios 4,300,000–4,300,039 and final
 test scenarios 4,400,000–4,400,039. These are separate from the previous
-study pools. The allocation policy in this section has not been evaluated
-on these pools in this change. Freeze policy settings, targets, simulator
+study pools. The experiment has now been completed on both pools. Freeze policy settings, targets, simulator
 costs and budgets before final testing; use five matched agent seeds
 (42–46) and 8,192 actual steps per learned model for the PPO reference.
 Compare the three existing classical policies, balanced coverage and PPO
@@ -350,7 +349,7 @@ python -m src.budget_rl_study --profile research --allocation-study --evaluation
 python -m src.budget_rl_study --profile research --allocation-study --evaluation-set allocation_test --plan-only
 ```
 
-After review, run validation first with `--output runs/allocation-validation`
+To reproduce the recorded validation dispatch, run with `--output runs/allocation-validation`
 in place of `--plan-only`. The research profile trains only PPO (five agents,
 40,960 total steps); the preview profile is a smaller validation execution check and is
 rejected for the final test pool. The full catalog,
@@ -358,8 +357,10 @@ purchasing limits, targets and PPO training procedure are unchanged. The
 four classical policies are evaluated once on the same 40 scenarios per
 dispatch. In the workflow, enable `allocation_study`, retain `full`, leave
 `include_maskable_ppo` disabled, and select `allocation_validation`.
-The choices are mutually exclusive with other study pools. Run
-`allocation_test` only after freezing settings based on validation.
+The choices are mutually exclusive with other study pools. The final `allocation_test` dispatch used the same frozen settings. Both
+pools have already been examined: rerunning them reproduces the experiment,
+not a new independent test. See the [30 December 2026 allocation results](budget-study-results.md#controlled-five-policy-allocation-study--30-december-2026)
+for measured results, provenance and limitations.
 
 Allocation manifests use schema v3; the summary has its own kind,
 `budget_inventory_allocation_benchmark` (schema v1). PPO metrics are computed
