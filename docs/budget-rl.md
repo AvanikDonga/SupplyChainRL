@@ -485,3 +485,72 @@ Shortage priority has higher macro fill (69.12% versus 68.68% for
 demand-aware on the final test). Both pools are now consumed; reruns reproduce
 the experiment rather than provide fresh tests. The default remains unchanged;
 broader robustness across configurations has not yet been established.
+
+## Prespecified multi-configuration robustness benchmark
+
+The [robustness protocol](../examples/budget-robustness.json) fixes seven
+synthetic configurations before any of their evaluation scenarios are run.
+It extends the single-setting demand-aware study without changing the six
+classical policies or their targets. Every profile uses the same three SKU
+identifiers, 30-day horizon, starting inventory and dated receipts, order
+limits, costs and fixed targets as the demand-aware study unless a
+distribution or budget is changed as described below.
+
+| Profile | Changes versus reference |
+| --- | --- |
+| reference | Original demand/lead-time distributions; daily/episode caps 6,000/112,000 synthetic cents |
+| higher_demand | Add two units to each daily demand outcome, preserving weights |
+| volatile_demand | Mean-preserving demand spread: A outcomes 0/6/13, B 0/4/8, C 0/1/7, each weighted 1/2/1 |
+| longer_lead | Add two days to every lead-time outcome, preserving weights |
+| tight_budget | Caps 4,500/84,000 synthetic cents (25% lower) |
+| relaxed_budget | Caps 7,500/140,000 synthetic cents (25% higher) |
+| combined_stress | Volatile demand plus two units per outcome, longer lead times and tighter budgets |
+
+The benchmark uses validation seeds 7,300,000–7,300,039 and final-test seeds
+7,400,000–7,400,039, both disjoint from the previous studies. All six
+classical policies use the same 40 seeds within each profile and pool.
+The seed labels are also shared across profiles, but the profiles are
+different distributions/configurations; do not count them as independent
+replications or pool their costs as a single performance claim. The
+combined stress profile is not a factorial decomposition of effects.
+The fixed targets intentionally are not reoptimized for each setting and
+may favor or restrict some policies.
+
+Validate the entire two-pool protocol without evaluating either pool:
+
+```bash
+python -m src.budget_robustness --input examples/budget-robustness.json --validate-only
+```
+
+Run one pool at a time from the same reviewed source and frozen fixture:
+
+```bash
+python -m src.budget_robustness --input examples/budget-robustness.json --pool validation > robustness-validation.json
+python -m src.budget_robustness --input examples/budget-robustness.json --pool test > robustness-test.json
+```
+
+The runner accepts exactly two named seed pools and 1–8 profile objects,
+each with the four usual comparison fields other than seeds. It rejects
+duplicate or overlapping seeds, invalid SKU/budget/target inputs, differing
+SKU sets or horizons across profiles, and excessive per-profile simulation
+work in either pool before evaluating any policy. Each pool allows at most
+40 seeds. The existing per-profile five-million work-unit estimate applies,
+so at most eight such bounded comparisons run in a single invocation.
+The outer report has schema version 1 and kind
+`budget_robustness_comparison`, with the selected pool and seeds, and each
+named profile stores its configuration and the unchanged schema-v4
+six-policy comparison. This is a separate offline study format, not an
+API or dashboard schema.
+
+For the documented seven profiles, the planned evaluation is 1,680
+policy-episodes per pool (3,360 total; 100,800 daily decisions).
+After review and merge, evaluate validation and final test with the same
+configuration and no tuning between runs. Report all seven profile
+results separately: mean episode cost, paired per-seed cost differences
+and sample variability, aggregate fill, worst-SKU fill, macro fill,
+SKU service gap and spend. Reconcile maximum daily and episode spend and
+matched demand using replay; the report itself preserves episode totals
+rather than per-day traces. These are synthetic sensitivity tests rather
+than evidence of real-world cost savings, statistical superiority, or
+operational readiness. No new evaluation results are claimed by this
+protocol. The previous seed pools remain consumed.
