@@ -294,16 +294,19 @@ python -m src.budget_policy_eval --input examples/budget-policy-comparison.json 
 
 The policy uses only current on-hand stock, outstanding receipts, fixed
 targets and the smaller of the daily and remaining episode purchase budgets.
-It first finds the highest affordable common target-coverage threshold on
-an integer grid of one million levels plus zero. At each threshold it
-requests the missing units up to the target, per-SKU order limit and inventory
-capacity; each positive order includes its fixed fee. This bounded binary
-search does not enumerate quantities or spend money one unit at a time.
-A zero target cannot receive an order. Unreachable coverage due to a cap
-does not block other SKUs. Any remaining funds are allocated greedily by
-lowest post-allocation position/target ratio, breaking ties by higher unit
-shortage cost then SKU ID. A fixed fee is charged only once per SKU/day.
-The residual pass is heuristic, not a proof of optimal allocation.
+It progressively raises relative target coverage: in each phase, consider
+SKUs with an unfilled order gap and an affordable next unit, then find the
+highest affordable common threshold on an integer grid of one million levels
+plus zero. Required quantities round up so reachable targets actually meet
+the tested threshold, subject to per-SKU order and inventory-position limits.
+At the next unaffordable grid point, distribute at most one additional unit
+per candidate by lowest post-allocation position/target ratio, breaking ties
+by higher unit shortage cost then SKU ID. Recompute the threshold for the
+remaining affordable SKUs. Each phase fills a gap or makes at least one
+candidate unaffordable, so there are at most as many phases as SKUs; the
+search is independent of unit quantities and budget size. A zero target
+cannot receive an order, and a fixed fee is charged only once per SKU/day.
+The policy is a deterministic heuristic, not a proof of optimal allocation.
 
 This is a stock-coverage proxy, not a guarantee of balanced realized service.
 It does not forecast demand or optimize episode spending, shortage cost,
