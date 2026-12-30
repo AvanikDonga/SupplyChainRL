@@ -302,6 +302,28 @@ def sku_service_metrics(episodes: list[dict], sku_ids: tuple[str, ...]) -> dict:
     }
 
 
+def _comparison_work(skus: tuple[BudgetSKU, ...], episodes: int, policy_count: int, *,
+                     include_balanced: bool = False, include_paced: bool = False,
+                     include_demand: bool = False) -> int:
+    """Shared estimate for validated benchmark inputs, before simulation."""
+    horizon = skus[0].config.horizon
+    work = episodes * horizon * policy_count * sum(
+        len(sku.demand.outcomes) + len(sku.lead_time.outcomes) + horizon + len(sku.config.initial_receipts) for sku in skus)
+    if include_balanced or include_paced or include_demand:
+        # Each progressive phase removes at least one active SKU. Account
+        # for the worst-case number of threshold evaluations and cost sums.
+        work += (2 if include_paced or include_demand else 1) * episodes * horizon * len(skus)**2 * (2 * LIMIT.bit_length() + 8)
+    if include_demand:
+        # Fluid forward/backward projection, lead-weight benefit calls
+        # during binary search and at most one allocation pass per SKU.
+        work += episodes * horizon * sum(
+            2 * horizon + len(sku.config.initial_receipts) + horizon
+            + len(sku.demand.outcomes)
+            + len(sku.lead_time.outcomes) * (2 * LIMIT.bit_length() + len(skus) + 3)
+            for sku in skus)
+    return work
+
+
 def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
                       daily_budget_cents: int, episode_budget_cents: int,
                       seeds: tuple[int, ...], include_balanced: bool = False,
@@ -316,23 +338,10 @@ def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
         bounded(seed, "seed", 0, MAX_SEED)
     if len(set(seeds)) != len(seeds):
         raise ValueError("evaluation seeds must be unique")
-    horizon = skus[0].config.horizon
     if len({sku.config.horizon for sku in skus}) != 1:
         raise ValueError("all SKUs must share a horizon")
-    work = len(seeds) * horizon * len(policies) * sum(
-        len(sku.demand.outcomes) + len(sku.lead_time.outcomes) + horizon + len(sku.config.initial_receipts) for sku in skus)
-    if include_balanced or include_paced or include_demand:
-        # Each progressive phase removes at least one active SKU. Account
-        # for the worst-case number of threshold evaluations and cost sums.
-        work += (2 if include_paced or include_demand else 1) * len(seeds) * horizon * len(skus)**2 * (2 * LIMIT.bit_length() + 8)
-    if include_demand:
-        # Fluid forward/backward projection, lead-weight benefit calls
-        # during binary search and at most one allocation pass per SKU.
-        work += len(seeds) * horizon * sum(
-            2 * horizon + len(sku.config.initial_receipts) + horizon
-            + len(sku.demand.outcomes)
-            + len(sku.lead_time.outcomes) * (2 * LIMIT.bit_length() + len(skus) + 3)
-            for sku in skus)
+    work = _comparison_work(skus, len(seeds), len(policies), include_balanced=include_balanced,
+                            include_paced=include_paced, include_demand=include_demand)
     if work > MAX_WORK:
         raise ValueError("comparison exceeds simulation-work budget")
     results = {}
