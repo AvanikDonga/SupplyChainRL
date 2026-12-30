@@ -484,12 +484,12 @@ all six policies in both pools, but the gains over order-up-to are small.
 Shortage priority has higher macro fill (69.12% versus 68.68% for
 demand-aware on the final test). Both pools are now consumed; reruns reproduce
 the experiment rather than provide fresh tests. The default remains unchanged;
-broader robustness across configurations has not yet been established.
+the single-setting comparison alone does not establish broader robustness.
 
 ## Prespecified multi-configuration robustness benchmark
 
-The [robustness protocol](../examples/budget-robustness.json) fixes seven
-synthetic configurations before any of their evaluation scenarios are run.
+The [robustness protocol](../examples/budget-robustness.json) fixed seven
+synthetic configurations before any of their evaluation scenarios were run.
 It extends the single-setting demand-aware study without changing the six
 classical policies or their targets. Every profile uses the same three SKU
 identifiers, 30-day horizon, starting inventory and dated receipts, order
@@ -506,9 +506,9 @@ distribution or budget is changed as described below.
 | relaxed_budget | Caps 7,500/140,000 synthetic cents (25% higher) |
 | combined_stress | Volatile demand plus two units per outcome, longer lead times and tighter budgets |
 
-The benchmark uses validation seeds 7,300,000–7,300,039 and final-test seeds
-7,400,000–7,400,039, both disjoint from the previous studies. All six
-classical policies use the same 40 seeds within each profile and pool.
+The completed benchmark used validation seeds 7,300,000–7,300,039 and
+final-test seeds 7,400,000–7,400,039, both disjoint from the previous studies.
+All six classical policies used the same 40 seeds within each profile and pool.
 The seed labels are also shared across profiles, but the profiles are
 different distributions/configurations; do not count them as independent
 replications or pool their costs as a single performance claim. The
@@ -522,7 +522,8 @@ Validate the entire two-pool protocol without evaluating either pool:
 python -m src.budget_robustness --input examples/budget-robustness.json --validate-only
 ```
 
-Run one pool at a time from the same reviewed source and frozen fixture:
+Reproduce one already examined pool at a time using the source commit
+and frozen fixture specified in the results archive:
 
 ```bash
 python -m src.budget_robustness --input examples/budget-robustness.json --pool validation > robustness-validation.json
@@ -542,15 +543,24 @@ named profile stores its configuration and the unchanged schema-v4
 six-policy comparison. This is a separate offline study format, not an
 API or dashboard schema.
 
-For the documented seven profiles, the planned evaluation is 1,680
-policy-episodes per pool (3,360 total; 100,800 daily decisions).
-After review and merge, evaluate validation and final test with the same
-configuration and no tuning between runs. Report all seven profile
-results separately: mean episode cost, paired per-seed cost differences
-and sample variability, aggregate fill, worst-SKU fill, macro fill,
-SKU service gap and spend. Reconcile maximum daily and episode spend and
-matched demand using replay; the report itself preserves episode totals
-rather than per-day traces. These are synthetic sensitivity tests rather
+The completed evaluation comprises 1,680 policy-episodes per pool
+(3,360 total; 100,800 daily decisions). After PR #63 was reviewed and merged,
+validation and final test were run with the same configuration and no
+tuning between runs. All seven profile results are reported separately:
+mean episode cost, paired per-seed cost differences and sample variability,
+aggregate fill, worst-SKU fill, macro fill, SKU service gap and spend.
+Maximum daily and episode spend and matched demand were reconciled using
+replay; the report itself preserves episode totals rather than per-day
+traces. These are synthetic sensitivity tests rather
 than evidence of real-world cost savings, statistical superiority, or
-operational readiness. No new evaluation results are claimed by this
-protocol. The previous seed pools remain consumed.
+operational readiness.
+
+The completed [robustness results and compact episode archive](budget-study-results.md#prespecified-seven-profile-robustness-comparison--30-december-2026)
+cover all seven configurations and both pools. Demand-aware has the lowest
+mean cost in six final-test profiles, but reference and relaxed budget
+are the only final-test profiles where it also leads aggregate and minimum
+SKU fill; balanced coverage substantially improves minimum SKU fill over
+demand-aware under tight budgets and higher demand. All 100,800 replayed
+decisions respected both purchasing caps. Both robustness seed pools are
+now consumed. Reruns reproduce the completed experiment; they are not fresh
+holdouts. Existing defaults remain unchanged.
