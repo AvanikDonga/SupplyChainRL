@@ -21,6 +21,7 @@ Policy = Callable[[PortfolioState], dict[str, int]]
 NAMES = ("no_order", "order_up_to", "shortage_priority")
 BALANCED_NAMES = (*NAMES, "balanced_coverage")
 PACED_NAMES = (*BALANCED_NAMES, "paced_coverage")
+DEMAND_NAMES = (*PACED_NAMES, "demand_aware")
 
 
 def _balanced_orders(ordered, targets, positions, gaps, remaining):
@@ -88,9 +89,93 @@ def _balanced_orders(ordered, targets, positions, gaps, remaining):
     return result
 
 
+def _demand_aware_orders(ordered, states, gaps, remaining, profiles):
+    """Greedily allocate affordable batches by forecast net shortage savings.
+
+    Forecast a fluid (mean-demand) no-new-orders trajectory with dated
+    receipts. A unit delivered on day d can cover at most the suffix of
+    forecast lost units from d onward. Average this capped benefit over
+    the known lead-time weights, including zero benefit for late arrivals.
+    All monetary comparisons use exact scaled integers.
+    """
+    result = {sku.sku_id: 0 for sku in ordered}
+    candidates = {}
+    for sku in ordered:
+        key, c = sku.sku_id, sku.config
+        if not gaps[key] or not c.shortage or c.fixed_order + c.unit_order > remaining:
+            continue
+        item = states[key]
+        demand, demand_weight, lead_weight = profiles[key]
+        if not demand or item.next_day > c.horizon:
+            continue
+        receipts = {}
+        for receipt in item.pending:
+            receipts[receipt.due_day] = receipts.get(receipt.due_day, 0) + receipt.units
+        stock = item.on_hand * demand_weight
+        suffix = [0] * (c.horizon + 2)
+        for day in range(item.next_day, c.horizon + 1):
+            available = stock + receipts.get(day, 0) * demand_weight
+            suffix[day] = max(0, demand - available)
+            stock = max(0, available - demand)
+        for day in range(c.horizon, item.next_day - 1, -1):
+            suffix[day] += suffix[day + 1]
+        losses = tuple((suffix[item.next_day + lead], weight)
+                       for lead, weight in sku.lead_time.outcomes
+                       if item.next_day + lead <= c.horizon)
+        scale = demand_weight * lead_weight
+
+        def benefit(units, losses=losses, weight=demand_weight, shortage=c.shortage):
+            return shortage * sum(w * min(units * weight, loss) for loss, w in losses)
+
+        # The marginal gross benefit is nonincreasing in quantity. Find
+        # the largest strictly positive marginal net-benefit quantity
+        # before the one-time fee. No iteration over units is necessary.
+        low, high = 0, gaps[key]
+        while low < high:
+            mid = (low + high + 1) // 2
+            if benefit(mid) - benefit(mid - 1) > c.unit_order * scale:
+                low = mid
+            else:
+                high = mid - 1
+        if low and benefit(low) > (c.fixed_order + low * c.unit_order) * scale:
+            candidates[key] = (sku, low, scale, benefit)
+
+    # A batch is selected once per SKU. Re-evaluate the affordable
+    # quantity and its value after every purchase, since fees can make
+    # a previously worthwhile batch unprofitable at a smaller quantity.
+    while candidates:
+        best = None
+        for key, (sku, cap, scale, benefit) in candidates.items():
+            c = sku.config
+            if remaining < c.fixed_order:
+                continue
+            units = min(cap, (remaining - c.fixed_order) // c.unit_order
+                        if c.unit_order else cap)
+            if not units:
+                continue
+            cost = c.fixed_order + units * c.unit_order
+            net = benefit(units) - cost * scale
+            if net <= 0:
+                continue
+            # Free beneficial orders first, then net value per cent,
+            # absolute net value, and lexical SKU ID (iteration order).
+            rank = (cost == 0, Fraction(net, scale * cost) if cost else 0,
+                    Fraction(net, scale))
+            if best is None or rank > best[0]:
+                best = (rank, key, units, cost)
+        if best is None:
+            break
+        _, key, units, cost = best
+        result[key] = units
+        remaining -= cost
+        del candidates[key]
+    return result
+
+
 def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
                       include_balanced: bool = False,
-                      include_paced: bool = False) -> dict[str, Policy]:
+                      include_paced: bool = False,
+                      include_demand: bool = False) -> dict[str, Policy]:
     """Build fixed-target heuristics that observe no future outcomes.
 
     The order-up-to policy allocates in SKU ID order; shortage priority uses
@@ -99,11 +184,15 @@ def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
     The optional balanced policy first raises relative target coverage jointly.
     Paced coverage adds a horizon-aware spending allowance and excludes orders
     that cannot arrive within the horizon even at the shortest lead time.
+    Demand-aware allocation ranks affordable batches by forecast net shortage
+    savings per purchasing cent, using known distributions and dated receipts.
     """
     if type(include_balanced) is not bool:
         raise ValueError("include_balanced must be a boolean")
     if type(include_paced) is not bool:
         raise ValueError("include_paced must be a boolean")
+    if type(include_demand) is not bool:
+        raise ValueError("include_demand must be a boolean")
     if type(skus) is not tuple or not 1 <= len(skus) <= MAX_SKUS:
         raise ValueError("provide 1–12 SKUs as a tuple")
     if any(not isinstance(sku, BudgetSKU) for sku in skus):
@@ -121,6 +210,13 @@ def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
         sku.sku_id: sku.config.horizon - min(value for value, _ in sku.lead_time.outcomes)
         for sku in ordered if targets[sku.sku_id] and sku.config.max_order
     }
+
+    profiles = {
+        sku.sku_id: (sum(value * weight for value, weight in sku.demand.outcomes),
+                     sum(weight for _, weight in sku.demand.outcomes),
+                     sum(weight for _, weight in sku.lead_time.outcomes))
+        for sku in ordered
+    } if include_demand else {}
 
     def allocate(state: PortfolioState, mode: str) -> dict[str, int]:
         if not isinstance(state, PortfolioState):
@@ -143,6 +239,8 @@ def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
             priority = sorted(ordered, key=lambda sku: (
                 -gaps[sku.sku_id] * sku.config.shortage, sku.sku_id))
         remaining = min(state.daily_budget_cents, state.remaining_episode_budget_cents)
+        if mode == "demand_aware":
+            return _demand_aware_orders(ordered, states, gaps, remaining, profiles)
         if mode == "paced_coverage":
             for key in gaps:
                 if state.next_day > last_order_days.get(key, 0):
@@ -183,7 +281,8 @@ def baseline_policies(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
                 remaining -= units * c.unit_order + c.fixed_order
         return result
 
-    names = PACED_NAMES if include_paced else BALANCED_NAMES if include_balanced else NAMES
+    names = (DEMAND_NAMES if include_demand else PACED_NAMES if include_paced
+             else BALANCED_NAMES if include_balanced else NAMES)
     return {name: (lambda obs, mode=name: allocate(obs, mode)) for name in names}
 
 
@@ -206,10 +305,11 @@ def sku_service_metrics(episodes: list[dict], sku_ids: tuple[str, ...]) -> dict:
 def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
                       daily_budget_cents: int, episode_budget_cents: int,
                       seeds: tuple[int, ...], include_balanced: bool = False,
-                      include_paced: bool = False) -> dict:
+                      include_paced: bool = False,
+                      include_demand: bool = False) -> dict:
     """Evaluate fixed policies against the same independent seed set."""
     policies = baseline_policies(skus, targets, include_balanced=include_balanced,
-                                 include_paced=include_paced)
+                                 include_paced=include_paced, include_demand=include_demand)
     if type(seeds) is not tuple or not 1 <= len(seeds) <= MAX_EPISODES:
         raise ValueError("provide 1–100 evaluation seeds as a tuple")
     for seed in seeds:
@@ -221,10 +321,18 @@ def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
         raise ValueError("all SKUs must share a horizon")
     work = len(seeds) * horizon * len(policies) * sum(
         len(sku.demand.outcomes) + len(sku.lead_time.outcomes) + horizon + len(sku.config.initial_receipts) for sku in skus)
-    if include_balanced or include_paced:
+    if include_balanced or include_paced or include_demand:
         # Each progressive phase removes at least one active SKU. Account
         # for the worst-case number of threshold evaluations and cost sums.
-        work += (2 if include_paced else 1) * len(seeds) * horizon * len(skus)**2 * (2 * LIMIT.bit_length() + 8)
+        work += (2 if include_paced or include_demand else 1) * len(seeds) * horizon * len(skus)**2 * (2 * LIMIT.bit_length() + 8)
+    if include_demand:
+        # Fluid forward/backward projection, lead-weight benefit calls
+        # during binary search and at most one allocation pass per SKU.
+        work += len(seeds) * horizon * sum(
+            2 * horizon + len(sku.config.initial_receipts) + horizon
+            + len(sku.demand.outcomes)
+            + len(sku.lead_time.outcomes) * (2 * LIMIT.bit_length() + len(skus) + 3)
+            for sku in skus)
     if work > MAX_WORK:
         raise ValueError("comparison exceeds simulation-work budget")
     results = {}
@@ -255,7 +363,7 @@ def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
             "total_lost": demand - served,
             "unit_fill_rate": served / demand if demand else None,
         }
-        if include_balanced or include_paced:
+        if include_balanced or include_paced or include_demand:
             results[name].update(sku_service_metrics(episodes, tuple(sorted(targets))))
     reference = results["no_order"]["episodes"]
     for name, result in results.items():
@@ -263,7 +371,7 @@ def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
             row["total_cost_cents"] - base["total_cost_cents"]
             for row, base in zip(result["episodes"], reference))
     return {
-        "schema_version": 3 if include_paced else 2 if include_balanced else 1, "kind": "budget_policy_comparison", "scenario_version": 1,
+        "schema_version": 4 if include_demand else 3 if include_paced else 2 if include_balanced else 1, "kind": "budget_policy_comparison", "scenario_version": 1,
         "seeds": list(seeds), "targets": dict(sorted(targets.items())),
         "daily_budget_cents": daily_budget_cents, "episode_budget_cents": episode_budget_cents,
         "policies": results,
@@ -271,7 +379,7 @@ def compare_baselines(skus: tuple[BudgetSKU, ...], targets: dict[str, int], *,
 
 
 def from_json(data: object, *, include_balanced: bool = False,
-              include_paced: bool = False) -> dict:
+              include_paced: bool = False, include_demand: bool = False) -> dict:
     data = _object(data, {"skus", "targets", "daily_budget_cents",
                           "episode_budget_cents", "seeds"}, "input")
     seeds = data["seeds"]
@@ -280,7 +388,8 @@ def from_json(data: object, *, include_balanced: bool = False,
     return compare_baselines(skus_from_json(data["skus"]), data["targets"],
                              daily_budget_cents=data["daily_budget_cents"],
                              episode_budget_cents=data["episode_budget_cents"], seeds=tuple(seeds),
-                             include_balanced=include_balanced, include_paced=include_paced)
+                             include_balanced=include_balanced, include_paced=include_paced,
+                             include_demand=include_demand)
 
 
 def main() -> None:
@@ -290,6 +399,8 @@ def main() -> None:
                         help="Compare balanced coverage and include SKU metrics (schema v2).")
     parser.add_argument("--include-paced", action="store_true",
                         help="Compare all five classical policies including paced coverage (schema v3).")
+    parser.add_argument("--include-demand", action="store_true",
+                        help="Compare six classical policies including demand-aware allocation (schema v4).")
     args = parser.parse_args()
     try:
         with open(args.input, "rb") as file:
@@ -297,7 +408,7 @@ def main() -> None:
         if len(raw) > MAX_INPUT_BYTES:
             raise ValueError("input exceeds 1 MB")
         report = from_json(decode_procurement_json(raw), include_balanced=args.include_balanced,
-                           include_paced=args.include_paced)
+                           include_paced=args.include_paced, include_demand=args.include_demand)
     except (ValueError, OSError, RecursionError) as exc:
         parser.error(str(exc))
     print(json.dumps(report, indent=2, allow_nan=False))
