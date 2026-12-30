@@ -552,5 +552,14 @@ SKU service gap and spend. Reconcile maximum daily and episode spend and
 matched demand using replay; the report itself preserves episode totals
 rather than per-day traces. These are synthetic sensitivity tests rather
 than evidence of real-world cost savings, statistical superiority, or
-operational readiness. No new evaluation results are claimed by this
-protocol. The previous seed pools remain consumed.
+operational readiness.
+
+The completed [robustness results and compact episode archive](budget-study-results.md#prespecified-seven-profile-robustness-comparison--30-december-2026)
+cover all seven configurations and both pools. Demand-aware has the lowest
+mean cost in six final-test profiles, but reference and relaxed budget
+are the only final-test profiles where it also leads aggregate and minimum
+SKU fill; balanced coverage substantially improves minimum SKU fill over
+demand-aware under tight budgets and higher demand. All 100,800 replayed
+decisions respected both purchasing caps. Both robustness seed pools are
+now consumed. Reruns reproduce the completed experiment; they are not fresh
+holdouts. Existing defaults remain unchanged.
