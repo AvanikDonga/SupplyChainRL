@@ -224,3 +224,50 @@ class BudgetStudyTests(unittest.TestCase):
             self.assertEqual(set(summary["algorithms"]), set(plan["algorithms"]))
             self.assertEqual(sum(run["actual_timesteps"] for algorithm in summary["algorithms"].values()
                                  for run in algorithm["runs"]), manifest["actual_total_timesteps"])
+
+    def test_allocation_study_reserved_pools_and_manifest(self):
+        options = dict(allocation_study=True, evaluation_set="allocation_validation")
+        plan = study_plan("research", **options)
+        test = study_plan("research", allocation_study=True, evaluation_set="allocation_test")
+        self.assertEqual(plan["schema_version"], 3)
+        self.assertEqual(plan["comparison"], "balanced_coverage_v1")
+        self.assertEqual(plan["algorithms"], ["ppo"])
+        self.assertEqual(plan["requested_total_timesteps"], 40960)
+        self.assertEqual(plan["action_catalog_size"], 27)
+        self.assertEqual(plan["input"]["train_seeds"], list(range(4200000, 4200032)))
+        self.assertEqual(plan["input"]["eval_seeds"], list(range(4300000, 4300040)))
+        self.assertEqual(test["input"]["eval_seeds"], list(range(4400000, 4400040)))
+        self.assertEqual({k: v for k, v in plan["input"].items() if k != "eval_seeds"},
+                         {k: v for k, v in test["input"].items() if k != "eval_seeds"})
+        old = set()
+        for split in ("original", "catalog_validation", "catalog_test", "mask_validation", "mask_test"):
+            data = study_input(evaluation_set=split, include_maskable_ppo=split.startswith("mask_"))
+            old.update(data["train_seeds"])
+            old.update(data["eval_seeds"])
+        pools = [old, set(plan["input"]["train_seeds"]), set(plan["input"]["eval_seeds"]),
+                 set(test["input"]["eval_seeds"])]
+        for index, pool in enumerate(pools):
+            for other in pools[index+1:]:
+                self.assertFalse(pool & other)
+        for invalid in ({**options, "include_maskable_ppo": True},
+                        {**options, "action_variant": "affordable"},
+                        {"allocation_study": True}, {"evaluation_set": "allocation_test"}):
+            with self.assertRaises(ValueError):
+                study_plan("research", **invalid)
+        with self.assertRaisesRegex(ValueError, "research profile"):
+            study_plan("preview", allocation_study=True, evaluation_set="allocation_test")
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "allocation"
+            def stub(data, directory, *, agent_seeds, timesteps):
+                self.assertEqual(data, plan["input"])
+                self.assertEqual(agent_seeds, (42, 43, 44, 45, 46))
+                directory.mkdir()
+                summary = {"algorithms": {"ppo": {"runs": [
+                    {"actual_timesteps": timesteps} for _ in agent_seeds]}}}
+                (directory / "summary.json").write_text(json.dumps(summary))
+                return summary
+            with patch("src.budget_rl_study.allocation_benchmark", side_effect=stub):
+                manifest = run_study("research", output, **options)
+            self.assertEqual(manifest["actual_total_timesteps"], 40960)
+            self.assertEqual(json.loads((output / "manifest.json").read_text()), manifest)
+            self.assertTrue((output / manifest["summary"]).is_file())
