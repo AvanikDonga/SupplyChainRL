@@ -80,6 +80,19 @@ class RobustnessTests(unittest.TestCase):
                                    ("longer_lead", "combined_stress") else 0),
                                    "weight": row["weight"]} for row in ref["lead_time"]])
 
+    def test_service_study_frozen_protocol_without_evaluation(self):
+        archived = json.loads(PROTOCOL.read_text())
+        service = json.loads((ROOT / "examples/budget-service-robustness.json").read_text())
+        self.assertEqual(service["profiles"], archived["profiles"])
+        self.assertEqual(service["pools"]["validation"], list(range(8300000, 8300040)))
+        self.assertEqual(service["pools"]["test"], list(range(8400000, 8400040)))
+        fresh = set(service["pools"]["validation"]) | set(service["pools"]["test"])
+        self.assertFalse(fresh & (set(archived["pools"]["validation"]) |
+                                  set(archived["pools"]["test"])))
+        with patch("src.budget_policy_eval.MultiSKUInventory") as engine:
+            validate_protocol(service, include_service=True)
+            engine.assert_not_called()
+
     def test_comparison_matches_standalone_and_does_not_mutate(self):
         data = small_protocol()
         before = copy.deepcopy(data)
