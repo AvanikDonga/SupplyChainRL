@@ -340,3 +340,37 @@ validation results before any tuning and use the test pool only after
 freezing the selected configuration. Do not treat previously examined
 pools as fresh evidence. A smaller service gap alone is not success if
 all SKUs are poorly served; assess the cost and minimum-fill trade-off.
+
+With the reserved allocation protocol, use the same fixed CPU environment
+as the standard PPO study (no masked extension). Generate and inspect the
+plans without accessing episode outcomes:
+
+```bash
+python -m src.budget_rl_study --profile research --allocation-study --evaluation-set allocation_validation --plan-only
+python -m src.budget_rl_study --profile research --allocation-study --evaluation-set allocation_test --plan-only
+```
+
+After review, run validation first with `--output runs/allocation-validation`
+in place of `--plan-only`. The research profile trains only PPO (five agents,
+40,960 total steps); the preview profile is a smaller validation execution check and is
+rejected for the final test pool. The full catalog,
+purchasing limits, targets and PPO training procedure are unchanged. The
+four classical policies are evaluated once on the same 40 scenarios per
+dispatch. In the workflow, enable `allocation_study`, retain `full`, leave
+`include_maskable_ppo` disabled, and select `allocation_validation`.
+The choices are mutually exclusive with other study pools. Run
+`allocation_test` only after freezing settings based on validation.
+
+Allocation manifests use schema v3; the summary has its own kind,
+`budget_inventory_allocation_benchmark` (schema v1). PPO metrics are computed
+from each agent's episodes before averaging across seeds, including
+minimum/macro SKU fill and service gap; a minimum of averaged SKU rates is
+not the same statistic as the mean of per-agent minima. Paired cost
+differences use identical evaluation scenario seeds, including the balanced
+baseline. The benchmark rejects mismatched training provenance, baseline
+reports, per-SKU demand, or inconsistent episode budgets. Maximum episode
+purchase spend and the number of checked episodes are reported; daily
+spending traces are not retained, so the report does not independently
+verify the daily cap. Only metrics and provenance are uploaded by the
+workflow, not checkpoints. The existing dashboard does not parse this
+new report kind. Historical benchmark and manifest formats remain unchanged.

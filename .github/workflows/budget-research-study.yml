@@ -20,7 +20,7 @@ on:
           - affordable
         default: full
       evaluation_set:
-        description: "Original, catalog experiment, or masked comparison scenario pool"
+        description: "Original, catalog, masked, or allocation comparison scenario pool"
         required: true
         type: choice
         options:
@@ -29,9 +29,16 @@ on:
           - catalog_test
           - mask_validation
           - mask_test
+          - allocation_validation
+          - allocation_test
         default: original
       include_maskable_ppo:
         description: "Compare DQN, PPO and Maskable PPO on fresh mask pools (full catalog only)"
+        type: boolean
+        required: true
+        default: false
+      allocation_study:
+        description: "Compare PPO with four classical allocation policies (full catalog only)"
         type: boolean
         required: true
         default: false
@@ -52,6 +59,7 @@ jobs:
       ACTION_VARIANT: ${{ inputs.action_variant }}
       EVALUATION_SET: ${{ inputs.evaluation_set }}
       INCLUDE_MASKABLE_PPO: ${{ inputs.include_maskable_ppo }}
+      ALLOCATION_STUDY: ${{ inputs.allocation_study }}
       MASKED_EXTENSION_PIN: sb3_contrib==2.9.2
     steps:
       - uses: actions/checkout@v4
@@ -64,6 +72,7 @@ jobs:
         run: |
           args=()
           if [[ "$INCLUDE_MASKABLE_PPO" == true ]]; then args+=(--include-maskable-ppo); fi
+          if [[ "$ALLOCATION_STUDY" == true ]]; then args+=(--allocation-study); fi
           python -m src.budget_rl_study --profile "$STUDY_PROFILE" \
             --action-variant "$ACTION_VARIANT" --evaluation-set "$EVALUATION_SET" "${args[@]}" --plan-only
       - name: Install locked CPU study environment
@@ -81,6 +90,7 @@ jobs:
         run: |
           args=()
           if [[ "$INCLUDE_MASKABLE_PPO" == true ]]; then args+=(--include-maskable-ppo); fi
+          if [[ "$ALLOCATION_STUDY" == true ]]; then args+=(--allocation-study); fi
           "$RUNNER_TEMP/budget-study-venv/bin/python" -m src.budget_rl_study --profile "$STUDY_PROFILE" \
             --action-variant "$ACTION_VARIANT" --evaluation-set "$EVALUATION_SET" "${args[@]}" --output runs/budget-study
           "$RUNNER_TEMP/budget-study-venv/bin/python" -m pip freeze > runs/budget-study/dependencies.txt

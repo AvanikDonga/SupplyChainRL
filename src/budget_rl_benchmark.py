@@ -6,9 +6,11 @@ import json
 from pathlib import Path
 from statistics import mean, stdev
 
-from .budget_policy_eval import NAMES
-from .budget_rl import MAX_TIMESTEPS, train_and_evaluate
+from .budget_policy_eval import BALANCED_NAMES, NAMES, compare_baselines, sku_service_metrics
+from .budget_rl import MAX_TIMESTEPS, _seeds, action_catalog, train_and_evaluate
 from .inventory import bounded
+from .multi_period_inventory import _object
+from .multi_sku_inventory import skus_from_json
 from .procurement import MAX_INPUT_BYTES, decode_procurement_json
 
 ALGORITHMS = ("dqn", "ppo")
@@ -142,6 +144,132 @@ def benchmark(data: object, output_dir: Path, *, agent_seeds: tuple[int, ...],
                                                summaries[other]["runs"]):
                 row[key] = masked["mean_cost_cents"] - reference["mean_cost_cents"]
             comparison[key] = _stats([row[key] for row in paired])
+    (output_dir / "summary.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n",
+                                              encoding="utf-8")
+    return report
+
+
+def _allocation_evidence(episodes, reference, sku_ids, budget):
+    """Check matched per-SKU demand and episode purchasing-budget arithmetic."""
+    if len(episodes) != len(reference):
+        raise RuntimeError("allocation episode count mismatch")
+    for row, base in zip(episodes, reference):
+        if (row["seed"] != base["seed"] or set(row["per_sku"]) != set(sku_ids)
+                or any(row["per_sku"][key]["demand"] != base["per_sku"][key]["demand"]
+                       for key in sku_ids)
+                or row["demand"] != sum(row["per_sku"][key]["demand"] for key in sku_ids)
+                or row["served"] != sum(row["per_sku"][key]["served"] for key in sku_ids)
+                or row["lost"] != sum(row["per_sku"][key]["lost"] for key in sku_ids)
+                or any(row["per_sku"][key]["demand"] != row["per_sku"][key]["served"]
+                       + row["per_sku"][key]["lost"] for key in sku_ids)
+                or row["demand"] != row["served"] + row["lost"]):
+            raise RuntimeError("allocation scenario or demand mismatch")
+        spend = row["purchase_spend_cents"]
+        if (type(spend) is not int or not 0 <= spend <= budget
+                or spend != row["purchase_cost_cents"] + row["fixed_order_cost_cents"]
+                or row["remaining_episode_budget_cents"] != budget - spend):
+            raise RuntimeError("allocation episode budget mismatch")
+    return {
+        "evaluated_episodes": len(episodes),
+        "max_episode_purchase_spend_cents": max(row["purchase_spend_cents"] for row in episodes),
+        "episode_budget_violations": 0,
+    }
+
+
+def allocation_benchmark(data: object, output_dir: Path, *,
+                         agent_seeds: tuple[int, ...], timesteps: int) -> dict:
+    """Compare unchanged PPO training with four classical policies on matched scenarios."""
+    if type(agent_seeds) is not tuple or not 2 <= len(agent_seeds) <= MAX_RUNS_PER_ALGORITHM:
+        raise ValueError("provide 2–5 agent seeds as a tuple")
+    for seed in agent_seeds:
+        bounded(seed, "agent seed", 0, 2**32 - 1)
+    if len(set(agent_seeds)) != len(agent_seeds):
+        raise ValueError("agent seeds must be unique")
+    bounded(timesteps, "timesteps", 128, MAX_TIMESTEPS)
+    if timesteps % 128 or len(agent_seeds) * timesteps > MAX_TOTAL_STEPS:
+        raise ValueError("allocation study requires full PPO rollouts within the step budget")
+    data = _object(data, {"skus", "targets", "daily_budget_cents", "episode_budget_cents",
+                          "actions", "train_seeds", "eval_seeds"}, "input")
+    skus = skus_from_json(data["skus"])
+    action_catalog(skus, data["actions"])
+    train_seeds = _seeds(data["train_seeds"], "train_seeds")
+    eval_seeds = _seeds(data["eval_seeds"], "eval_seeds")
+    if set(train_seeds) & set(eval_seeds):
+        raise ValueError("training and evaluation scenario seeds must be disjoint")
+    sku_ids = tuple(sorted(sku.sku_id for sku in skus))
+    budget = data["episode_budget_cents"]
+    baselines = compare_baselines(skus, data["targets"],
+                                  daily_budget_cents=data["daily_budget_cents"],
+                                  episode_budget_cents=budget, seeds=eval_seeds,
+                                  include_balanced=True)["policies"]
+    reference = baselines["no_order"]["episodes"]
+    if [row["seed"] for row in reference] != list(eval_seeds):
+        raise RuntimeError("allocation reference seed mismatch")
+    metrics = sku_service_metrics(reference, sku_ids)
+    legacy = {name: {key: value for key, value in baselines[name].items() if key not in metrics}
+              for name in NAMES}
+    for baseline in baselines.values():
+        baseline.update(_allocation_evidence(baseline["episodes"], reference, sku_ids, budget))
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=False)
+    runs = []
+    for seed in agent_seeds:
+        relative = Path("ppo") / str(seed)
+        result = train_and_evaluate(data, output_dir / relative, algorithm="ppo",
+                                    timesteps=timesteps, agent_seed=seed)
+        if (result["actual_timesteps"] != timesteps or result["requested_timesteps"] != timesteps
+                or result["algorithm"] != "ppo" or result["agent_seed"] != seed
+                or result["input"] != data or result["train_seeds"] != list(train_seeds)
+                or result["eval_seeds"] != list(eval_seeds)):
+            raise RuntimeError("allocation training provenance mismatch")
+        evaluation = result["evaluation"]
+        if any(evaluation[name] != legacy[name] for name in NAMES):
+            raise RuntimeError("allocation legacy baseline mismatch")
+        learned = evaluation["ppo"]
+        episodes = learned["episodes"]
+        evidence = _allocation_evidence(episodes, reference, sku_ids, budget)
+        total_demand = sum(row["demand"] for row in episodes)
+        total_served = sum(row["served"] for row in episodes)
+        run = {
+            "agent_seed": seed, "report": (relative / "results.json").as_posix(),
+            "actual_timesteps": result["actual_timesteps"],
+            "mean_cost_cents": mean(row["total_cost_cents"] for row in episodes),
+            "mean_purchase_spend_cents": mean(row["purchase_spend_cents"] for row in episodes),
+            "unit_fill_rate": total_served / total_demand if total_demand else None,
+            **sku_service_metrics(episodes, sku_ids), **evidence,
+            "paired_cost_delta_vs_baselines_cents": {
+                name: mean(row["total_cost_cents"] - base["total_cost_cents"]
+                           for row, base in zip(episodes, baseline["episodes"]))
+                for name, baseline in baselines.items()},
+        }
+        path = output_dir / run["report"]
+        if not path.is_file():
+            raise RuntimeError("allocation training report missing")
+        if json.loads(path.read_text(encoding="utf-8")) != result:
+            raise RuntimeError("allocation persisted training report mismatch")
+        runs.append(run)
+    fields = ("mean_cost_cents", "mean_purchase_spend_cents", "unit_fill_rate",
+              "minimum_sku_fill_rate", "macro_sku_fill_rate", "sku_fill_rate_gap")
+    ppo = {
+        "runs": runs, **{field: _stats([run[field] for run in runs]) for field in fields},
+        "per_sku_fill_rates": {key: _stats([run["per_sku_fill_rates"][key] for run in runs])
+                               for key in sku_ids},
+        "paired_cost_delta_vs_baselines_cents": {
+            name: _stats([run["paired_cost_delta_vs_baselines_cents"][name] for run in runs])
+            for name in BALANCED_NAMES},
+        "evaluated_episodes": sum(run["evaluated_episodes"] for run in runs),
+        "max_episode_purchase_spend_cents": max(run["max_episode_purchase_spend_cents"] for run in runs),
+        "episode_budget_violations": 0,
+    }
+    report = {
+        "schema_version": 1, "kind": "budget_inventory_allocation_benchmark",
+        "input": data, "agent_seeds": list(agent_seeds), "train_seeds": list(train_seeds),
+        "eval_seeds": list(eval_seeds), "requested_timesteps_per_run": timesteps,
+        "baselines": baselines, "algorithms": {"ppo": ppo},
+        "scope": ("Synthetic matched scenarios; episode budget checked from reported totals, "
+                  "daily spending traces not retained; SKU metrics are descriptive, and "
+                  "sample standard deviations describe agent-seed variability."),
+    }
     (output_dir / "summary.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n",
                                               encoding="utf-8")
     return report
