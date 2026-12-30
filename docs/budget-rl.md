@@ -418,11 +418,13 @@ Read v3 JSON directly; it is not supported by the existing dashboard. The
 shared [simulation-work limit](budget-policy-baselines.md#input-and-output)
 counts both progressive allocation policies in this mode.
 
-For a future controlled research-profile comparison, reserve validation
+The completed controlled comparison used validation
 seeds 5,300,000–5,300,039 and final test seeds 5,400,000–5,400,039,
 separate from the prior allocation and mask pools. The five classical
 policies require no training; use the same 30-day three-SKU configuration,
 targets and budgets as the previous allocation experiment. Compare cost,
 aggregate and worst-SKU fill, macro fill, gap, purchase spend and budget
 compliance on matched episodes. Freeze settings before final testing.
-Neither reserved pool is evaluated by this implementation change.
+Both pools have now been examined. Reruns reproduce the recorded experiment,
+not a fresh holdout. See the [30 December 2026 paced coverage results](budget-study-results.md#horizon-paced-coverage-comparison--30-december-2026)
+for exact input files, metrics, provenance and limitations.
