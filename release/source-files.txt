@@ -113,6 +113,7 @@ examples/budget-paced-test.json
 examples/budget-paced-validation.json
 examples/budget-policy-comparison.json
 examples/budget-rl-training.json
+examples/budget-robustness.json
 examples/demand-history.csv
 examples/demand-seasonal.csv
 examples/multi-period-inventory.json
@@ -147,6 +148,7 @@ src/budget_policy_eval.py
 src/budget_rl.py
 src/budget_rl_benchmark.py
 src/budget_rl_study.py
+src/budget_robustness.py
 src/checkpoint_selection.py
 src/correlated_risk.py
 src/demand_forecast.py
@@ -189,6 +191,7 @@ tests/test_budget_policy_eval.py
 tests/test_budget_rl.py
 tests/test_budget_rl_benchmark.py
 tests/test_budget_rl_study.py
+tests/test_budget_robustness.py
 tests/test_budget_study_archive.py
 tests/test_checkpoint_selection.py
 tests/test_correlated_risk.py
