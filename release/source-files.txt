@@ -116,6 +116,7 @@ examples/budget-paced-validation.json
 examples/budget-policy-comparison.json
 examples/budget-rl-training.json
 examples/budget-robustness.json
+examples/budget-service-robustness.json
 examples/demand-history.csv
 examples/demand-seasonal.csv
 examples/multi-period-inventory.json
