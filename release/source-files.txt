@@ -111,6 +111,7 @@ docs/training.md
 docs/warehouse-planning-walkthrough.md
 dotnet/RiskReport/Program.cs
 dotnet/RiskReport/RiskReport.csproj
+examples/budget-adaptive-robustness.json
 examples/budget-demand-test.json
 examples/budget-demand-validation.json
 examples/budget-paced-test.json
