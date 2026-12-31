@@ -48,10 +48,13 @@ paced), so the latter can reject inputs accepted by the former. Demand-aware
 mode includes both charges plus the fluid horizon projection, lead-distribution
 binary search and repeated affordability ranking costs. Service-aware mode
 adds another projection, quantity searches and bounded allocation passes.
-The combined estimate is limited to 5,000,000. See the
+Budget-adaptive mode adds a remaining-spend estimate and the maximum of
+its two alternative allocation branch work estimates. The combined
+estimate is limited to 5,000,000. See the
 [horizon-paced](budget-rl.md#optional-horizon-paced-coverage-baseline),
 [demand-aware](budget-rl.md#optional-demand--and-lead-time-aware-allocation-baseline)
-and [service-aware](budget-rl.md#optional-service-aware-allocation-baseline)
+[service-aware](budget-rl.md#optional-service-aware-allocation-baseline)
+and [budget-adaptive](budget-rl.md#optional-budget-adaptive-allocation-baseline)
 opt-in comparisons. None changes the default three-policy report.
 Choose the targets and seeds before comparing performance; do not treat a
 seed set used for selecting targets as an independent test.
