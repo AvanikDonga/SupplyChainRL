@@ -621,64 +621,62 @@ The work bound includes the separate service-aware fluid projection,
 quantity searches and bounded allocation passes, and validates both selected
 and unselected robustness seed pools before simulation.
 
-For a future comparison, prespecify a fresh two-pool robustness fixture
-with disjoint seed ranges and frozen configurations. Evaluate all seven
-policies with `--include-service`, compare per-profile worst-SKU fill and
-cost against balanced coverage and demand-aware, and report aggregate and
-macro fill, service gap, paired cost differences and both purchasing caps.
-The seven-profile fixture from PR #63 is already consumed; its opt-in
-preflight can validate work limits but must not be treated as a fresh
-holdout. No new performance results are claimed here, and existing
-trainer, dashboard and API defaults remain unchanged.
+The completed study below used a separate two-pool robustness fixture with
+disjoint seed ranges and frozen configurations. The seven-profile fixture
+from PR #63 is also consumed; its opt-in preflight can validate work limits
+but must not be treated as a fresh holdout. Existing trainer, dashboard
+and API defaults remain unchanged.
 
-### Prespecified seven-policy service robustness study
+### Prespecified seven-policy service robustness study (completed)
 
 The [service robustness protocol](../examples/budget-service-robustness.json)
-freezes the seven configurations of the earlier robustness study unchanged,
+froze the seven configurations of the earlier robustness study unchanged,
 including all targets, distributions, initial receipts and budgets. Only
-its seed pools differ: validation 8,300,000–8,300,039 and final test
-8,400,000–8,400,039. These disjoint ranges have not been evaluated for this
-study. The seven policies, including the service-aware implementation,
-are fixed before either pool is run; no tuning or target optimization
-between pools is planned. The initial six-policy robustness outcomes
-motivated the new heuristic, so this is a fresh stochastic comparison on
-known synthetic configurations, not a test on previously unseen scenarios.
+its seed pools differed: validation 8,300,000–8,300,039 and final test
+8,400,000–8,400,039. Both ranges were unused for this study at
+prespecification and are now consumed. All seven policies were fixed
+before either pool was run; no tuning or target optimization occurred
+between pools. The initial six-policy robustness outcomes motivated the
+new heuristic, so the study provided fresh stochastic draws on known
+synthetic configurations, not a test on previously unseen scenarios.
 
-Preflight without consuming either pool:
+Preflight the frozen fixture without evaluating any episodes:
 
 ```bash
 python -m src.budget_robustness --input examples/budget-service-robustness.json --include-service --validate-only
 ```
 
-After independent review of the frozen protocol, evaluate validation and
-then final test using the same reviewed source and input:
+To reproduce the completed study, use the exact source commit specified
+in the results archive and the following commands. These runs reproduce
+already examined seed pools; they are not fresh validation or held-out
+tests for future policy changes.
 
 ```bash
 python -m src.budget_robustness --input examples/budget-service-robustness.json --include-service --pool validation > service-validation.json
 python -m src.budget_robustness --input examples/budget-service-robustness.json --include-service --pool test > service-test.json
 ```
 
-The study plans 1,960 policy-episodes per pool (3,920 total, 117,600 daily
-portfolio decisions). Use aligned seeds across policies within each profile.
-The primary service measure is worst-SKU fill (minimum of the pooled
-per-SKU served/demand ratios). Compare service-aware against both
-balanced coverage and demand-aware using absolute percentage-point
-changes in this measure and mean episode cost differences. Report each
-profile and both pools separately; report all seven policies with mean
-cost, aggregate and macro fill, worst-SKU fill, service gap, purchase
-spend and paired per-seed cost differences and sample variability. Replay
-all decisions to check both purchasing caps, demand matching and report
-reconciliation. Report unfavorable as well as favorable outcomes;
-no minimum improvement is assumed and there is no policy switch based on
-validation. Do not treat the profiles as independent replications or
-claim real-world savings or statistical superiority from this study.
-Archive exact input/source provenance, compact episode-level data and
-summary metrics after both pools have completed. The existing defaults
-remain unchanged.
+The study evaluated 1,960 policy-episodes per pool (3,920 total, 117,600
+daily portfolio decisions), using aligned seeds across policies within
+each profile. The primary service measure was worst-SKU fill (minimum of
+the pooled per-SKU served/demand ratios). The study compared service-aware
+against balanced coverage and demand-aware using absolute percentage-point
+changes in this measure and mean episode cost differences. The archive
+reports each profile and both pools separately, including all seven
+policies' mean cost, aggregate and macro fill, worst-SKU fill, service
+gap, purchase spend and paired per-seed cost differences and sample
+variability. All decisions were replayed to check both purchasing caps,
+demand matching and report reconciliation. Both favorable and unfavorable
+outcomes are reported; no policy switch occurred based on validation.
+Do not treat the profiles as independent replications or claim real-world
+savings or statistical superiority from this study. Exact input/source
+provenance, compact episode-level data and summary metrics are archived.
+The existing defaults remain unchanged.
 
 The completed [seven-policy results](budget-study-results.md#prespecified-seven-policy-service-robustness-comparison--30-december-2026)
 compare both now-consumed pools; service-aware improves final-test worst-SKU
 fill versus demand-aware in five of seven profiles, with the largest gain
 under tight budgets, but remains below balanced coverage there and has
 higher cost. All 117,600 replayed decisions respected both purchasing caps.
-No default policy or release changes are made.
+The release source manifest includes the two archive files; no default
+policy or release behavior changes are made.
