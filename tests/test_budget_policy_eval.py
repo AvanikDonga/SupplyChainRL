@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from src.budget_policy_eval import (
-    BALANCED_NAMES, DEMAND_NAMES, NAMES, PACED_NAMES, SERVICE_NAMES, baseline_policies, compare_baselines, from_json,
+    ADAPTIVE_NAMES, BALANCED_NAMES, DEMAND_NAMES, NAMES, PACED_NAMES, SERVICE_NAMES, baseline_policies, compare_baselines, from_json,
 )
 from src.multi_period_inventory import Receipt, ScheduleConfig
 from src.multi_sku_inventory import BudgetSKU, MultiSKUInventory, skus_from_json
@@ -576,6 +576,104 @@ class BudgetPolicyTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "simulation started"):
                 compare_baselines(skus, targets, daily_budget_cents=20, episode_budget_cents=50,
                                   seeds=tuple(range(25)), include_demand=True)
+
+    def test_adaptive_switches_at_projected_episode_need(self):
+        # Expected demand is 3 per day, four days, two SKUs at 2 cents.
+        # Daily funds are the same; only remaining episode funds change.
+        skus = (sku("A", unit_order=2, fixed_order=0),
+                sku("B", unit_order=2, fixed_order=0, shortage=30))
+        targets = {"A": 5, "B": 5}
+        policies = baseline_policies(skus, targets, include_adaptive=True)
+        self.assertEqual(tuple(policies), ADAPTIVE_NAMES)
+        for episode_budget, expected in ((47, {"A": 2, "B": 3}),
+                                         (48, {"A": 0, "B": 5})):
+            env = MultiSKUInventory(skus, daily_budget_cents=10,
+                                    episode_budget_cents=episode_budget, seed=1)
+            obs = env.observation()
+            self.assertEqual(policies["budget_adaptive"](obs), expected)
+            self.assertEqual(policies["budget_adaptive"](obs),
+                             baseline_policies(tuple(reversed(skus)), targets,
+                                               include_adaptive=True)["budget_adaptive"](obs))
+            self.assertEqual(env.step(expected).purchase_spend_cents, 10)
+
+    def test_adaptive_pressure_accounts_for_receipts_and_fee(self):
+        # A timely receipt saves 8 cents of need; a post-horizon receipt
+        # saves nothing. Each SKU still needs a positive order and fee.
+        b = sku("B", unit_order=2, fixed_order=1, shortage=30)
+        targets = {"A": 9, "B": 5}
+        # Timely receipt: 40 cents variable cost plus two 1-cent fees.
+        # The 41-cent case would incorrectly choose demand-aware if the
+        # pressure proxy omitted either fixed fee.
+        for day, budget, mode in ((2, 42, "demand_aware"),
+                                  (2, 41, "balanced_coverage"),
+                                  (5, 42, "balanced_coverage")):
+            with self.subTest(day=day, budget=budget, mode=mode):
+                a = sku("A", unit_order=2, fixed_order=1, initial_receipts=(Receipt(day, 4),))
+                skus = (a, b)
+                policies = baseline_policies(skus, targets, include_adaptive=True)
+                env = MultiSKUInventory(skus, daily_budget_cents=11, episode_budget_cents=budget, seed=1)
+                obs = env.observation()
+                self.assertNotEqual(policies["demand_aware"](obs), policies["balanced_coverage"](obs))
+                self.assertEqual(policies["budget_adaptive"](obs), policies[mode](obs))
+
+    def test_adaptive_scarcity_skips_zero_demand_and_too_late(self):
+        a = BudgetSKU("A", sku("A", unit_order=1, fixed_order=0).config,
+                      Distribution(((0, 1),)), L)
+        b = BudgetSKU("B", sku("B", unit_order=1, fixed_order=0).config,
+                      D, Distribution(((4, 1),)))
+        c = sku("C", unit_order=1, fixed_order=0)
+        skus = (a, b, c)
+        env = MultiSKUInventory(skus, daily_budget_cents=3, episode_budget_cents=3, seed=1)
+        policy = baseline_policies(skus, {"A": 5, "B": 5, "C": 5},
+                                   include_adaptive=True)["budget_adaptive"]
+        self.assertEqual(policy(env.observation()), {"A": 0, "B": 0, "C": 3})
+        env.step(policy(env.observation()))
+        while not env.done:
+            self.assertEqual(policy(env.observation()), {"A": 0, "B": 0, "C": 0})
+            env.step(policy(env.observation()))
+
+    def test_adaptive_direct_work_guard_before_engine_construction(self):
+        # Use the archived reference configuration only to test preflight;
+        # patch construction to ensure no evaluation of any seed occurs.
+        frozen = json.loads((EXAMPLE.parent / "budget-service-robustness.json").read_text())
+        profile = frozen["profiles"]["reference"]
+        data = {**profile, "seeds": list(range(40))}
+        with patch("src.budget_policy_eval.MultiSKUInventory",
+                   side_effect=RuntimeError("simulation started")) as engine:
+            with self.assertRaisesRegex(ValueError, "comparison exceeds simulation-work budget"):
+                from_json(data, include_adaptive=True)
+            engine.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, "simulation started"):
+                from_json(data, include_service=True)
+            engine.assert_called_once()
+            engine.reset_mock()
+            with self.assertRaisesRegex(RuntimeError, "simulation started"):
+                from_json({**data, "seeds": data["seeds"][:39]}, include_adaptive=True)
+            engine.assert_called_once()
+
+    def test_adaptive_opt_in_report_compatibility_and_caps(self):
+        data = json.loads(EXAMPLE.read_text())
+        previous = from_json(data, include_service=True)
+        report = from_json(data, include_adaptive=True)
+        self.assertEqual(report["schema_version"], 6)
+        self.assertEqual(tuple(report["policies"]), ADAPTIVE_NAMES)
+        self.assertEqual({k: report["policies"][k] for k in SERVICE_NAMES}, previous["policies"])
+        self.assertEqual(report, from_json(data, include_service=True, include_adaptive=True))
+        self.assertEqual(report, json.loads(subprocess.check_output(
+            [sys.executable, "-m", "src.budget_policy_eval", "--input", str(EXAMPLE),
+             "--include-adaptive"], text=True)))
+        for bad in (1, None, "yes"):
+            with self.assertRaisesRegex(ValueError, "include_adaptive"):
+                from_json(data, include_adaptive=bad)
+        skus = skus_from_json(data["skus"])
+        policy = baseline_policies(skus, data["targets"], include_adaptive=True)["budget_adaptive"]
+        for budget in (0, 21, 400):
+            for seed in range(5):
+                env = MultiSKUInventory(skus, daily_budget_cents=20, episode_budget_cents=budget, seed=seed)
+                while not env.done:
+                    day = env.step(policy(env.observation()))
+                    self.assertLessEqual(day.purchase_spend_cents, 20)
+                    self.assertGreaterEqual(day.remaining_episode_budget_cents, 0)
 
     def test_service_reserves_and_shares_under_scarce_budget(self):
         a = sku("A", unit_order=2, fixed_order=0)

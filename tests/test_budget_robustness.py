@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from src.budget_policy_eval import DEMAND_NAMES, SERVICE_NAMES, from_json
+from src.budget_policy_eval import ADAPTIVE_NAMES, DEMAND_NAMES, SERVICE_NAMES, from_json
 from src.budget_robustness import compare_protocol, validate_protocol
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -167,6 +167,29 @@ class RobustnessTests(unittest.TestCase):
         with patch("src.budget_policy_eval.MultiSKUInventory") as engine:
             with self.assertRaisesRegex(ValueError, "reference/test exceeds simulation-work budget"):
                 compare_protocol(data, pool="validation")
+            engine.assert_not_called()
+
+    def test_adaptive_robustness_compatibility_and_both_pool_work_guard(self):
+        data = small_protocol()
+        previous = compare_protocol(data, pool="validation", include_service=True)
+        report = compare_protocol(data, pool="validation", include_adaptive=True)
+        self.assertEqual(report["schema_version"], 3)
+        for name, entry in report["profiles"].items():
+            comparison = entry["comparison"]
+            self.assertEqual(comparison["schema_version"], 6)
+            self.assertEqual(tuple(comparison["policies"]), ADAPTIVE_NAMES)
+            self.assertEqual({k: comparison["policies"][k] for k in SERVICE_NAMES},
+                             previous["profiles"][name]["comparison"]["policies"])
+        with self.assertRaisesRegex(ValueError, "include_adaptive"):
+            validate_protocol(data, include_adaptive=1)
+        # Use archived inputs for work preflight only; do not evaluate them.
+        frozen = json.loads(PROTOCOL.read_text())
+        frozen["pools"]["validation"] = frozen["pools"]["validation"][:39]
+        with patch("src.budget_policy_eval.MultiSKUInventory") as engine:
+            with self.assertRaisesRegex(ValueError, "reference/test exceeds simulation-work budget"):
+                compare_protocol(frozen, pool="validation", include_adaptive=True)
+            frozen["pools"]["test"] = frozen["pools"]["test"][:39]
+            validate_protocol(frozen, include_adaptive=True)
             engine.assert_not_called()
 
     def test_service_robustness_opt_in_preserves_previous_format(self):
