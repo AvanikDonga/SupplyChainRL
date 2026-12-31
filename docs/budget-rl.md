@@ -680,3 +680,54 @@ under tight budgets, but remains below balanced coverage there and has
 higher cost. All 117,600 replayed decisions respected both purchasing caps.
 The release source manifest includes the two archive files; no default
 policy or release behavior changes are made.
+
+## Optional budget-adaptive allocation baseline
+
+The eighth classical policy, `budget_adaptive`, is opt-in:
+
+```bash
+python -m src.budget_policy_eval --input examples/budget-policy-comparison.json --include-adaptive
+```
+
+At each decision, estimate remaining episode purchasing needs using known
+mean demand from the current day through the horizon. For each SKU with
+positive mean demand, positive target and order cap, and at least one
+possible timely arrival, subtract current stock and committed receipts
+due within the horizon from mean remaining demand. Round any positive
+deficit up to whole units, multiply by unit purchase cost and add one
+fixed fee for that SKU. Sum the resulting synthetic-cents estimates.
+
+When remaining episode purchasing funds are strictly below this estimate,
+use balanced relative-target coverage within the current daily and
+episode purchasing caps, excluding zero-demand SKUs and orders whose
+shortest possible lead time is too late. The estimate includes SKUs with
+future replenishment need even when today's target gap is zero. Otherwise
+(including equality), use the unchanged demand-aware allocation with its
+economic benefit gate. Recompute the choice at each observation. Neither
+branch has access to sampled future demand or lead times.
+
+This is a deterministic switching heuristic, not a trained policy or a
+guaranteed service constraint. The remaining-spend proxy pools existing
+and timely committed inventory without modeling receipt timing within the
+horizon, assumes only one future fixed fee per SKU, ignores ordering
+capacity in the spend estimate and does not charge holding costs. It is
+not the exact future spending requirement or an optimal allocation. The
+scarcity branch prioritizes relative target coverage rather than projected
+fill or economic benefit and may buy economically unfavorable units or
+consume episode funds early. The demand-aware branch still uses the
+current hard budget and lead-weighted economic gate. Both branches retain
+the per-SKU target gap and order/position caps. No superiority or
+real-world savings are claimed.
+
+The `--include-adaptive` flag implies all seven prior policies and yields
+schema v6 with their existing service metrics. The robustness runner
+supports the same opt-in flag (outer schema v3, inner v6), with existing
+defaults and schemas unchanged. The work guard charges the remaining
+receipt scan plus the larger of the two mutually exclusive branch
+work estimates; both robustness pools are preflighted before simulation.
+The previous seven-profile fixture would exceed the existing five-million
+work-unit limit at 40 seeds per pool with eight policies. A 39-seed
+preflight on the same configuration succeeded without simulation
+(4,970,160 work units per profile). Do not relax the work limit or reuse
+those consumed seeds as a fresh test. Prespecify new disjoint pools and
+a comparison protocol before evaluating this heuristic.
