@@ -93,6 +93,20 @@ class RobustnessTests(unittest.TestCase):
             validate_protocol(service, include_service=True)
             engine.assert_not_called()
 
+    def test_adaptive_study_frozen_protocol_without_evaluation(self):
+        root = ROOT / "examples"
+        archived = json.loads((root / "budget-service-robustness.json").read_text())
+        data = json.loads((root / "budget-adaptive-robustness.json").read_text())
+        self.assertEqual(data["profiles"], archived["profiles"])
+        self.assertEqual(data["pools"]["validation"], list(range(9300000, 9300039)))
+        self.assertEqual(data["pools"]["test"], list(range(9400000, 9400039)))
+        fresh = set(data["pools"]["validation"]) | set(data["pools"]["test"])
+        for old in (archived, json.loads(PROTOCOL.read_text())):
+            self.assertFalse(fresh & (set(old["pools"]["validation"]) | set(old["pools"]["test"])))
+        with patch("src.budget_policy_eval.MultiSKUInventory") as engine:
+            validate_protocol(data, include_adaptive=True)
+            engine.assert_not_called()
+
     def test_comparison_matches_standalone_and_does_not_mutate(self):
         data = small_protocol()
         before = copy.deepcopy(data)
