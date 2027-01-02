@@ -918,3 +918,88 @@ unrounded data; displayed values are rounded.
   Preserve the existing default and all optional comparators. Future
   iterations require another fresh prespecified pool, rather than treating
   these examined seeds as untouched evaluation data.
+
+## Prespecified eight-policy budget-adaptive robustness comparison — 2 January 2027
+
+The [frozen protocol](../examples/budget-adaptive-robustness.json) retained
+the seven previous configurations with 39 seeds per pool to satisfy the
+existing five-million work-unit guard. Validation used 9,300,000–9,300,038;
+final test used 9,400,000–9,400,038. Both disjoint ranges have now been
+consumed. No tuning or policy switching occurred between pools.
+
+Source commit: `058f02878a5a04a092cbe53f9f68d3ca39def311`; Python 3.12.16.
+These commands reproduce the completed experiment, not a new evaluation:
+
+```bash
+python -m src.budget_robustness --input examples/budget-adaptive-robustness.json --include-adaptive --validate-only
+python -m src.budget_robustness --input examples/budget-adaptive-robustness.json --include-adaptive --pool validation > adaptive-validation.json
+python -m src.budget_robustness --input examples/budget-adaptive-robustness.json --include-adaptive --pool test > adaptive-test.json
+```
+
+The [episode archive](benchmarks/2027-01-02-adaptive-robustness/episodes.csv)
+and [summary](benchmarks/2027-01-02-adaptive-robustness/summary.json) contain
+all eight policies across both pools and all seven profiles. SHA-256:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Input fixture | `683c7dd3527549a83b96953c6b3e9d7ef192e0708761ccf7345f191eb486792b` |
+| Validation report | `19943eeb937103a29cfccf767839a29d1d22d26e0583665d2cf63ce8d3e4fdba` |
+| Test report | `18208977fd5c4361bd78447a045411648d947d5244923d8f652185fa623a8408` |
+| Episodes CSV | `71ea2e721bd9e7b2c59053d11944da10afcd63b3158a6a57c78baa42b620bceb` |
+| Summary JSON | `e6098a21c5ebd38542e8227b445e93f13f6818a4bbcb13abbc2928777bd28881` |
+
+### Adaptive service, cost and branch frequency
+
+Worst-SKU fill is the minimum pooled per-SKU served/demand ratio.
+Deltas are adaptive minus the reference named in each column: B = balanced
+coverage, D = demand-aware, S = service-aware. Positive fill (percentage
+points) and negative cost (synthetic cents per episode) favor adaptive.
+Branch counts include decisions with zero orders. Display values are rounded
+from unrounded metrics; a displayed zero need not imply exact equality.
+
+| Pool | Profile | Adaptive worst fill | Fill Δ B (pp) | Fill Δ D (pp) | Fill Δ S (pp) | Cost Δ B (cents) | Cost Δ D (cents) | Cost Δ S (cents) | Balanced decisions | Demand-aware decisions |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| validation | combined_stress | 32.84% | +0.00 | +4.62 | +0.22 | +0.00 | +6,970.90 | -1,723.21 | 1053 | 117 |
+| validation | higher_demand | 41.62% | +0.00 | +10.53 | +0.86 | +0.00 | +6,348.97 | -965.51 | 1131 | 39 |
+| validation | longer_lead | 57.74% | -0.24 | -0.97 | -0.40 | -2,987.18 | +743.72 | +2,059.49 | 1016 | 154 |
+| validation | reference | 64.99% | +0.00 | +0.89 | -0.28 | +0.00 | +3,022.56 | -226.54 | 1131 | 39 |
+| validation | relaxed_budget | 79.88% | -0.07 | -1.18 | -0.33 | -330.38 | +1,113.21 | +636.41 | 1080 | 90 |
+| validation | tight_budget | 49.52% | +0.00 | +17.86 | +4.73 | +0.00 | +8,907.31 | -3,617.95 | 1131 | 39 |
+| validation | volatile_demand | 64.65% | +0.07 | +3.87 | -0.26 | -223.97 | +3,260.77 | -483.46 | 1125 | 45 |
+| test | combined_stress | 32.98% | +0.00 | +5.07 | -0.57 | +0.00 | +7,194.87 | -1,564.49 | 1053 | 117 |
+| test | higher_demand | 41.63% | +0.00 | +10.86 | +0.79 | +0.00 | +6,270.51 | -550.51 | 1131 | 39 |
+| test | longer_lead | 58.99% | +0.03 | -1.03 | -0.21 | -2,861.92 | +3,376.41 | +3,446.41 | 1022 | 148 |
+| test | reference | 67.31% | +0.00 | +1.77 | -0.57 | +0.00 | +2,774.10 | -61.03 | 1131 | 39 |
+| test | relaxed_budget | 81.30% | -0.01 | -1.79 | -0.85 | -502.05 | +961.92 | +518.59 | 1066 | 104 |
+| test | tight_budget | 51.49% | +0.00 | +19.18 | +4.94 | +0.00 | +8,525.90 | -3,460.90 | 1131 | 39 |
+| test | volatile_demand | 67.11% | +0.00 | +2.55 | -0.45 | -49.49 | +3,744.10 | +409.23 | 1123 | 47 |
+
+### Findings and limits
+
+- Adaptive improves minimum-SKU fill versus demand-aware in five of seven
+  profiles in each pool, but at higher mean cost in all seven profiles in
+  each pool. In final test, tight budget gains 19.18 percentage points
+  versus demand-aware and 4.94 versus service-aware; higher demand gains
+  10.86 and 0.79 points respectively. In both profiles adaptive matches
+  balanced coverage exactly in cost and worst-SKU fill.
+- In final test, adaptive matches balanced coverage on those two metrics
+  in combined stress, higher demand, reference and tight budget. Longer
+  lead improves worst fill by 0.03 points while lowering cost by 2,861.92
+  cents relative to balanced coverage; relaxed budget slightly lowers
+  both cost and worst fill. Adaptive does not establish a consistent
+  advantage over balanced coverage.
+- The balanced branch was selected for 7,667 of 8,190 adaptive decisions
+  in validation and 7,657 of 8,190 in final test (93.6% and 93.5%).
+  This indicates the heuristic mostly selects scarcity allocation even
+  under the relaxed-budget profile; frequency alone does not prove
+  optimality or necessity.
+- Replay reconciled daily matched demand, episode per-SKU and portfolio
+  totals and both purchasing caps for all 4,368 episodes and 131,040
+  daily decisions, with zero cap breaches. All 112 pool/profile/policy
+  groups were independently reconstructed from the compact CSV, including
+  paired differences and branch counts. Full daily traces are not archived.
+- These descriptive synthetic comparisons do not establish statistical
+  superiority, real-world savings, or production readiness. Shared seed
+  labels across profiles do not make profiles independent replications.
+  Keep all existing defaults and optional comparators unchanged; future
+  work must use fresh prespecified seeds.
