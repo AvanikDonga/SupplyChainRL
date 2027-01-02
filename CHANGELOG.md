@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 — forecast-driven replenishment preview
+## 0.4.0 — forecast-driven replenishment and budget-constrained inventory preview
 
 ### Features
 
@@ -10,6 +10,11 @@
 - Connect an explicitly selected forecast model to aggregate inventory netting and supplier allocation, including usable on-hand stock, confirmed inbound quantity and a user-chosen buffer.
 - Run the new workflows through installed CLI commands, bounded local REST endpoints and interactive dashboard workspaces with exact JSON exports.
 - Reproduce the complete synthetic forecast-to-procurement workflow with checked fixtures and installed-package smoke tests.
+- Replay deterministic daily single-SKU inventory with dated receipts and variable order lead times; sample reproducible stochastic demand and lead-time scenarios.
+- Simulate joint multi-SKU purchasing under exact daily and episode purchasing caps, including fixed fees and atomic action validation.
+- Compare eight classical budget-aware policies with matched scenarios and per-SKU service metrics. The five additional allocation baselines are opt-in; existing defaults are preserved.
+- Train and reload optional budget-aware DQN, PPO and Maskable PPO policies with bounded action catalogs, disjoint scenario seed pools and matched held-out comparisons. Compare multi-seed runs and inspect policy comparisons and saved research reports in the local dashboard.
+- Reproduce archived synthetic budget research, including prespecified robustness comparisons with eight policies, seven profiles and disjoint validation/final-test pools. The completed adaptive study replayed 4,368 episodes and 131,040 decisions with no purchasing-cap breaches. See the [measured study results](docs/budget-study-results.md).
 
 ### Limitations
 
@@ -17,6 +22,8 @@
 - The net requirement is an aggregate target across the forecast horizon. Existing confirmed receipts are assumed by horizon end; the plan does not guarantee stock availability on each day. The buffer is user-defined, not calibrated safety stock.
 - Procurement uses one SKU, one delivery deadline, integer quantities and deterministic supplier capacities and lead times. Unmet units can be optimal under the configured penalty; recommendations are not executed orders.
 - The API remains unauthenticated and intended for trusted local research use. Forecast, procurement and replenishment reports do not persist to the registry. Synthetic costs are modeled values, not realized business savings.
+- Stochastic inventory scenarios use independent synthetic demand and lead-time draws, full deliveries and lost sales. Shared caps cover purchase spend, not holding or shortage costs. This is not a calibrated supplier or cash-flow model.
+- Classical allocation heuristics are not optimality or service guarantees. Learned policies use bounded action catalogs and optional feasibility projection or representative masks; neither training nor the descriptive robustness comparisons establish statistical superiority, real-world savings or operational readiness. The adaptive heuristic is optional and the default is unchanged.
 
 ## 0.3.0 — network planning preview
 
