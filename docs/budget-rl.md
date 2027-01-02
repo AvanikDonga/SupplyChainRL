@@ -731,3 +731,49 @@ preflight on the same configuration succeeded without simulation
 (4,970,160 work units per profile). Do not relax the work limit or reuse
 those consumed seeds as a fresh test. Prespecify new disjoint pools and
 a comparison protocol before evaluating this heuristic.
+
+### Prespecified eight-policy budget-adaptive robustness study
+
+The [adaptive robustness protocol](../examples/budget-adaptive-robustness.json)
+fixes all seven configurations from the earlier service study unchanged.
+The new validation seeds are 9,300,000–9,300,038 and the final-test seeds
+are 9,400,000–9,400,038. Both ranges are disjoint from the earlier examined
+robustness ranges and have not been evaluated for this study. Use 39 seeds
+per pool so eight policies fit within the existing five-million per-profile
+work guard. No target, policy or scenario tuning between pools is planned.
+These are fresh stochastic draws under known synthetic configurations.
+
+Preflight without consuming either pool:
+
+```bash
+python -m src.budget_robustness --input examples/budget-adaptive-robustness.json --include-adaptive --validate-only
+```
+
+After independent review and merge of the frozen protocol, run both pools
+with the same source commit and fixture:
+
+```bash
+python -m src.budget_robustness --input examples/budget-adaptive-robustness.json --include-adaptive --pool validation > adaptive-validation.json
+python -m src.budget_robustness --input examples/budget-adaptive-robustness.json --include-adaptive --pool test > adaptive-test.json
+```
+
+The planned study comprises 2,184 policy-episodes per pool (4,368 total,
+131,040 daily portfolio decisions). Primary comparisons are the
+budget-adaptive worst-SKU fill (minimum of pooled per-SKU served/demand
+ratios, percentage-point change) and mean episode cost difference versus
+balanced coverage, demand-aware, and service-aware, separately by profile
+and pool. Compare all eight policies, using aligned seeds within profiles;
+report mean cost, aggregate and macro fill, worst-SKU fill, service gap,
+purchase spend, paired per-seed cost differences and sample variability.
+Replay all decisions to reconcile daily matched demand, per-SKU and
+portfolio totals, both hard caps, and report the number of adaptive
+decisions selecting each branch by profile and pool. Branch frequencies
+describe heuristic behavior, not evidence of optimality.
+
+Report both favorable and unfavorable observations without switching
+policies or tuning targets between pools. No minimum improvement is
+assumed. Archive exact fixture/source provenance, compact episode rows
+and summary metrics. Shared seed labels across profiles do not make
+the profiles independent replicates; no real-world savings, operational
+readiness, or statistical superiority is inferred from these synthetic
+tests. The existing policy defaults remain unchanged.

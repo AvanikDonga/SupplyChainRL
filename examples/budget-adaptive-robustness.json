@@ -1,0 +1,382 @@
+{
+  "profiles": {
+    "reference": {
+      "skus": [
+        {
+          "sku_id": "A",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 12,
+            "max_order": 12,
+            "holding": 15,
+            "shortage": 900,
+            "unit_order": 300,
+            "fixed_order": 100,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 3, "weight": 1}, {"value": 6, "weight": 2}, {"value": 10, "weight": 1}],
+          "lead_time": [{"value": 1, "weight": 2}, {"value": 2, "weight": 3}, {"value": 4, "weight": 1}]
+        },
+        {
+          "sku_id": "B",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 8,
+            "max_order": 8,
+            "holding": 25,
+            "shortage": 1500,
+            "unit_order": 500,
+            "fixed_order": 150,
+            "initial_receipts": [{"due_day": 2, "units": 3}]
+          },
+          "demand": [{"value": 1, "weight": 1}, {"value": 4, "weight": 2}, {"value": 7, "weight": 1}],
+          "lead_time": [{"value": 1, "weight": 2}, {"value": 3, "weight": 3}, {"value": 5, "weight": 1}]
+        },
+        {
+          "sku_id": "C",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 6,
+            "max_order": 6,
+            "holding": 35,
+            "shortage": 2200,
+            "unit_order": 800,
+            "fixed_order": 200,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 0, "weight": 1}, {"value": 2, "weight": 2}, {"value": 5, "weight": 1}],
+          "lead_time": [{"value": 2, "weight": 2}, {"value": 3, "weight": 3}, {"value": 6, "weight": 1}]
+        }
+      ],
+      "targets": {"A": 20, "B": 16, "C": 12},
+      "daily_budget_cents": 6000,
+      "episode_budget_cents": 112000
+    },
+    "higher_demand": {
+      "skus": [
+        {
+          "sku_id": "A",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 12,
+            "max_order": 12,
+            "holding": 15,
+            "shortage": 900,
+            "unit_order": 300,
+            "fixed_order": 100,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 5, "weight": 1}, {"value": 8, "weight": 2}, {"value": 12, "weight": 1}],
+          "lead_time": [{"value": 1, "weight": 2}, {"value": 2, "weight": 3}, {"value": 4, "weight": 1}]
+        },
+        {
+          "sku_id": "B",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 8,
+            "max_order": 8,
+            "holding": 25,
+            "shortage": 1500,
+            "unit_order": 500,
+            "fixed_order": 150,
+            "initial_receipts": [{"due_day": 2, "units": 3}]
+          },
+          "demand": [{"value": 3, "weight": 1}, {"value": 6, "weight": 2}, {"value": 9, "weight": 1}],
+          "lead_time": [{"value": 1, "weight": 2}, {"value": 3, "weight": 3}, {"value": 5, "weight": 1}]
+        },
+        {
+          "sku_id": "C",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 6,
+            "max_order": 6,
+            "holding": 35,
+            "shortage": 2200,
+            "unit_order": 800,
+            "fixed_order": 200,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 2, "weight": 1}, {"value": 4, "weight": 2}, {"value": 7, "weight": 1}],
+          "lead_time": [{"value": 2, "weight": 2}, {"value": 3, "weight": 3}, {"value": 6, "weight": 1}]
+        }
+      ],
+      "targets": {"A": 20, "B": 16, "C": 12},
+      "daily_budget_cents": 6000,
+      "episode_budget_cents": 112000
+    },
+    "volatile_demand": {
+      "skus": [
+        {
+          "sku_id": "A",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 12,
+            "max_order": 12,
+            "holding": 15,
+            "shortage": 900,
+            "unit_order": 300,
+            "fixed_order": 100,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 0, "weight": 1}, {"value": 6, "weight": 2}, {"value": 13, "weight": 1}],
+          "lead_time": [{"value": 1, "weight": 2}, {"value": 2, "weight": 3}, {"value": 4, "weight": 1}]
+        },
+        {
+          "sku_id": "B",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 8,
+            "max_order": 8,
+            "holding": 25,
+            "shortage": 1500,
+            "unit_order": 500,
+            "fixed_order": 150,
+            "initial_receipts": [{"due_day": 2, "units": 3}]
+          },
+          "demand": [{"value": 0, "weight": 1}, {"value": 4, "weight": 2}, {"value": 8, "weight": 1}],
+          "lead_time": [{"value": 1, "weight": 2}, {"value": 3, "weight": 3}, {"value": 5, "weight": 1}]
+        },
+        {
+          "sku_id": "C",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 6,
+            "max_order": 6,
+            "holding": 35,
+            "shortage": 2200,
+            "unit_order": 800,
+            "fixed_order": 200,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 0, "weight": 1}, {"value": 1, "weight": 2}, {"value": 7, "weight": 1}],
+          "lead_time": [{"value": 2, "weight": 2}, {"value": 3, "weight": 3}, {"value": 6, "weight": 1}]
+        }
+      ],
+      "targets": {"A": 20, "B": 16, "C": 12},
+      "daily_budget_cents": 6000,
+      "episode_budget_cents": 112000
+    },
+    "longer_lead": {
+      "skus": [
+        {
+          "sku_id": "A",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 12,
+            "max_order": 12,
+            "holding": 15,
+            "shortage": 900,
+            "unit_order": 300,
+            "fixed_order": 100,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 3, "weight": 1}, {"value": 6, "weight": 2}, {"value": 10, "weight": 1}],
+          "lead_time": [{"value": 3, "weight": 2}, {"value": 4, "weight": 3}, {"value": 6, "weight": 1}]
+        },
+        {
+          "sku_id": "B",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 8,
+            "max_order": 8,
+            "holding": 25,
+            "shortage": 1500,
+            "unit_order": 500,
+            "fixed_order": 150,
+            "initial_receipts": [{"due_day": 2, "units": 3}]
+          },
+          "demand": [{"value": 1, "weight": 1}, {"value": 4, "weight": 2}, {"value": 7, "weight": 1}],
+          "lead_time": [{"value": 3, "weight": 2}, {"value": 5, "weight": 3}, {"value": 7, "weight": 1}]
+        },
+        {
+          "sku_id": "C",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 6,
+            "max_order": 6,
+            "holding": 35,
+            "shortage": 2200,
+            "unit_order": 800,
+            "fixed_order": 200,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 0, "weight": 1}, {"value": 2, "weight": 2}, {"value": 5, "weight": 1}],
+          "lead_time": [{"value": 4, "weight": 2}, {"value": 5, "weight": 3}, {"value": 8, "weight": 1}]
+        }
+      ],
+      "targets": {"A": 20, "B": 16, "C": 12},
+      "daily_budget_cents": 6000,
+      "episode_budget_cents": 112000
+    },
+    "tight_budget": {
+      "skus": [
+        {
+          "sku_id": "A",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 12,
+            "max_order": 12,
+            "holding": 15,
+            "shortage": 900,
+            "unit_order": 300,
+            "fixed_order": 100,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 3, "weight": 1}, {"value": 6, "weight": 2}, {"value": 10, "weight": 1}],
+          "lead_time": [{"value": 1, "weight": 2}, {"value": 2, "weight": 3}, {"value": 4, "weight": 1}]
+        },
+        {
+          "sku_id": "B",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 8,
+            "max_order": 8,
+            "holding": 25,
+            "shortage": 1500,
+            "unit_order": 500,
+            "fixed_order": 150,
+            "initial_receipts": [{"due_day": 2, "units": 3}]
+          },
+          "demand": [{"value": 1, "weight": 1}, {"value": 4, "weight": 2}, {"value": 7, "weight": 1}],
+          "lead_time": [{"value": 1, "weight": 2}, {"value": 3, "weight": 3}, {"value": 5, "weight": 1}]
+        },
+        {
+          "sku_id": "C",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 6,
+            "max_order": 6,
+            "holding": 35,
+            "shortage": 2200,
+            "unit_order": 800,
+            "fixed_order": 200,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 0, "weight": 1}, {"value": 2, "weight": 2}, {"value": 5, "weight": 1}],
+          "lead_time": [{"value": 2, "weight": 2}, {"value": 3, "weight": 3}, {"value": 6, "weight": 1}]
+        }
+      ],
+      "targets": {"A": 20, "B": 16, "C": 12},
+      "daily_budget_cents": 4500,
+      "episode_budget_cents": 84000
+    },
+    "relaxed_budget": {
+      "skus": [
+        {
+          "sku_id": "A",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 12,
+            "max_order": 12,
+            "holding": 15,
+            "shortage": 900,
+            "unit_order": 300,
+            "fixed_order": 100,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 3, "weight": 1}, {"value": 6, "weight": 2}, {"value": 10, "weight": 1}],
+          "lead_time": [{"value": 1, "weight": 2}, {"value": 2, "weight": 3}, {"value": 4, "weight": 1}]
+        },
+        {
+          "sku_id": "B",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 8,
+            "max_order": 8,
+            "holding": 25,
+            "shortage": 1500,
+            "unit_order": 500,
+            "fixed_order": 150,
+            "initial_receipts": [{"due_day": 2, "units": 3}]
+          },
+          "demand": [{"value": 1, "weight": 1}, {"value": 4, "weight": 2}, {"value": 7, "weight": 1}],
+          "lead_time": [{"value": 1, "weight": 2}, {"value": 3, "weight": 3}, {"value": 5, "weight": 1}]
+        },
+        {
+          "sku_id": "C",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 6,
+            "max_order": 6,
+            "holding": 35,
+            "shortage": 2200,
+            "unit_order": 800,
+            "fixed_order": 200,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 0, "weight": 1}, {"value": 2, "weight": 2}, {"value": 5, "weight": 1}],
+          "lead_time": [{"value": 2, "weight": 2}, {"value": 3, "weight": 3}, {"value": 6, "weight": 1}]
+        }
+      ],
+      "targets": {"A": 20, "B": 16, "C": 12},
+      "daily_budget_cents": 7500,
+      "episode_budget_cents": 140000
+    },
+    "combined_stress": {
+      "skus": [
+        {
+          "sku_id": "A",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 12,
+            "max_order": 12,
+            "holding": 15,
+            "shortage": 900,
+            "unit_order": 300,
+            "fixed_order": 100,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 2, "weight": 1}, {"value": 8, "weight": 2}, {"value": 15, "weight": 1}],
+          "lead_time": [{"value": 3, "weight": 2}, {"value": 4, "weight": 3}, {"value": 6, "weight": 1}]
+        },
+        {
+          "sku_id": "B",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 8,
+            "max_order": 8,
+            "holding": 25,
+            "shortage": 1500,
+            "unit_order": 500,
+            "fixed_order": 150,
+            "initial_receipts": [{"due_day": 2, "units": 3}]
+          },
+          "demand": [{"value": 2, "weight": 1}, {"value": 6, "weight": 2}, {"value": 10, "weight": 1}],
+          "lead_time": [{"value": 3, "weight": 2}, {"value": 5, "weight": 3}, {"value": 7, "weight": 1}]
+        },
+        {
+          "sku_id": "C",
+          "config": {
+            "horizon": 30,
+            "initial_stock": 6,
+            "max_order": 6,
+            "holding": 35,
+            "shortage": 2200,
+            "unit_order": 800,
+            "fixed_order": 200,
+            "initial_receipts": []
+          },
+          "demand": [{"value": 2, "weight": 1}, {"value": 3, "weight": 2}, {"value": 9, "weight": 1}],
+          "lead_time": [{"value": 4, "weight": 2}, {"value": 5, "weight": 3}, {"value": 8, "weight": 1}]
+        }
+      ],
+      "targets": {"A": 20, "B": 16, "C": 12},
+      "daily_budget_cents": 4500,
+      "episode_budget_cents": 84000
+    }
+  },
+  "pools": {
+    "validation": [
+      9300000, 9300001, 9300002, 9300003, 9300004, 9300005, 9300006, 9300007, 9300008, 9300009,
+      9300010, 9300011, 9300012, 9300013, 9300014, 9300015, 9300016, 9300017, 9300018, 9300019,
+      9300020, 9300021, 9300022, 9300023, 9300024, 9300025, 9300026, 9300027, 9300028, 9300029,
+      9300030, 9300031, 9300032, 9300033, 9300034, 9300035, 9300036, 9300037, 9300038
+    ],
+    "test": [
+      9400000, 9400001, 9400002, 9400003, 9400004, 9400005, 9400006, 9400007, 9400008, 9400009,
+      9400010, 9400011, 9400012, 9400013, 9400014, 9400015, 9400016, 9400017, 9400018, 9400019,
+      9400020, 9400021, 9400022, 9400023, 9400024, 9400025, 9400026, 9400027, 9400028, 9400029,
+      9400030, 9400031, 9400032, 9400033, 9400034, 9400035, 9400036, 9400037, 9400038
+    ]
+  }
+}
