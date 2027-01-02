@@ -13,7 +13,7 @@
 - Replay deterministic daily single-SKU inventory with dated receipts and variable order lead times; sample reproducible stochastic demand and lead-time scenarios.
 - Simulate joint multi-SKU purchasing under exact daily and episode purchasing caps, including fixed fees and atomic action validation.
 - Compare eight classical budget-aware policies with matched scenarios and per-SKU service metrics. The five additional allocation baselines are opt-in; existing defaults are preserved.
-- Train and reload optional budget-aware DQN, PPO and Maskable PPO policies with bounded action catalogs, disjoint scenario seed pools and matched held-out comparisons. Compare multi-seed runs and inspect policy comparisons and saved research reports in the local dashboard.
+- Train and reload optional budget-aware DQN, PPO and Maskable PPO policies with bounded action catalogs, disjoint scenario seed pools and matched held-out comparisons. Inspect the three default classical policies and schema-v1 DQN/PPO training and multi-seed benchmark reports in the local dashboard; inspect Maskable PPO and newer policy-study outputs as JSON.
 - Reproduce archived synthetic budget research, including prespecified robustness comparisons with eight policies, seven profiles and disjoint validation/final-test pools. The completed adaptive study replayed 4,368 episodes and 131,040 decisions with no purchasing-cap breaches. See the [measured study results](docs/budget-study-results.md).
 
 ### Limitations
