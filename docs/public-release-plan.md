@@ -51,8 +51,14 @@ The v0.4.0 release candidate adds daily demand CSV validation, chronological
 baseline comparisons, single-deadline multi-supplier procurement and
 aggregate forecast-driven replenishment in the CLI, local API and dashboard.
 Follow the [forecast-to-procurement walkthrough](forecast-procurement-walkthrough.md)
-for a reproducible synthetic example. See the [changelog](../CHANGELOG.md)
-for model boundaries.
+for a reproducible synthetic example. The candidate also includes deterministic
+and seeded stochastic daily inventory, shared daily and episode purchasing
+caps for multiple SKUs, budget-aware classical policies and optional DQN,
+PPO and Maskable PPO research workflows. See the [budget research guide](budget-rl.md)
+and [archived study results](budget-study-results.md) for the evidence and
+limitations. The adaptive policy remains optional; no default change or
+real-world performance claim follows from the synthetic studies.
+See the [changelog](../CHANGELOG.md) for model boundaries.
 
 Subsequent development should prioritize real user feedback and reproducible
 experiments: shared multi-SKU shipping limits, nonzero transfer lead times,
